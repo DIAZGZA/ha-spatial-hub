@@ -708,11 +708,25 @@ select { font:inherit; padding:6px; border-radius:8px;
 .stage.editing .area { cursor:grab; opacity:.9; border-style:solid; }
 .stage.editing .node { cursor:grab; }
 /* The grid is an overlay, so it never fights the floor's background image. */
+/* Die Schrittweite kommt aus dem Panel (--grid-x/--grid-y) und ist
+   dieselbe, auf die beim Ziehen eingerastet wird. Fest verdrahtete 4 %
+   waren beides nicht: weder die Rasterweite noch auf jeder Etage
+   dieselbe Strecke.
+   Zwei Lagen: das feine Raster und jede fuenfte Linie kraeftiger. Ohne
+   die groben Linien ist ein feines Raster ein grauer Schleier, an dem
+   sich nichts abzaehlen laesst -- und Abzaehlen ist genau das, was man
+   tut, wenn zwei Zimmer gleich gross werden sollen. */
 .stage.editing::before { content:""; position:absolute; inset:0; pointer-events:none;
   background-image:
-    linear-gradient(to right, rgba(127,127,127,.14) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(127,127,127,.14) 1px, transparent 1px);
-  background-size:4% 4%; }
+    linear-gradient(to right, rgba(127,127,127,.30) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(127,127,127,.30) 1px, transparent 1px),
+    linear-gradient(to right, rgba(127,127,127,.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(127,127,127,.12) 1px, transparent 1px);
+  background-size:
+    calc(var(--grid-x, 2%) * 5) 100%,
+    100% calc(var(--grid-y, 2%) * 5),
+    var(--grid-x, 2%) var(--grid-y, 2%),
+    var(--grid-x, 2%) var(--grid-y, 2%); }
 /* Acht Griffe: jede Wand und jede Ecke lässt sich ziehen. */
 .handle { position:absolute; background:var(--primary-color,#03a9f4);
           border:1px solid var(--card-background-color,#fff); border-radius:50%;

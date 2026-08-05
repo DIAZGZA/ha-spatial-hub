@@ -67,6 +67,7 @@ import {
   snapTo,
   magnetTo,
   wallLinesOf,
+  GRID_STEP,
   flushWith,
   panRange,
   touchSpan,
@@ -2067,11 +2068,25 @@ class SpatialHubPanel extends HTMLElement {
     // Breite ziehen und jeden quadratischen Raum zu einem Rechteck
     // machen: die Raeume rechnen in Prozent der Buehne, und Prozent von
     // etwas Falschem bleibt falsch.
-    const houseAspect = (floor && floor.aspect) || 1.6;
+    // Dieselbe Etage, die den Rahmen bestimmt -- sonst haette jede Etage
+    // eine andere Buehnenform, und der Editor waere auf jedem Reiter
+    // verschieden gross. Eine Wohnung, ein Blatt: was im Erdgeschoss
+    // zwei Zentimeter breit ist, ist es im Obergeschoss auch.
+    const shapeFloor = this._widestFloor || floor;
+    const houseAspect = (shapeFloor && shapeFloor.aspect) || 1.6;
     const frameShape = this._frame;
     const aspect = (
       houseAspect * (frameShape.span / spanY(frameShape))
     ).toFixed(4);
+    // Das Raster, in Prozent der Buehne. Es zeigt genau die Schritte, auf
+    // die `snapTo` einrastet -- ein gezeichnetes Raster, das anders
+    // steht als das, worauf gefangen wird, ist schlimmer als keins: man
+    // zielt auf eine Linie und landet daneben, ohne zu verstehen warum.
+    // Der Rahmen kann breiter sein als das Haus (Garten), deshalb steht
+    // die Schrittweite hier in Bruchteilen des Rahmens und nicht als
+    // feste Zahl im Stylesheet.
+    const gridX = ((GRID_STEP / frameShape.span) * 100).toFixed(4);
+    const gridY = ((GRID_STEP / spanY(frameShape)) * 100).toFixed(4);
     const background = floor && floor.background;
     const edges = this._visibleEdges;
 
@@ -2082,7 +2097,7 @@ class SpatialHubPanel extends HTMLElement {
         shape-${escapeHtml(this._theme.node_shape || "circle")}
         labels-${escapeHtml(this._theme.labels || "always")}
         rooms-${escapeHtml(this._theme.room_style || "outline")}"
-           style="aspect-ratio:${aspect};${
+           style="aspect-ratio:${aspect};--grid-x:${gridX}%;--grid-y:${gridY}%;${
              background
                ? `background-image:url('${escapeHtml(background)}')`
                : ""

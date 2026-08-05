@@ -1063,6 +1063,16 @@ const stackWidth = (gutter, count) =>
 
 // ── Einrasten ─────────────────────────────────────────────
 
+/** Die Schrittweite des Rasters, in Hausbreiten. Zwei Prozent: fein
+ *  genug, dass sich Zimmer wirklich gleich gross machen lassen, grob
+ *  genug, dass eine Wand von selbst gerade steht.
+ *
+ *  Die Zahl steht hier und nicht im Stylesheet, weil der Editor das
+ *  Raster *zeichnet* und dieselbe Rechnung fuers Einrasten benutzt. Zwei
+ *  Zahlen, die zueinander stimmen muessen, sind eine Zahl zu viel: man
+ *  zielt sonst auf eine gezeichnete Linie und landet daneben. */
+const GRID_STEP = 0.02;
+
 /** Auf das Raster, und in den Rahmen. `free` ist die Shift-Taste: sie
  *  schaltet das Raster ab, nicht die Grenzen -- ausserhalb des Rahmens
  *  ist kein Ort, an dem etwas liegen koennte. */
@@ -1071,7 +1081,10 @@ const snapTo = (value, frame = { min: 0, span: 1 }, free = false) => {
   const high = frame.min + frame.span;
   const clamped = Math.min(high, Math.max(low, value));
   if (free) return clamped;
-  return Math.min(high, Math.max(low, Math.round(clamped / 0.02) * 0.02));
+  return Math.min(
+    high,
+    Math.max(low, Math.round(clamped / GRID_STEP) * GRID_STEP),
+  );
 };
 
 /** Pull a wall onto a neighbour's wall when one is within reach.
@@ -1219,6 +1232,7 @@ export {
   stackHeight,
   stackWidth,
   snapTo,
+  GRID_STEP,
   magnetTo,
   wallLinesOf,
   flushWith,

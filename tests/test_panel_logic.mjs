@@ -59,7 +59,7 @@ const { SpatialHubPanel, HA_COLOURS, joinsOf, drawsTheWall } = await import(
 /** Die reinen Bausteine direkt, ohne Panel drumherum. Genau dafuer sind
  *  sie ausgelagert: eine Kurve zu pruefen soll kein Custom Element
  *  brauchen. */
-const { metresAcross, metresDeep } = await import(
+const { metresAcross, metresDeep, GRID_STEP, magnetTo } = await import(
   pathToFileURL(
     join(here, "..", "custom_components", "spatial_hub", "www",
          "panel-geometry.js"),
@@ -4468,4 +4468,56 @@ test("every floor is drawn through the same window", () => {
   // Und damit ist ein Bildpunkt auf beiden Etagen derselbe Ort: wer oben
   // eine Wand ueber die von unten legen will, kann sie treffen.
   assert.deepEqual(og._project(0, 0.5, 0.5), eg._project(0, 0.5, 0.5));
+});
+
+test("the drawn grid is the grid things snap to", () => {
+  // Ein gezeichnetes Raster, das anders steht als das, worauf gefangen
+  // wird, ist schlimmer als keins: man zielt auf eine Linie und landet
+  // daneben, ohne zu verstehen warum. Vorher waren es feste 4 % der
+  // Buehne, waehrend `snapTo` auf 2 % der *Hausbreite* rastete -- bei
+  // einem Haus mit Garten hatte keine gezeichnete Linie eine Entsprechung.
+  const data = model({
+    floors: [
+      { id: "eg", name: "EG", level: 0, icon: "", has_outdoor: true },
+      { id: "og", name: "OG", level: 1, icon: "" },
+    ],
+    areas: [
+      { id: "wohnzimmer", name: "Wohnzimmer", floor_id: "eg", kind: "indoor",
+        position: at(0.5, 0.5), size: { width: 0.4, height: 0.4 } },
+      { id: "garten", name: "Garten", floor_id: "eg", kind: "outdoor",
+        position: at(1.2, 0.5), size: { width: 0.3, height: 0.9 } },
+    ],
+  });
+  const view = panel(data, { floor: "eg", edit: true });
+  const html = view._stageHtml();
+
+  const step = /--grid-x:([\d.]+)%/.exec(html);
+  assert.ok(step, "die Buehne sagt nicht, wie weit ihr Raster ist");
+  assert.equal(
+    Number(step[1]).toFixed(3),
+    ((GRID_STEP / view._frame.span) * 100).toFixed(3),
+    "die gezeichnete Linie steht dort, wo eingerastet wird",
+  );
+
+  // Und auf jeder Etage dieselbe Strecke: der Rahmen ist einer fuer alle.
+  const upstairs = panel(data, { floor: "og", edit: true })._stageHtml();
+  assert.equal(/--grid-x:([\d.]+)%/.exec(upstairs)[1], step[1]);
+  assert.equal(
+    /aspect-ratio:([\d.]+)/.exec(upstairs)[1],
+    /aspect-ratio:([\d.]+)/.exec(html)[1],
+    "und dieselbe Buehnenform, sonst ist der Editor pro Reiter anders gross",
+  );
+});
+
+test("a dragged wall lands on the neighbour's wall, not near it", () => {
+  // Das ist es, was gleich grosse Zimmer ueberhaupt erst zumutbar macht:
+  // grob hinschieben, exakt landen -- ohne eine Zahl einzutippen.
+  const lines = { x: [0.4], y: [] };
+  const frame = { min: 0, span: 1 };
+  assert.equal(magnetTo(0.415, lines.x, frame), 0.4, "close enough is exact");
+  // Ausser Reichweite faellt es auf das Raster zurueck, und nicht
+  // irgendwohin.
+  assert.equal(magnetTo(0.51, lines.x, frame).toFixed(2), "0.52");
+  // Shift schaltet beides ab -- Magnet wie Raster.
+  assert.equal(magnetTo(0.415, lines.x, frame, true), 0.415);
 });
