@@ -145,7 +145,7 @@ Derselbe offene Punkt wie bisher, jetzt nur deutlich sichtbar.
 
 ---
 
-## (folgt) — Die Räume füllen das Haus, und ein Schacht geht hindurch
+## e90f0bc — Die Räume füllen das Haus, und ein Schacht geht hindurch
 
 **Die Räume ans Haus.** Die Automatik legte sie auf das quadratischste
 Raster mit einem Zehntel jeder Zelle als Rand — damit Nachbarn als
