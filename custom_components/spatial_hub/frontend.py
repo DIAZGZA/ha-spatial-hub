@@ -43,12 +43,14 @@ def panel_version() -> str:
     stay in the browser's cache where it belongs.
 
     Every file in `www`, not just the entry module. The renderer imports
-    its stylesheet and its geometry from siblings, and only the entry
-    module carries the `?v=` -- the siblings are fetched under plain URLs
-    from a static path served with a year of cache headers. Hashing one
-    file would put us straight back in the hole described above, with a
-    twist that is worse to debug: the user gets a *new* panel and a
-    year-old stylesheet, so the renderer is not stale, it is mismatched.
+    its stylesheet and its geometry from siblings, and hashing one file
+    would put us straight back in the hole described above, with a twist
+    that is worse to debug: the user gets a *new* panel and a year-old
+    stylesheet, so the renderer is not stale, it is mismatched.
+
+    The key sits in the *path* the folder is served under, so the siblings
+    carry it too -- see `_async_register_static_path` for why a `?v=` on
+    the entry module alone is not enough.
     """
     try:
         # Sorted, so the key depends on the content and not on whatever
@@ -77,9 +79,8 @@ async def async_panel_version(hass: HomeAssistant) -> str:
 
 async def async_register_panel(hass: HomeAssistant) -> None:
     """Serve the renderer and put it in the sidebar."""
-    await _async_register_static_path(hass)
-
     version = await async_panel_version(hass)
+    await _async_register_static_path(hass, version)
 
     from homeassistant.components import frontend
 
@@ -92,7 +93,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
         config={
             "_panel_custom": {
                 "name": "spatial-hub-panel",
-                "module_url": f"{URL_BASE}/{PANEL_MODULE}?v={version}",
+                "module_url": f"{URL_BASE}/{version}/{PANEL_MODULE}",
                 "embed_iframe": False,
                 "trust_external": False,
             }
@@ -114,13 +115,29 @@ def async_remove_panel(hass: HomeAssistant) -> None:
         _LOGGER.debug("Spatial Hub panel was not registered", exc_info=True)
 
 
-async def _async_register_static_path(hass: HomeAssistant) -> None:
-    """Publish the www folder, tolerating both HTTP component generations."""
+async def _async_register_static_path(hass: HomeAssistant, version: str) -> None:
+    """Publish the www folder under a path that carries the cache key.
+
+    Der Schluessel steht im Pfad und nicht als `?v=` an der Adresse des
+    Einstiegsmoduls -- denn ein `?v=` erreicht nur die eine Datei, die es
+    traegt. Die Geschwister holt der Browser selbst, ueber die relativen
+    Importe im Modul (`./panel-geometry.js`), und die kamen unter einer
+    festen Adresse mit einem Jahr Cache-Kopf.
+
+    Genau das hat ein Update zerlegt, sobald der Renderer etwas Neues aus
+    einem Geschwistermodul importierte: neues Einstiegsmodul, ein Jahr
+    alte Geometrie, der Import findet den Namen nicht -- und ein
+    fehlgeschlagener Import ist kein halbes Bild, sondern gar keins. Das
+    Panel blieb schwarz, ohne dass ein Reload half.
+
+    Ein relativer Import erbt den Pfad, nicht die Query. Steht der
+    Schluessel also im Pfad, kommen Modul und Geschwister immer aus
+    demselben Stand -- und ein unveraendertes Panel darf weiter ein Jahr
+    im Cache liegen bleiben, was ja der Sinn der Uebung war.
+    """
     path = str(WWW_DIR)
     from homeassistant.components.http import StaticPathConfig
 
-    # Cached hard, busted by the ?v= above -- which is why that key
-    # hashes every file in here and not just the entry module.
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(URL_BASE, path, True)]
+        [StaticPathConfig(f"{URL_BASE}/{version}", path, True)]
     )

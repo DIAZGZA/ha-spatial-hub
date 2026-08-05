@@ -52,7 +52,7 @@ async def test_the_panel_lands_in_the_sidebar(hass):
     assert panel["component_name"] == "custom"
     assert panel["sidebar_title"] == PANEL_TITLE
     assert panel["sidebar_icon"] == PANEL_ICON
-    assert custom["module_url"] == f"{URL_BASE}/{PANEL_MODULE}?v={panel_version()}"
+    assert custom["module_url"] == f"{URL_BASE}/{panel_version()}/{PANEL_MODULE}"
     assert custom["embed_iframe"] is False
     assert panel["require_admin"] is False, "looking at the house is not an admin act"
 
@@ -62,10 +62,52 @@ async def test_the_module_url_actually_resolves_to_a_file(hass):
     await async_register_panel(hass)
 
     served = hass.http.static_paths[0]
-    assert served.url_path == URL_BASE
+    assert served.url_path == f"{URL_BASE}/{panel_version()}"
     assert (Path(served.path) / PANEL_MODULE).is_file(), (
         "the panel points at a module that has to exist on disk"
     )
+
+
+@pytest.mark.asyncio
+async def test_the_siblings_are_served_under_the_same_key_as_the_panel(hass):
+    """The failure this prevents is a black panel, not a stale one.
+
+    The entry module used to carry the cache key as `?v=`, and a query
+    string reaches exactly the one file that carries it. Its siblings are
+    fetched by the browser itself, through the relative imports inside the
+    module, under a fixed path served with a year of cache headers.
+
+    So an upgrade that made the renderer import a *new* name from a
+    sibling handed the browser a new entry module and a year-old sibling.
+    A failed import is not a partial render -- it is no render at all, and
+    no amount of reloading fixed it because only a hard reload bypasses
+    the subresource cache.
+
+    A relative import inherits the path, not the query. With the key in
+    the path, the module and its siblings always come from one build.
+    """
+    await async_register_panel(hass)
+
+    served = hass.http.static_paths[0]
+    module_url = hass.data["_panels"][PANEL_URL_PATH]["config"]["_panel_custom"][
+        "module_url"
+    ]
+    assert "?" not in module_url, (
+        "a query string only versions the file it hangs on"
+    )
+    base = module_url.rsplit("/", 1)[0]
+    assert base == served.url_path, (
+        "the entry module and its siblings must resolve into the same "
+        "versioned folder"
+    )
+
+    imported = re.findall(r'from "\./([^"]+)"', PANEL_JS.read_text())
+    assert imported, "the renderer is one file again -- this test can go"
+    for name in imported:
+        assert (Path(served.path) / name).is_file(), (
+            f"{name} is imported relative to the panel and must be served "
+            "from the same versioned folder"
+        )
 
 
 def test_the_cache_key_follows_the_file_it_caches(tmp_path, monkeypatch):
@@ -97,12 +139,12 @@ def test_the_cache_key_follows_the_file_it_caches(tmp_path, monkeypatch):
 def test_the_cache_key_covers_the_files_the_panel_imports():
     """A changed stylesheet has to change the URL too.
 
-    Only the entry module gets the `?v=`; its siblings are fetched under
-    plain URLs from a static path served with a year of cache headers. If
-    the key ignored them, an upgrade would hand the browser a new renderer
-    and a year-old stylesheet -- not stale, which is at least
-    recognisable, but *mismatched*, which looks like a rendering bug and
-    sends the user hunting in the wrong place entirely.
+    The key names the folder all of them are served from, so a changed
+    sibling has to move that folder too. If the key ignored them, an
+    upgrade would hand the browser a new renderer and a year-old
+    stylesheet -- not stale, which is at least recognisable, but
+    *mismatched*, which looks like a rendering bug and sends the user
+    hunting in the wrong place entirely.
     """
     from custom_components.spatial_hub import frontend
 
@@ -284,6 +326,6 @@ async def test_the_cache_key_is_never_read_in_the_event_loop(hass):
         "the file read must go to an executor, not the loop"
     )
     custom = hass.data["_panels"][PANEL_URL_PATH]["config"]["_panel_custom"]
-    assert custom["module_url"].endswith(f"?v={frontend.panel_version()}"), (
+    assert f"/{frontend.panel_version()}/" in custom["module_url"], (
         "and it is still the same key the panel gets"
     )
