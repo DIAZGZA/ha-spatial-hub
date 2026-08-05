@@ -489,7 +489,7 @@ anzufassen.
 
 ---
 
-## (folgt) — Ins Fach ziehen, und von dort auf jede Etage
+## 0b815dd — Ins Fach ziehen, und von dort auf jede Etage
 
 Der Menüpunkt von eben ist der genaue Weg; das hier ist der schnelle.
 Ein Gerät ins Ablagefach zu ziehen nimmt es aus seinem Bereich — und von
