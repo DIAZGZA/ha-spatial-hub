@@ -4744,3 +4744,62 @@ test("corners that mean the same point are one corner", () => {
   assert.equal(plan.corners.size, 6, "die krumme Kante ist dieselbe Kante");
   assert.equal(facesOf(plan).length, 2);
 });
+
+test("a window is thinner masonry with glass in it, not a hole", () => {
+  // Als Luecke gezeichnet sah eine Wand mit Fenster aus wie eine Wand,
+  // die aufhoert -- ein Loch im Haus. Ein Loch ist eine Tuer.
+  const data = model({
+    floors: [{ id: "eg", name: "EG", level: 0, icon: "" }],
+    areas: [
+      { id: "wohnzimmer", name: "Wohnzimmer", floor_id: "eg", kind: "indoor",
+        position: at(0.5, 0.5), size: { width: 0.6, height: 0.6 },
+        windows: [{ side: 0, at: 0.5, width: 0.3 }],
+        doors: [{ side: 2, at: 0.5, width: 0.2 }] },
+    ],
+  });
+  const html = panel(data, { floor: "eg" })._stageHtml();
+
+  assert.match(html, /class="window-band"/, "das Fenster hat kein Mauerwerk");
+  assert.match(html, /class="window-glass"/, "und keine Scheibe");
+
+  // Die Tuer dagegen unterbricht die Wand wirklich: ohne sie waere die
+  // Vorderwand ein Stueck, mit ihr sind es zwei.
+  const withoutDoor = { ...data, areas: [{ ...data.areas[0], doors: [] }] };
+  const runs = (markup) => (markup.match(/class="room-cap"/g) || []).length;
+  assert.ok(
+    runs(html) > runs(panel(withoutDoor, { floor: "eg" })._stageHtml()),
+    "eine Tuer laesst links und rechts je ein Stueck Wand stehen",
+  );
+});
+
+test("an opening can be given in metres, and is stored as a share", () => {
+  // Ein Regler von 0,05 bis 0,9 sagt niemandem, ob die Tuer 90 cm hat.
+  // Gespeichert bleibt trotzdem der Anteil der Wand: sonst gaebe es zwei
+  // Zahlen fuer dieselbe Tuer, und wer die Wand verschiebt, muesste die
+  // Tuer hinterherpflegen.
+  const data = model({
+    floors: [{ id: "eg", name: "EG", level: 0, icon: "", metres: 10,
+               aspect: 1 }],
+    areas: [
+      { id: "wohnzimmer", name: "Wohnzimmer", floor_id: "eg", kind: "indoor",
+        position: at(0.5, 0.5), size: { width: 0.5, height: 0.5 },
+        doors: [{ side: 0, at: 0.5, width: 0.2 }] },
+    ],
+  });
+  const view = panel(data, { floor: "eg", edit: true });
+  view._meters = true;
+  view._areaDialog = "wohnzimmer";
+
+  // Die hintere Wand ist eine halbe Hausbreite lang: 5 m.
+  assert.deepEqual(view._sideMetres(data.areas[0]), [5, 5, 5, 5]);
+
+  const field = {
+    value: "0.9",
+    getAttribute: (name) =>
+      ({ "data-door": "0", "data-door-field": "width-metres" })[name] ?? null,
+  };
+  view._onInput({ target: field }, true);
+  const [, , values] = view._written[view._written.length - 1];
+  assert.equal(values.doors[0].width.toFixed(3), "0.180",
+               "90 cm auf 5 m Wand sind 0,18 der Wand");
+});

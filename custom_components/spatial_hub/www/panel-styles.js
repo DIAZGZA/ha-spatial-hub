@@ -311,6 +311,12 @@ main { flex:0 1 auto; min-width:0; min-height:0;
    wieder zusammen -- ohne das + waere das Trennen eine Entscheidung, die
    niemand zuruecknehmen kann. Sie sitzt mittig auf der Wand, die sie
    meint, und ist so gross, dass ein Daumen sie trifft. */
+/* Die Breite in Metern neben dem Regler: der Regler stellt ein, die
+   Zahl sagt, was dabei herauskommt. Eine Tuer ist 0,90 m breit -- "0,22
+   der Wand" ist dieselbe Tuer und trotzdem keine Auskunft. */
+.door-metres { display:flex; align-items:center; gap:4px;
+               color:var(--secondary-text-color,#727272); font-size:12px; }
+.door-metres input { width:64px; }
 .join-mark { position:absolute; width:22px; height:22px; border-radius:50%;
              border:none; cursor:pointer; padding:0; z-index:5;
              font:600 15px/22px system-ui, sans-serif; color:#fff;
@@ -406,7 +412,14 @@ main { flex:0 1 auto; min-width:0; min-height:0;
                 stroke-opacity:.7; stroke-width:1px;
                 vector-effect:non-scaling-stroke; }
 .window-glass { stroke:var(--fp-house-line, currentColor); stroke-opacity:.9;
-                stroke-width:1.4px; vector-effect:non-scaling-stroke; }
+                stroke-width:1.4px; vector-effect:non-scaling-stroke;
+                fill:none; }
+/* Ein Fenster im Grundriss: die Mauer laeuft duenner weiter, und in ihr
+   steht die Scheibe. Kein Loch -- ein Loch waere eine Tuer. */
+.window-band { fill:var(--fp-surface, var(--card-background-color,#fff));
+               stroke:var(--fp-house-line, currentColor);
+               stroke-opacity:.55; stroke-width:.9px;
+               vector-effect:non-scaling-stroke; pointer-events:none; }
 .deck-rail { fill:var(--fp-surface, var(--card-background-color,#fff));
              stroke:var(--fp-house-line, currentColor); stroke-opacity:.7;
              stroke-width:1px; vector-effect:non-scaling-stroke; }

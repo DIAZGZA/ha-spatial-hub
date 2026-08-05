@@ -2026,8 +2026,14 @@ class SpatialHubPanel extends HTMLElement {
     const plan = this._planFor(rooms);
     const faces = [];
     const edges = [];
-    const openings = (room, side) =>
-      openingsOf(room, 4).filter((hole) => Number(hole.side) === side);
+    // Nur Tueren sind Luecken. Ein Fenster ist keine: die Mauer laeuft
+    // darunter weiter, duenner, und in ihr steht die Scheibe. Als Luecke
+    // gezeichnet sah eine Wand mit Fenster aus wie eine Wand, die
+    // aufhoert -- ein Loch im Haus, durch das man hinausfaellt.
+    const doorsAt = (room, side) =>
+      doorsOf(room, 4).filter((hole) => Number(hole.side) === side);
+    const windowsAt = (room, side) =>
+      windowsOfArea(room, 4).filter((hole) => Number(hole.side) === side);
     for (const wall of plan.walls.values()) {
       const a = plan.corners.get(wall.from);
       const b = plan.corners.get(wall.to);
@@ -2043,7 +2049,23 @@ class SpatialHubPanel extends HTMLElement {
       const kind = wall.outer
         ? "shell-cap"
         : `room-cap${party ? " party" : ""}`;
-      const cuts = openingsOnWall(plan, wall, rooms, openings);
+      const cuts = openingsOnWall(plan, wall, rooms, doorsAt);
+      // Die Fenster in dieser Wand: duenneres Mauerwerk und eine
+      // Scheibe darin, gezeichnet nach den Wandstuecken.
+      for (const [from, to] of openingsOnWall(plan, wall, rooms, windowsAt)) {
+        const start = pointOn(a, b, from);
+        const end = pointOn(a, b, to);
+        const one = this._project(plane, start.x, start.y);
+        const two = this._project(plane, end.x, end.y);
+        const sill = bandOf(one, two, thickness * 0.42)
+          .map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`)
+          .join(" ");
+        faces.push(`<polygon class="window-band" points="${sill}"/>`);
+        edges.push(
+          `<polyline class="window-glass" points="${one.x.toFixed(1)},` +
+            `${one.y.toFixed(1)} ${two.x.toFixed(1)},${two.y.toFixed(1)}"/>`,
+        );
+      }
       for (const [from, to] of runsOf(cuts)) {
         const start = pointOn(a, b, from);
         const end = pointOn(a, b, to);
@@ -3564,8 +3586,27 @@ class SpatialHubPanel extends HTMLElement {
             ? `<button class="link" data-clear-area-background="1">Bild entfernen</button>`
             : ""
         }
-        ${doorsHtml(area)}
+        ${doorsHtml(area, this._sideMetres(area))}
       </div>`;
+  }
+
+  /** Wie lang die vier Waende dieses Raumes in Metern sind.
+   *
+   *  Nur im Meter-Modus, und nur fuer Rechtecke: eine eigene Kontur hat
+   *  Kanten, die nicht "quer" oder "tief" heissen, und eine geratene
+   *  Laenge waere schlimmer als keine.
+   *
+   *  Quer und tief sind dabei verschiedene Rechnungen -- dieselbe Falle
+   *  wie bei den Raummassen: eine Einheit in y ist um das
+   *  Seitenverhaeltnis kuerzer als eine in x.
+   */
+  _sideMetres(area) {
+    if (!this._meters || !area || !area.size) return null;
+    if (shapeOf(area).length !== 4) return null;
+    const across = metresAcross(area.size.width, this._floor);
+    const deep = metresDeep(area.size.height, this._floor);
+    // In der Reihenfolge von RECTANGLE: hinten, rechts, vorne, links.
+    return [across, deep, across, deep];
   }
 
   /** Die Tueren eines Raumes, zum Anlegen und Wegnehmen.
@@ -5151,8 +5192,22 @@ class SpatialHubPanel extends HTMLElement {
       // Pixel, und jeder davon waere sonst ein Schreibvorgang.
       if (area && committed) {
         this._setOpenings(area, key, (list) =>
-          list.map((opening, at) =>
-            at === index ? { ...opening, [field]: value } : opening));
+          list.map((opening, at) => {
+            if (at !== index) return opening;
+            // In Metern eingegeben wird zurueckgerechnet: gespeichert
+            // bleibt der Anteil der Wand. Sonst gaebe es zwei Zahlen fuer
+            // dieselbe Tuer, und wer die Wand verschiebt, muesste die
+            // Tuer hinterherpflegen -- dieselbe Entscheidung wie bei der
+            // Haustiefe.
+            if (field !== "width-metres") return { ...opening, [field]: value };
+            const sides = this._sideMetres(area);
+            const along = sides && sides[Number(opening.side)];
+            if (!along || !(value > 0)) return opening;
+            return {
+              ...opening,
+              width: Math.min(0.9, Math.max(0.05, value / along)),
+            };
+          }));
       }
       return;
     }

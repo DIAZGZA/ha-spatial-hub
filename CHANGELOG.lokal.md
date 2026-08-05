@@ -281,3 +281,35 @@ nebeneinander sind kein Zustand, den man behält; sie sind der Weg dorthin.
 
 **Geprüft:** 332 Node-Tests grün, 314 Python-Tests grün, und ein
 erzeugter Screenshot, angesehen.
+
+---
+
+## (folgt) — Ein Fenster ist kein Loch, und eine Tür ist 90 cm breit
+
+**Der Fehler:** Seit die Wände aus dem Graphen kommen, wurden *alle*
+Öffnungen als Lücke geschnitten — Türen wie Fenster. Eine Wand mit
+Fenster sah damit aus wie eine Wand, die aufhört: ein Loch im Haus, durch
+das man hinausfällt.
+
+Ein Fenster ist keine Lücke. Die Mauer läuft darunter weiter, dünner, und
+in ihr steht die Scheibe. Genau so wird es jetzt gezeichnet: ein
+schmaleres Band an der Stelle, dazu die Scheibe als Linie. Nur Türen
+unterbrechen die Wand wirklich.
+
+**Die Breite in Metern.** Es gab sie schon als Regler von 0,05 bis 0,9 —
+als Anteil der Wand. Das ist richtig gespeichert und trotzdem keine
+Auskunft: Niemand weiß, ob „0,22 der Wand" eine 90-cm-Tür ist. Im
+Meter-Modus steht jetzt ein Feld daneben, in Metern, und der Hub rechnet
+zurück. Gespeichert bleibt der Anteil — sonst gäbe es zwei Zahlen für
+dieselbe Tür, und wer die Wand verschiebt, müsste die Tür
+hinterherpflegen. Dieselbe Entscheidung wie bei der Haustiefe.
+
+Die Wandlänge dafür kommt aus zwei getrennten Rechnungen: quer und tief
+sind nicht dieselbe Strecke — dieselbe Falle wie bei den Raummaßen.
+
+**Geändert:** `spatial-hub-panel.js` (`_sideMetres`, Fenster im Graphen),
+`panel-markup.js` (`openingsHtml` mit Meterfeld), `panel-styles.js`
+
+**Geprüft:** 334 Node-Tests grün (zwei neu: Fenster als Mauerwerk mit
+Scheibe statt als Lücke, und die Rückrechnung von 90 cm auf 5 m Wand),
+314 Python-Tests grün, ein Screenshot angesehen.

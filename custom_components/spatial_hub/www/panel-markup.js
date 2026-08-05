@@ -429,9 +429,14 @@ const OPENINGS = {
   },
 };
 
-const openingsHtml = (area, kind, openings) => {
+const openingsHtml = (area, kind, openings, sideMetres = null) => {
   const words = OPENINGS[kind];
   const sides = shapeOf(area).length;
+  // Wie lang die Wand ist, an der die Oeffnung sitzt -- nur im
+  // Meter-Modus bekannt. Ohne sie bleibt es beim Regler: ein Anteil der
+  // Wand ist immer richtig, nur eben nichts, was jemand nachmisst.
+  const metresOn = (side) =>
+    sideMetres && sideMetres[side] > 0 ? sideMetres[side] : null;
   const rows = openings
     .map(
       (opening, index) => `
@@ -449,6 +454,18 @@ const openingsHtml = (area, kind, openings) => {
                  value="${Number(opening.width)}"
                  data-${kind}="${index}" data-${kind}-field="width">
         </label>
+        ${
+          metresOn(Number(opening.side))
+            ? `<label class="door-metres">
+                 <input type="number" min="0.2" max="10" step="0.05"
+                        value="${(
+                          Number(opening.width) * metresOn(Number(opening.side))
+                        ).toFixed(2)}"
+                        data-${kind}="${index}"
+                        data-${kind}-field="width-metres"> m
+               </label>`
+            : ""
+        }
         <button class="icon-btn" data-${kind}-remove="${index}"
                 title="${escapeHtml(words.one)} entfernen">
           <ha-icon icon="mdi:close"></ha-icon>
@@ -476,12 +493,12 @@ const openingsHtml = (area, kind, openings) => {
  *  Nur fuer Raeume: ein Garten hat keine Waende, in die eine Luecke
  *  passen koennte, und die Wolke erst recht nicht.
  */
-const doorsHtml = (area) => {
+const doorsHtml = (area, sideMetres = null) => {
   if (kindOf(area) !== AREA_KIND.INDOOR) return "";
   const sides = shapeOf(area).length;
   return (
-    openingsHtml(area, "door", doorsOf(area, sides)) +
-    openingsHtml(area, "window", windowsOfArea(area, sides))
+    openingsHtml(area, "door", doorsOf(area, sides), sideMetres) +
+    openingsHtml(area, "window", windowsOfArea(area, sides), sideMetres)
   );
 };
 
