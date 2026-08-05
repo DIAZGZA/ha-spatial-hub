@@ -454,7 +454,7 @@ Bearbeiten-Recht erreichbar.
 
 ---
 
-## (folgt) — Rasen, Pflaster, Wasser — und ein Gerät auf eine andere Etage
+## eb87647 — Rasen, Pflaster, Wasser — und ein Gerät auf eine andere Etage
 
 **Draußen ist nicht gleich draußen.** Ein Garten und eine Einfahrt sind
 beide „außen" und trotzdem nicht dasselbe Ding: das eine ist Rasen, das
