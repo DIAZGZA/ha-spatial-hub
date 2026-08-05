@@ -415,3 +415,39 @@ geraten.
 **Geändert:** `panel-styles.js`, Tests
 
 **Geprüft:** 339 Node-Tests grün, 315 Python-Tests grün.
+
+---
+
+## (folgt) — Zwei Zeilen im Kopf: schauen oben, bauen darunter
+
+Die Kopfzeile hatte alles in einer Reihe: Etagen, Suche, Zoom — und beim
+Bearbeiten ein Dutzend Werkzeuge dazu. Sie war damit immer zu voll, und
+was nachgab, waren ausgerechnet die Etagen, also die Frage, die man als
+Erstes stellt.
+
+**Erste Zeile, immer da:** links Bearbeiten, Suchen, Zoom — rechts die
+Etagen und das Haus.
+
+**Zweite Zeile, nur beim Bearbeiten:** Räume/Geräte, Rückgängig,
+Aussehen, Etage, Ecken, Grundstück, Maße, fremde Konturen, Zurücksetzen.
+Sie klappt unter der ersten auf, mit einem Strich darüber — sie gehört
+zur Arbeit, nicht zur Orientierung.
+
+**Der Stift wird zum Haken.** Derselbe Knopf schließt, was er geöffnet
+hat; er sitzt an derselben Stelle wie vorher.
+
+**Die Diagnose steht jetzt bei der Legende.** Sie baut nichts um, sie
+erklärt, was der Hub gerade sieht — in der Kopfzeile stand sie zwischen
+Werkzeugen, mit denen sie nichts zu tun hat. Und dort gilt sie für jeden,
+nicht nur für den, der bearbeiten darf.
+
+Schmal (unter 760 px) bekommen die Etagen weiterhin die oberste eigene
+Zeile: „welche Etage" ist die erste Frage, alles andere ist Werkzeug dazu.
+
+**Geändert:** `spatial-hub-panel.js` (`_headerHtml`, `_legendHtml`),
+`panel-styles.js`, Tests
+
+**Geprüft:** 343 Node-Tests grün, 315 Python-Tests grün — vier neu: eine
+Leiste beim Schauen und zwei beim Bauen, der Stift wird zum Haken, das
+Bauwerkzeug steht nur im Bau-Modus, und die Diagnose ist auch ohne
+Bearbeiten-Recht erreichbar.

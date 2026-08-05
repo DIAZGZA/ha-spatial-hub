@@ -44,7 +44,11 @@ export const STYLES = `
             box-shadow:var(--ha-card-box-shadow,0 1px 3px rgba(0,0,0,.3));
             opacity:.85; }
 .bars-btn:active { opacity:1; }
-header { display:flex; align-items:center; gap:8px; padding:8px 12px;
+/* Zwei Zeilen: was man immer braucht, und was man beim Bauen braucht.
+   Der Kopf ist eine Spalte aus Leisten -- jede Leiste ist eine Zeile,
+   die fuer sich umbricht. Vorher war alles eine einzige Reihe, und was
+   nachgab, waren die Etagen. */
+header { display:flex; flex-direction:column; gap:6px; padding:8px 12px;
          background:var(--fp-accent, var(--app-header-background-color, var(--primary-color,#03a9f4)));
          color:var(--app-header-text-color,#fff);
          /* Umbrechen statt zerdruecken. Suche, Zoom und die
@@ -53,7 +57,13 @@ header { display:flex; align-items:center; gap:8px; padding:8px 12px;
             und die Kopfzeile begann mit dem Suchfeld: die Etagen waren
             nicht versteckt, sie waren null Pixel breit. Jetzt weichen
             sie in eine eigene Zeile aus. */
-         flex-wrap:wrap; row-gap:8px; }
+         }
+.bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+       row-gap:8px; }
+/* Die Werkzeugzeile ist leiser als die Hauptzeile: sie gehoert zur
+   Arbeit, nicht zur Orientierung. Ein Strich darueber sagt, dass sie
+   dazugekommen ist und nicht immer da war. */
+.bar.tools { border-top:1px solid rgba(255,255,255,.25); padding-top:6px; }
 /* Ein Haus mit zwölf Etagen darf die Kopfzeile nicht in vier Zeilen
    umbrechen: die Reiter blieben sonst nicht dort, wo der Nutzer sie
    zuletzt gesehen hat, und der Grundriss darunter würde bei jedem
@@ -79,8 +89,8 @@ header { display:flex; align-items:center; gap:8px; padding:8px 12px;
    nicht daneben, bricht die Kopfzeile um (flex-wrap steht oben) -- eine
    zweite Zeile ist ehrlicher als eine abgeschnittene erste. */
 .tabs { display:flex; gap:4px; flex-wrap:nowrap; overflow-x:auto;
-        min-width:min(100%, 240px); flex:1 1 auto; scrollbar-width:none;
-        overscroll-behavior-x:contain; order:-1; }
+        min-width:min(100%, 240px); flex:0 1 auto; scrollbar-width:none;
+        overscroll-behavior-x:contain; justify-content:flex-end; }
 .tabs::-webkit-scrollbar { display:none; }
 .tab { display:flex; align-items:center; gap:6px; border:0; border-radius:16px;
        padding:6px 14px; cursor:pointer; font:inherit; color:inherit;
@@ -89,7 +99,7 @@ header { display:flex; align-items:center; gap:8px; padding:8px 12px;
           gequetschtes "Dachgeschoss" ist kein Reiter mehr. */
        flex:0 0 auto; white-space:nowrap; }
 .tab.on { background:rgba(255,255,255,.85); color:var(--primary-color,#03a9f4); }
-.spacer { flex:0 1 0; min-width:0; }
+.spacer { flex:1 1 auto; min-width:0; }
 /* Auf einem schmalen Bildschirm gewinnt kein Werkzeug gegen die Etagen.
    Eine einzige Zeile bedeutet dort, dass Suche und Zoom die Reiterleiste
    zusammendrücken, bis die letzten Etagen unter dem Suchfeld liegen und
@@ -100,8 +110,11 @@ header { display:flex; align-items:center; gap:8px; padding:8px 12px;
    nehmen -- eine halbe Zeile Etagen neben halb leerem Platz waere
    Verschnitt. Der Abstandshalter schiebt die Werkzeuge nach rechts. */
 @media (max-width: 760px) {
-  .tabs { flex:1 0 100%; }
-  .spacer { flex:1 1 auto; }
+  /* Schmal bekommen die Etagen eine eigene Zeile -- und zwar die
+     oberste: "welche Etage" ist die erste Frage, alles andere ist
+     Werkzeug dazu. */
+  .tabs { flex:1 0 100%; order:-1; justify-content:flex-start; }
+  .spacer { display:none; }
   .search:focus-within input, .search input:not(:placeholder-shown) {
     width:88px; }
 }
@@ -123,6 +136,8 @@ header { display:flex; align-items:center; gap:8px; padding:8px 12px;
 main { flex:0 1 auto; min-width:0; min-height:0;
        display:flex; flex-direction:column; }
 /* Eingeklappt: erst das Haus, dann die Erklärung dazu. */
+.legend-head { display:flex; align-items:center; gap:12px; }
+.legend-toggle.on { color:var(--primary-color,#03a9f4); }
 .legend-toggle { display:flex; align-items:center; gap:6px; border:0;
                  background:transparent; color:var(--secondary-text-color,#727272);
                  font:inherit; cursor:pointer; padding:4px 0; border-radius:8px; }

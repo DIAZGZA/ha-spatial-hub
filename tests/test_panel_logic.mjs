@@ -1443,8 +1443,14 @@ test("the floor tabs claim the free space themselves", () => {
   // "min-width", nicht in der Basis: eine Basis darf unterschritten
   // werden, eine Mindestbreite nicht. Genau daran waren die Etagen auf
   // einem vollen, breiten Kopf trotzdem abgeschnitten.
-  assert.match(source, /\.tabs \{[^}]*flex:1 1 auto/);
+  // Und sie nimmt sich keinen freien Platz mehr: seit der Kopf zwei
+  // Zeilen hat, stehen die Etagen rechts und die Werkzeuge links. Was
+  // bleibt, ist die Untergrenze -- eine Basis darf unterschritten
+  // werden, eine Mindestbreite nicht.
+  assert.match(source, /\.tabs \{[^}]*flex:0 1 auto/);
   assert.match(source, /\.tabs \{[^}]*min-width:min\(100%, 240px\)/);
+  assert.match(source, /\.spacer \{[^}]*flex:1 1 auto/,
+               "der Abstandshalter schiebt die Etagen nach rechts");
 });
 
 // ── Search ─────────────────────────────────────────────────
@@ -2837,8 +2843,8 @@ test("the storey tabs can never be squeezed to nothing", () => {
 
   assert.match(style, /\.tabs\s*{[^}]*min-width:min\(100%, 240px\)/,
                "wide enough to hold a storey name, and not negotiable");
-  assert.match(style, /header\s*{[^}]*flex-wrap:wrap/,
-               "and a header that gives it its own line rather than crushing it");
+  assert.match(style, /\.bar \{[^}]*flex-wrap:wrap/,
+               "and a bar that gives it its own line rather than crushing it");
 });
 
 test("the tab strip is the first thing in the header, wrapped or not", () => {
@@ -4946,4 +4952,57 @@ test("a flat window fills its height with the plan, not with black", () => {
   assert.match(short, /\.viewport \{[^}]*width:auto/);
   assert.match(short, /main \{[^}]*min-height:0/,
                "sonst gibt der Kasten die Hoehe nicht her");
+});
+
+// ── Die Kopfzeile ──────────────────────────────────────────
+
+test("the header keeps the everyday things and hands building its own bar", () => {
+  // Vorher stand alles in einer Zeile: Etagen, Suche, Zoom -- und beim
+  // Bearbeiten ein Dutzend Werkzeuge dazu. Die Zeile war damit immer zu
+  // voll, und was nachgab, waren ausgerechnet die Etagen.
+  const looking = panel(model(), { floor: "eg" });
+  const editing = panel(model(), { floor: "eg", edit: true });
+
+  const bars = (view) =>
+    (view._headerHtml().match(/class="bar[^"]*"/g) || []).length;
+  assert.equal(bars(looking), 1, "wer nur schaut, braucht kein Werkzeug");
+  assert.equal(bars(editing), 2, "und wer baut, bekommt eine eigene Zeile");
+  assert.match(editing._headerHtml(), /class="bar tools"/);
+});
+
+test("the pencil becomes the tick that puts it away again", () => {
+  const looking = panel(model(), { floor: "eg" });
+  const editing = panel(model(), { floor: "eg", edit: true });
+
+  assert.match(looking._headerHtml(), /mdi:pencil-outline/);
+  assert.doesNotMatch(looking._headerHtml(), /mdi:check/);
+  assert.match(editing._headerHtml(), /mdi:check/,
+               "derselbe Knopf schliesst, was er geoeffnet hat");
+});
+
+test("the tools of a mode live in that mode, not in the way", () => {
+  // Undo, Palette, Raster, Grundstueck, Maße: alles Bauwerkzeug. In der
+  // Hauptzeile stand es auch dann im Weg, wenn niemand baut.
+  const looking = panel(model(), { floor: "eg" })._headerHtml();
+  for (const tool of ["data-undo", "data-theme-dialog", "data-toggle-meters",
+                      "data-reset-floor"]) {
+    assert.ok(!looking.includes(tool), `${tool} steht herum, ohne gebraucht zu werden`);
+  }
+  const editing = panel(model(), { floor: "eg", edit: true })._headerHtml();
+  for (const tool of ["data-undo", "data-theme-dialog", "data-reset-floor"]) {
+    assert.ok(editing.includes(tool), `${tool} fehlt beim Bearbeiten`);
+  }
+});
+
+test("diagnostics sits with the legend, where one looks things up", () => {
+  // Sie baut nichts um, sie erklaert, was der Hub gerade sieht -- in der
+  // Kopfzeile stand sie zwischen Werkzeugen, mit denen sie nichts zu tun
+  // hat. Und sie gilt fuer jeden, nicht nur fuer den, der bearbeiten darf.
+  const view = panel(model(), { floor: "eg" });
+  assert.doesNotMatch(view._headerHtml(), /data-toggle="diagnostics"/);
+  assert.match(view._legendHtml(), /data-toggle="diagnostics"/);
+
+  const guest = panel(model(), { floor: "eg", admin: false });
+  assert.match(guest._legendHtml(), /data-toggle="diagnostics"/,
+               "auch ohne Bearbeiten-Recht");
 });

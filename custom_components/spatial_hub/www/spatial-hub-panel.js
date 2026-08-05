@@ -1479,10 +1479,31 @@ class SpatialHubPanel extends HTMLElement {
         </button>`,
       )
       .join("");
+    // Zwei Zeilen, und die zweite gibt es nur beim Bearbeiten.
+    //
+    // Vorher stand alles in einer: Etagen, Suche, Zoom, und im
+    // Bearbeiten-Modus dazu ein Dutzend Werkzeuge. Die Zeile war damit
+    // immer zu voll, und was nachgab, waren ausgerechnet die Etagen --
+    // die Frage, die man als Erstes stellt.
+    //
+    // Jetzt oben links, was man immer braucht (Bearbeiten, Suchen,
+    // Zoom), oben rechts, wo man hinschaut (Etagen und Haus). Das
+    // Werkzeug zum Bauen klappt darunter auf, wenn gebaut wird, und der
+    // Stift wird dabei zum Haken: derselbe Knopf schliesst, was er
+    // geoeffnet hat.
+    const editButton = this._canEdit
+      ? `<button class="icon-btn ${this._edit ? "on" : ""}"
+                 data-toggle-edit="1"
+                 title="${this._edit ? "Bearbeiten beenden" : "Bearbeiten"}">
+           <ha-icon icon="${
+             this._edit ? "mdi:check" : "mdi:pencil-outline"
+           }"></ha-icon>
+         </button>`
+      : "";
     return `
       <header>
-        <div class="tabs">${stackTab}${tabs}</div>
-        <div class="spacer"></div>
+        <div class="bar">
+        ${editButton}
         <label class="search" title="Gerät suchen">
           <ha-icon icon="mdi:magnify"></ha-icon>
           <input type="search" data-search="1" placeholder="Suchen"
@@ -1500,9 +1521,13 @@ class SpatialHubPanel extends HTMLElement {
             <ha-icon icon="mdi:fit-to-screen-outline"></ha-icon>
           </button>
         </div>
+        <div class="spacer"></div>
+        <div class="tabs">${stackTab}${tabs}</div>
+        </div>
         ${
           this._edit
-            ? `<div class="mode" role="group" aria-label="Was wird bearbeitet">
+            ? `<div class="bar tools">
+               <div class="mode" role="group" aria-label="Was wird bearbeitet">
                  <button class="chip ${this._editWhat === "rooms" ? "on" : ""}"
                          data-edit-what="rooms"
                          title="Räume: Wände ziehen, Ecken setzen, Grundstück">
@@ -1583,22 +1608,8 @@ class SpatialHubPanel extends HTMLElement {
                <button class="icon-btn" data-reset-floor="1"
                        title="Anordnung dieser Etage zurücksetzen">
                  <ha-icon icon="mdi:backup-restore"></ha-icon>
-               </button>`
-            : ""
-        }
-        <button class="icon-btn ${this._showDiagnostics ? "on" : ""}"
-                data-toggle="diagnostics" title="Diagnose">
-          <ha-icon icon="mdi:stethoscope"></ha-icon>
-        </button>
-        ${
-          this._canEdit
-            ? `<button class="icon-btn ${this._edit ? "on" : ""}"
-                       data-toggle-edit="1"
-                       title="${this._edit ? "Bearbeiten beenden" : "Bearbeiten"}">
-                 <ha-icon icon="${
-                   this._edit ? "mdi:check" : "mdi:pencil-outline"
-                 }"></ha-icon>
-               </button>`
+               </button>
+             </div>`
             : ""
         }
       </header>`;
@@ -3414,13 +3425,25 @@ class SpatialHubPanel extends HTMLElement {
     return `
       <section class="legend ${open ? "open" : ""}">
         ${grab}
-        <button class="legend-toggle" data-legend
-                aria-expanded="${open ? "true" : "false"}">
-          <ha-icon icon="${
-            open ? "mdi:chevron-down" : "mdi:chevron-right"
-          }"></ha-icon>
-          <span>Legende</span>
-        </button>
+        <div class="legend-head">
+          <button class="legend-toggle" data-legend
+                  aria-expanded="${open ? "true" : "false"}">
+            <ha-icon icon="${
+              open ? "mdi:chevron-down" : "mdi:chevron-right"
+            }"></ha-icon>
+            <span>Legende</span>
+          </button>
+          <!-- Die Diagnose stand in der Kopfzeile zwischen Werkzeugen,
+               mit denen sie nichts zu tun hat: sie baut nichts um, sie
+               erklaert, was der Hub gerade sieht. Hier steht sie neben
+               der Legende, und damit dort, wo man nachschlaegt -- und
+               fuer jeden, nicht nur fuer den, der bearbeiten darf. -->
+          <button class="legend-toggle ${this._showDiagnostics ? "on" : ""}"
+                  data-toggle="diagnostics" title="Was der Hub gerade sieht">
+            <ha-icon icon="mdi:stethoscope"></ha-icon>
+            <span>Diagnose</span>
+          </button>
+        </div>
         ${open ? `<div class="dock">${this._sidebarHtml()}</div>` : ""}
       </section>`;
   }
