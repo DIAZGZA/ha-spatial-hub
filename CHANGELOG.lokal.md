@@ -418,7 +418,7 @@ geraten.
 
 ---
 
-## (folgt) — Zwei Zeilen im Kopf: schauen oben, bauen darunter
+## f35e410 — Zwei Zeilen im Kopf: schauen oben, bauen darunter
 
 Die Kopfzeile hatte alles in einer Reihe: Etagen, Suche, Zoom — und beim
 Bearbeiten ein Dutzend Werkzeuge dazu. Sie war damit immer zu voll, und
