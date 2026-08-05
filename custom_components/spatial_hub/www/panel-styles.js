@@ -384,6 +384,13 @@ main { flex:0 1 auto; min-width:0; min-height:0;
 .deck-rail { fill:var(--fp-surface, var(--card-background-color,#fff));
              stroke:var(--fp-house-line, currentColor); stroke-opacity:.7;
              stroke-width:1px; vector-effect:non-scaling-stroke; }
+/* Dasselbe Gelaender im Grundriss: ein Band statt eines Zauns, duenner
+   als eine Mauer. Ein Balkon ist nach aussen offen -- die Linie sagt
+   "hier hoert das Haus auf", nicht "hier steht eine Wand". */
+.deck-rail-flat { fill:var(--fp-house-line, currentColor); fill-opacity:.5;
+                  stroke:var(--fp-house-line, currentColor);
+                  stroke-opacity:.7; stroke-width:1px;
+                  vector-effect:non-scaling-stroke; }
 /* Das Grundstueck in der Bauzeichnung: eine gestrichelte Linie um alles,
    was dazugehoert, und keine Flaeche. Eine Bauzeichnung fuellt nicht --
    die Grenze ist die Aussage. */

@@ -155,16 +155,21 @@ const labelSpot = (corners, area) => {
  *  liegt auf der Mauerkrone, damit ihn nicht das naechste Stueck Wand
  *  verschluckt.
  */
-const fittingsOf = ({ corners, crown, doors, windows }, keep = () => true) =>
+const fittingsOf = (
+  { corners, crown, doors, windows, lift = STACK.rise },
+  keep = () => true,
+) =>
   // Erst die Bruestung -- sie steht in der Wandebene und muss unter der
-  // Mauerkrone liegen, sonst haette das Fenster keinen Unterbau.
-  sillsOf(corners, windows, STACK.rise * 0.45, "window-sill", keep) +
+  // Mauerkrone liegen, sonst haette das Fenster keinen Unterbau. Flach
+  // gibt es keine Wandebene und damit auch keine Bruestung: im Grundriss
+  // ist ein Fenster ein Strich in der Mauer, sonst nichts.
+  (lift ? sillsOf(corners, windows, lift * 0.45, "window-sill", keep) : "") +
   windowsOf(crown, windows, STACK.wall, "window", keep) +
   swingsOf(crown, doors, "door", keep);
 
 const roomPolygon = (
   { project, floor, counterScale, borrowed, withLabel = true,
-    withFittings = true },
+    withFittings = true, lift = STACK.rise },
   area,
   keep = () => true,
 ) => {
@@ -234,15 +239,20 @@ const roomPolygon = (
       .filter((opening, index, all) => all.indexOf(opening) === index);
     const crown = corners.map((corner) => ({
       x: corner.x,
-      y: corner.y - STACK.rise,
+      y: corner.y - lift,
     }));
-    shape += wallsOf(corners, STACK.rise, "room-wall", keep, openings) +
+    // Die Wandflaeche gibt es nur schraeg. Flach faellt sie weg und die
+    // Mauerkrone *ist* die Wand -- ein Band mit zwei Kanten um den Raum,
+    // Luecken an den Tueren, genau wie es ein Grundriss zeichnet. Mit
+    // `lift = 0` waere die Flaeche ohnehin null Einheiten hoch: ein
+    // Polygon ohne Hoehe, das nichts zeigt und trotzdem im Bild steht.
+    shape += (lift ? wallsOf(corners, lift, "room-wall", keep, openings) : "") +
       capsOf(crown, STACK.wall, "room-cap", keep, openings);
     // Fenster und Tuerbogen koennen auch getrennt kommen: im Bild werden
     // sie zuletzt gezeichnet, sonst deckt die Aussenwand des Hauses sie
     // zu -- und die sitzt genau dort, wo die Fenster sind.
     if (withFittings) {
-      shape += fittingsOf({ corners, crown, doors, windows }, keep);
+      shape += fittingsOf({ corners, crown, doors, windows, lift }, keep);
     }
   }
   // Stufen. In der Referenzzeichnung ist die Treppe das, was einen
@@ -255,7 +265,7 @@ const roomPolygon = (
   // zu sehen. Quer zur langen Seite, denn dorthin laeuft eine Treppe.
   if (isStairs(area)) {
     shape += stairsOf(
-      { project, x0, y0, width, height, lift: STACK.rise },
+      { project, x0, y0, width, height, lift },
       STACK.treads,
     );
   }
@@ -266,8 +276,13 @@ const roomPolygon = (
   // Und ein Belag darunter: eine leere Flaeche mit einem Gelaender darum
   // sieht aus wie ein Loch im Bild, kein Balkon.
   if (deck) {
+    // Das Gelaender steht, also gibt es das nur schraeg. Flach bekommt
+    // der Balkon eine Kante um den Belag -- im Grundriss ist ein
+    // Gelaender ein Strich, kein Zaun.
     shape += deckingOf({ project, x0, y0, width, height }) +
-      wallsOf(corners, STACK.rise * 0.35, "deck-rail", keep);
+      (lift
+        ? wallsOf(corners, lift * 0.35, "deck-rail", keep)
+        : capsOf(corners, STACK.wall * 0.6, "deck-rail-flat", keep));
   }
   if (kindOf(area) === AREA_KIND.VIRTUAL) {
     // Der Grundriss steht in der Flucht, also steht die Wolke mit

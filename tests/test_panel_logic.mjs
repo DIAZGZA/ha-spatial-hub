@@ -1911,11 +1911,18 @@ test("a single storey is a house too", () => {
   // It used to get no body at all, because a shell around one sheet said
   // nothing that the sheet did not. Walls are not a shell -- a bungalow
   // has them.
+  //
+  // Aber flach: bei einem Stockwerk ist die Zeichnung ein Grundriss, und
+  // dort ist die Aussenwand ein Band um das Haus und keine Flaeche, die
+  // man von der Seite ansieht. Die Wand ist da, sie steht nur nicht.
   const data = model({
     floors: [{ id: "eg", name: "Erdgeschoss", level: 0, icon: "" }],
   });
+  const html = panel(data, { floor: null })._stackHtml();
 
-  assert.match(panel(data, { floor: null })._stackHtml(), /shell-face/);
+  assert.match(html, /shell-cap/, "a bungalow has an outer wall");
+  assert.doesNotMatch(html, /shell-face/,
+                      "and no standing face -- this is a plan, seen from above");
 });
 
 test("the wall is hung off the house, never off the garden", () => {
@@ -3072,8 +3079,13 @@ test("two rooms that touch share the wall between them", () => {
   // Four walls each would be eight. One of them is shared, so seven --
   // otherwise two walls are drawn in the same place and the partition
   // comes out twice as thick as every other one.
-  assert.equal((html.match(/class="room-wall"/g) || []).length, 7);
+  //
+  // Gezaehlt wird die Mauerkrone: eine Etage ist ein flacher Grundriss,
+  // und dort *ist* die Krone die Wand. Die stehende Wandflaeche gibt es
+  // nur im Stapel -- geteilt wird sie dort nach derselben Regel, siehe
+  // "the wall is hung off the house".
   assert.equal((html.match(/class="room-cap"/g) || []).length, 7);
+  assert.doesNotMatch(html, /class="room-wall"/, "a plan has no elevation");
 });
 
 test("rooms that only meet at a corner do not share anything", () => {
@@ -3098,7 +3110,7 @@ test("a wall can be broken apart, and the break holds from both sides", () => {
   for (const data of [fromMine, fromTheirs]) {
     assert.equal(joinsOf(data.areas).size, 0);
     const html = panel(data, { floor: null })._stackHtml();
-    assert.equal((html.match(/class="room-wall"/g) || []).length, 8,
+    assert.equal((html.match(/class="room-cap"/g) || []).length, 8,
                  "a party wall between two flats really is two walls");
   }
 });
@@ -3918,7 +3930,9 @@ test("one storey stands on nothing; a stack stands on slabs", () => {
 
   // Die Aussenwand bleibt in beiden Faellen: sie ist das, was den
   // Grundriss zu einem Stockwerk macht, und nicht die Platte darunter.
-  assert.ok(count(alone._stackHtml(), "shell-face") >= 4);
+  // Allein flach als Band, im Stapel als stehende Flaeche.
+  assert.ok(count(alone._stackHtml(), "shell-cap") >= 1);
+  assert.ok(count(stacked._stackHtml(), "shell-face") >= 4);
 });
 
 // ── Die reinen Bausteine, ohne Panel drumherum ─────────────
@@ -4112,7 +4126,10 @@ test("a balcony is something you stand on", () => {
   const html = panel(data, { floor: "og" })._stageHtml();
 
   assert.match(html, /class="deck-seam"/, "an empty deck is a hole in the picture");
-  assert.match(html, /class="deck-rail"/, "and it still has a railing");
+  // Flach ist das Gelaender ein Strich um den Belag: ein Zaun, den man
+  // von der Seite sieht, gehoert in die Schraegansicht. Gesagt wird
+  // dasselbe -- hier hoert das Haus auf und man steht trotzdem noch.
+  assert.match(html, /class="deck-rail-flat"/, "and it still has a railing");
 });
 
 test("a room name that is wider than its room is broken and shrunk", () => {
@@ -4342,4 +4359,113 @@ test("a device on top of a room still means the device", () => {
   const node = element({ "data-node": "a:x" });
   const room = element({ "data-area": "wohnzimmer" });
   assert.deepEqual(view._menuFor([node, room]), { kind: "node", id: "a:x" });
+});
+
+// ── Flach ist flach ────────────────────────────────────────
+//
+// Die Flucht ist die Aussage "mehrere Stockwerke uebereinander". Eine
+// Etage macht diese Aussage nicht, und was ohne sie bliebe, ist eine
+// schiefe Zeichnung: keine rechten Winkel, Aussenwaende als Baender
+// quer durchs Bild, Geraete auf einer Mauerkrone statt im Raum. Ein
+// Grundriss ist von oben gesehen -- deshalb heisst er so.
+
+test("a single floor is drawn straight, the stack in perspective", () => {
+  const twoFloors = model({
+    floors: [
+      { id: "eg", name: "Erdgeschoss", level: 0, icon: "" },
+      { id: "og", name: "Obergeschoss", level: 1, icon: "" },
+    ],
+  });
+  const alone = panel(twoFloors, { floor: "eg" });
+  const stack = panel(twoFloors, { floor: null });
+
+  // Die Hinterkante genauso breit wie die Vorderkante: das ist die
+  // Definition von "keine Flucht", und sie haelt in beide Richtungen.
+  const width = (view, y) =>
+    view._project(0, 1, y).x - view._project(0, 0, y).x;
+  assert.equal(width(alone, 0).toFixed(6), width(alone, 1).toFixed(6),
+               "a plan has no vanishing point");
+  assert.ok(width(stack, 0) < width(stack, 1),
+            "and the stack still has one");
+
+  // Und rechte Winkel bleiben rechte Winkel: die Vorderkante ist
+  // waagerecht, die Flanke senkrecht.
+  assert.equal(alone._project(0, 0, 0).y.toFixed(6),
+               alone._project(0, 1, 0).y.toFixed(6));
+  assert.equal(alone._project(0, 0, 0).x.toFixed(6),
+               alone._project(0, 0, 1).x.toFixed(6));
+});
+
+test("a square room is square on a floor, and squashed in the stack", () => {
+  // Flach ist das Bild ein Grundriss: ein Zimmer, das quadratisch ist,
+  // ist im Bild quadratisch. Die Stauchung gehoert in die Schraege --
+  // dort wird kuerzer, was vom Betrachter wegfuehrt.
+  const data = model({
+    floors: [
+      { id: "eg", name: "EG", level: 0, icon: "", aspect: 1 },
+      { id: "og", name: "OG", level: 1, icon: "" },
+    ],
+    areas: [],
+  });
+  const alone = panel(data, { floor: "eg" });
+  const across = alone._project(0, 1, 0).x - alone._project(0, 0, 0).x;
+  const deep = alone._project(0, 0, 1).y - alone._project(0, 0, 0).y;
+  assert.equal(Math.round(across), Math.round(deep),
+               "a house as deep as it is wide is drawn that way");
+
+  const stack = panel(data, { floor: null });
+  assert.ok(
+    stack._project(0, 0, 1).y - stack._project(0, 0, 0).y < deep,
+    "the stack squashes what leads away from the viewer",
+  );
+});
+
+test("a plan draws walls as bands, not as standing faces", () => {
+  const data = model({
+    floors: [
+      { id: "eg", name: "EG", level: 0, icon: "" },
+      { id: "og", name: "OG", level: 1, icon: "" },
+    ],
+  });
+
+  const flat = panel(data, { floor: "eg" })._stageHtml();
+  assert.match(flat, /class="room-cap"/, "the wall is there");
+  assert.doesNotMatch(flat, /class="room-wall"/, "it just does not stand up");
+  assert.doesNotMatch(flat, /class="shell-face"/);
+  assert.doesNotMatch(flat, /class="window-sill"/,
+                      "a sill is a face of a wall, and there is no face");
+
+  const stack = panel(data, { floor: null })._stackHtml();
+  assert.match(stack, /class="room-wall"/, "and in the stack it does");
+});
+
+test("every floor is drawn through the same window", () => {
+  // Vorher rahmte sich jede Etage selbst: das Erdgeschoss mit
+  // Grundstueck kam klein heraus, das Obergeschoss ohne fuellte das
+  // Blatt, und die Wolkenebene mit ihrem einen Bereich nahm den ganzen
+  // Bildschirm ein. Drei Etagen desselben Hauses in drei Groessen --
+  // und beim Umschalten sprang der Massstab.
+  const data = model({
+    floors: [
+      { id: "eg", name: "EG", level: 0, icon: "", has_outdoor: true },
+      { id: "og", name: "OG", level: 1, icon: "" },
+    ],
+    areas: [
+      { id: "wohnzimmer", name: "Wohnzimmer", floor_id: "eg", kind: "indoor",
+        position: at(0.5, 0.5), size: { width: 0.4, height: 0.4 } },
+      { id: "garten", name: "Garten", floor_id: "eg", kind: "outdoor",
+        position: at(1.2, 0.5), size: { width: 0.3, height: 0.9 } },
+      { id: "bad", name: "Bad", floor_id: "og", kind: "indoor",
+        position: at(0.5, 0.5), size: { width: 0.4, height: 0.4 } },
+    ],
+  });
+
+  const eg = panel(data, { floor: "eg" });
+  const og = panel(data, { floor: "og" });
+  assert.deepEqual(og._frame, eg._frame,
+                   "the upper floor sees the same ground as the lower one");
+
+  // Und damit ist ein Bildpunkt auf beiden Etagen derselbe Ort: wer oben
+  // eine Wand ueber die von unten legen will, kann sie treffen.
+  assert.deepEqual(og._project(0, 0.5, 0.5), eg._project(0, 0.5, 0.5));
 });

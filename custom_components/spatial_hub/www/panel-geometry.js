@@ -978,14 +978,30 @@ const skyOf = (floors, depth = STACK.depth) =>
  *  250), damit ein Haus im Standardverhaeltnis aussieht wie bisher. */
 const gapOf = (depth) => depth * (STACK.gap / STACK.depth);
 
-const depthOf = (frame, floor) =>
+/** Wie tief die Zeichnung wird.
+ *
+ *  Flach ist das Bild ein Grundriss: eine Einheit y ist genau so lang wie
+ *  eine Einheit x, geteilt durch das Seitenverhaeltnis -- ein Zimmer, das
+ *  quadratisch ist, ist im Bild quadratisch. `squash` gehoert nur in die
+ *  Schraegansicht, weil dort alles kuerzer wird, was vom Betrachter
+ *  wegfuehrt. Flach gestaucht waere es schlicht ein falscher Grundriss.
+ */
+const depthOf = (frame, floor, flat = false) =>
   ((STACK.width * spanY(frame)) / (frame.span * aspectOf(floor))) *
-  STACK.squash;
+  (flat ? 1 : STACK.squash);
 
-const projectOnto = ({ frame, gutter, floors, index, depth }, x, y) => {
+/** Wo ein Punkt landet -- schraeg im Stapel, gerade auf einer Etage.
+ *
+ *  `flat` nimmt die Flucht heraus: die Hinterkante ist dann genauso breit
+ *  wie die Vorderkante, und ein rechter Winkel im Grundriss bleibt einer
+ *  im Bild. Die Flucht ist die Aussage "mehrere Stockwerke uebereinander";
+ *  bei einem Stockwerk gibt es die nicht zu machen, und was bleibt, ist
+ *  eine schiefe Zeichnung, in der kein Zimmer mehr rechtwinklig ist.
+ */
+const projectOnto = ({ frame, gutter, floors, index, depth, flat }, x, y) => {
   const nx = (x - frame.min) / frame.span;
   const ny = (y - minY(frame)) / spanY(frame);
-  const shrink = STACK.back + (1 - STACK.back) * ny;
+  const shrink = flat ? 1 : STACK.back + (1 - STACK.back) * ny;
   const deep = Number.isFinite(depth) && depth > 0 ? depth : STACK.depth;
   return {
     x: gutter + STACK.stagger * index +

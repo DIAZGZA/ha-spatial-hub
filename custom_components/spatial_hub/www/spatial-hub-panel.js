@@ -471,17 +471,40 @@ class SpatialHubPanel extends HTMLElement {
     return this._floorId === ALL_FLOORS && this._floors.length > 1;
   }
 
-  /** The coordinate window of the floor being drawn.
+  /** Ist die Zeichnung flach?
    *
-   *  A floor with a garden shows the apron around the house as well, so
-   *  everything on it is drawn through the same widened window -- rooms,
-   *  nodes and the pointer arithmetic that drags them.
+   *  Eine Etage: ja. Der Stapel: nein. Die Flucht ist die Aussage
+   *  "mehrere Stockwerke uebereinander" -- bei einem Stockwerk gibt es
+   *  die nicht zu machen, und was bleibt, ist eine schiefe Zeichnung, in
+   *  der kein Zimmer mehr rechtwinklig ist. Ein Grundriss ist von oben
+   *  gesehen; deshalb heisst er so.
+   */
+  get _flat() {
+    return !this._stacked;
+  }
+
+  /** Wie hoch die Waende im Bild stehen. Flach gar nicht: dort ist die
+   *  Wand ein Band im Grundriss und keine Flaeche, die man ansieht. */
+  get _wallRise() {
+    return this._flat ? 0 : STACK.rise;
+  }
+
+  /** The coordinate window everything is drawn through.
+   *
+   *  Ein Fenster fuer das ganze Haus, nicht eines pro Etage. Vorher rahmte
+   *  sich jede Etage selbst, und damit sprang der Massstab beim
+   *  Umschalten: Das Erdgeschoss mit Grundstueck wurde klein gezeichnet,
+   *  das Obergeschoss ohne fuellte das Blatt, und die Wolkenebene -- ein
+   *  einziger Bereich -- nahm den ganzen Bildschirm ein. Drei Etagen
+   *  desselben Hauses in drei Groessen.
+   *
+   *  Der Rahmen ist damit der Gesamtgrundriss: die weiteste Etage
+   *  bestimmt ihn, in aller Regel das Erdgeschoss mit seinem Grundstueck.
+   *  Wer im Obergeschoss zeichnet, sieht dieselbe Flaeche wie unten und
+   *  kann Raeume darin an der Aussenwand des Hauses ausrichten.
    */
   get _frame() {
-    return frameOf(
-      this._stacked ? this._widestFloor : this._floor,
-      this._model.areas,
-    );
+    return frameOf(this._widestFloor || this._floor, this._model.areas);
   }
 
   /** In the stack every storey shares one window, or they would not line
@@ -602,9 +625,15 @@ class SpatialHubPanel extends HTMLElement {
    *  siehe `depthOf`. Ein Stapel teilt sich einen Rahmen, also auch eine
    *  Tiefe: verschieden tiefe Etagen laegen nicht mehr uebereinander. */
   get _stackDepth() {
+    // Dieselbe Etage, die den Rahmen bestimmt: Rahmen und Tiefe sind
+    // zwei Haelften einer Zeichnung. Kaemen sie von verschiedenen
+    // Etagen, waere das Bild in x nach dem Haus und in y nach dem
+    // Stockwerk bemessen -- und ein quadratisches Zimmer je nach Reiter
+    // verschieden hoch.
     return depthOf(
       this._frame,
-      this._stacked ? this._widestFloor : this._floor,
+      this._widestFloor || this._floor,
+      this._flat,
     );
   }
 
@@ -618,6 +647,7 @@ class SpatialHubPanel extends HTMLElement {
         floors: this._stackFloors,
         index: floorIndex,
         depth: this._stackDepth,
+        flat: this._flat,
       },
       x,
       y,
@@ -1673,7 +1703,10 @@ class SpatialHubPanel extends HTMLElement {
       // which is what puts the rooms *inside* the house instead of on top
       // of a slab shaped like one.
       const house = corners(at, 0, 1);
-      const crown = house.map((corner) => ({ x: corner.x, y: corner.y - STACK.rise }));
+      const crown = house.map((corner) => ({
+        x: corner.x,
+        y: corner.y - this._wallRise,
+      }));
       const slab = this._oneStorey
         ? ""
         : `${wallsOf(house, -STACK.slab, "storey-side")}
@@ -1682,9 +1715,13 @@ class SpatialHubPanel extends HTMLElement {
         ${apron}
         ${ground}
         ${slab}
-        ${wallsOf(house, STACK.rise, "shell-face", BACK_WALL)}
+        ${this._flat ? "" : wallsOf(house, STACK.rise, "shell-face", BACK_WALL)}
         ${rooms}
-        ${wallsOf(house, STACK.rise, "shell-face", FRONT_WALL)}
+        ${
+          this._flat
+            ? ""
+            : wallsOf(house, STACK.rise, "shell-face", FRONT_WALL)
+        }
         ${capsOf(crown, STACK.outerWall, "shell-cap")}
         ${onTop}
         <g data-at-x="${label.x}" data-at-y="${label.y}"
@@ -1811,6 +1848,7 @@ class SpatialHubPanel extends HTMLElement {
         borrowed,
         withLabel,
         withFittings,
+        lift: this._wallRise,
       },
       area,
       keep,

@@ -52,3 +52,55 @@ versionierten Ordner liegen.
 **Nicht im Zip vom Vortag.** Wer den älteren Stand eingespielt hat,
 braucht diesen hier — oder einmal Strg+Shift+R, das umgeht auch den
 Cache der Unterressourcen.
+
+---
+
+## 598cce7 — Die Etage ist ein Grundriss, die Flucht gehört dem Stapel
+
+**Gefunden beim Testen:** Der Rahmen sitzt nicht, die Wände sehen
+schrecklich aus, die Icons sitzen falsch. Dazu: Die virtuelle Ebene nahm
+den ganzen Bildschirm ein, das Obergeschoss nicht einmal die Hälfte.
+
+**Die Entscheidung:** Die Einzelansicht einer Etage ist flach — beim
+Ansehen wie beim Bearbeiten. Die Flucht ist die Aussage „mehrere
+Stockwerke übereinander"; bei einem Stockwerk gibt es die nicht zu
+machen, und was ohne sie bleibt, ist eine schiefe Zeichnung, in der kein
+Zimmer mehr rechtwinklig ist. Ein Grundriss ist von oben gesehen —
+deshalb heißt er so. Die Sandwich-Ansicht behält die Schräge unverändert.
+
+**Was das im Bild ändert:**
+
+- **Keine Flucht.** Hinterkante so breit wie Vorderkante, rechte Winkel
+  bleiben rechte Winkel.
+- **Keine Stauchung.** Ein Haus, das so tief wie breit ist, wird so
+  gezeichnet. `squash` gehört in die Schrägansicht, wo alles kürzer wird,
+  was vom Betrachter wegführt.
+- **Wände als Band statt als Fläche.** Im Grundriss ist eine Wand ein
+  Band mit zwei Kanten und Lücken an den Türen — genau das, was die
+  Mauerkrone ohnehin schon zeichnete. Die stehende Wandfläche und die
+  Fensterbrüstung entfallen; beide sind Ansichten einer Wand von der
+  Seite. Das Balkongeländer wird zur Linie um den Belag.
+- **Ein Rahmen für alle Etagen.** Vorher rahmte sich jede Etage selbst:
+  Erdgeschoss mit Grundstück klein, Obergeschoss ohne groß, die
+  Wolkenebene mit ihrem einen Bereich bildschirmfüllend — drei Etagen
+  desselben Hauses in drei Größen, und beim Umschalten sprang der
+  Maßstab. Jetzt bestimmt die weiteste Etage den Rahmen (in aller Regel
+  das Erdgeschoss mit seinem Grundstück), und ein Bildpunkt ist auf jeder
+  Etage derselbe Ort. Das ist der Gesamtgrundriss, an dem sich eine Wand
+  im Obergeschoss über der darunter ausrichten lässt.
+
+**Geändert:** `panel-geometry.js` (`depthOf`, `projectOnto` kennen
+`flat`), `panel-markup.js` (`lift` durchgereicht, 0 heißt flach),
+`panel-styles.js` (`.deck-rail-flat`), `spatial-hub-panel.js` (`_flat`,
+`_wallRise`, gemeinsamer Rahmen), `tests/test_panel_logic.mjs`
+
+**Geprüft:** 320 Node-Tests grün, 312 Python-Tests grün. Vier neue
+Tests: keine Flucht auf einer Etage und weiterhin eine im Stapel, ein
+quadratisches Haus quadratisch gezeichnet, Wände als Band statt als
+Fläche, und derselbe Rahmen auf jeder Etage. Dazu ein erzeugter
+Screenshot aus dem echten Renderer, angesehen statt abgehakt.
+
+**Noch offen und sichtbar:** Die Räume füllen das Haus nicht (rechts
+neben Gäste-WC und Wohnzimmer bleibt Fläche leer) — das ist
+`async_arrange_areas` auf der Hub-Seite und steht als eigener Punkt auf
+der Roadmap.
