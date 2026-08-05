@@ -316,7 +316,7 @@ Scheibe statt als Lücke, und die Rückrechnung von 90 cm auf 5 m Wand),
 
 ---
 
-## (folgt) — Schiebetüren, und Einbauten sitzen wieder auf ihrer Wand
+## 0c4c85a — Schiebetüren, und Einbauten sitzen wieder auf ihrer Wand
 
 **Schiebetüren.** Türen waren bisher immer Drehtüren: Lücke plus
 Anschlagbogen. Eine Tür trägt jetzt eine Art (`kind`) — ohne Angabe
