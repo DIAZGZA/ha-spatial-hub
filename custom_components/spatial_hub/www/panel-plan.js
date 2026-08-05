@@ -338,6 +338,105 @@ const checkPlan = (plan) => {
   return { loose, stray, crossings, closed: crossings.length === 0 };
 };
 
+// ── Vom Graphen zur Zeichnung ─────────────────────────────
+
+const pointOn = (a, b, t) => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+});
+
+/** Wie weit entlang der Strecke dieser Punkt liegt -- und liegt er
+ *  ueberhaupt darauf? `null`, wenn nicht. */
+const paramOf = (a, b, point, tolerance = WELD) => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = Math.hypot(dx, dy);
+  if (length < tolerance) return null;
+  const across = Math.abs((point.x - a.x) * dy - (point.y - a.y) * dx) / length;
+  if (across > tolerance) return null;
+  const along = ((point.x - a.x) * dx + (point.y - a.y) * dy) / (length * length);
+  if (along < -tolerance || along > 1 + tolerance) return null;
+  return Math.min(1, Math.max(0, along));
+};
+
+/** Die Seiten eines Raumkastens, in derselben Reihenfolge wie seine
+ *  Kontur: hinten, rechts, vorne, links. */
+const sidesOf = (room) => {
+  const half = { x: room.size.width / 2, y: room.size.height / 2 };
+  const corners = [
+    { x: room.position.x - half.x, y: room.position.y - half.y },
+    { x: room.position.x + half.x, y: room.position.y - half.y },
+    { x: room.position.x + half.x, y: room.position.y + half.y },
+    { x: room.position.x - half.x, y: room.position.y + half.y },
+  ];
+  return corners.map((corner, index) => [corner, corners[(index + 1) % 4]]);
+};
+
+/** Wo Tueren und Fenster diese Wand durchbrechen -- als Abschnitte
+ *  entlang der Wand, 0 an ihrem einen Ende und 1 am anderen.
+ *
+ *  Die Oeffnungen stehen weiterhin an den Raeumen: eine Tuer gehoert zu
+ *  "Kueche, vordere Wand, Mitte bei 0,4". Der Graph kennt die Raeume
+ *  nicht, also wird hier uebersetzt -- und zwar auf die Wand, auf der die
+ *  Oeffnung wirklich liegt. Genau das ist der Gewinn: eine Tuer zwischen
+ *  zwei Zimmern ist ein Loch in *einer* Wand, egal welcher der beiden
+ *  Raeume sie eingetragen hat.
+ */
+const openingsOnWall = (plan, wall, rooms, openingsOf) => {
+  const a = plan.corners.get(wall.from);
+  const b = plan.corners.get(wall.to);
+  const cuts = [];
+  for (const room of rooms || []) {
+    if (!room.position || !room.size) continue;
+    const sides = sidesOf(room);
+    for (const [index, [start, end]] of sides.entries()) {
+      for (const opening of openingsOf(room, index) || []) {
+        const width = Math.min(Math.max(Number(opening.width) || 0, 0), 1);
+        const at = Math.min(Math.max(Number(opening.at), 0), 1);
+        if (!(width > 0)) continue;
+        const from = paramOf(a, b, pointOn(start, end, at - width / 2));
+        const to = paramOf(a, b, pointOn(start, end, at + width / 2));
+        if (from === null || to === null) continue;
+        cuts.push([Math.min(from, to), Math.max(from, to)]);
+      }
+    }
+  }
+  return cuts.sort((one, two) => one[0] - two[0]);
+};
+
+/** Was von einer Wand uebrig bleibt, wenn die Oeffnungen heraus sind. */
+const runsOf = (cuts) => {
+  const runs = [];
+  let cursor = 0;
+  for (const [from, to] of cuts) {
+    if (from > cursor) runs.push([cursor, Math.min(from, 1)]);
+    cursor = Math.max(cursor, to);
+  }
+  if (cursor < 1) runs.push([cursor, 1]);
+  return runs.filter(([from, to]) => to - from > 0.001);
+};
+
+/** Ein Wandstueck als Band: die Strecke, um ihre Dicke verbreitert.
+ *
+ *  Verbreitert wird um die Mitte und nicht nach innen: eine Wand
+ *  zwischen zwei Zimmern gehoert beiden je zur Haelfte, und welches
+ *  "innen" waere, ist bei einer geteilten Wand keine Frage mit Antwort.
+ */
+const bandOf = (a, b, thickness) => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const half = thickness / 2;
+  const nx = (-dy / length) * half;
+  const ny = (dx / length) * half;
+  return [
+    { x: a.x + nx, y: a.y + ny },
+    { x: b.x + nx, y: b.y + ny },
+    { x: b.x - nx, y: b.y - ny },
+    { x: a.x - nx, y: a.y - ny },
+  ];
+};
+
 export {
   WELD,
   emptyPlan,
@@ -352,4 +451,10 @@ export {
   checkPlan,
   crossing,
   onSegment,
+  pointOn,
+  paramOf,
+  sidesOf,
+  openingsOnWall,
+  runsOf,
+  bandOf,
 };

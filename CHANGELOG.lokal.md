@@ -244,3 +244,40 @@ Editor benutzen den Graphen; er ist erst der geprüfte Unterbau.
 
 **Geprüft:** 332 Node-Tests grün (fünf neu, alle über den Graphen), 314
 Python-Tests grün.
+
+---
+
+## (folgt) — Der Wandgraph, zweiter Teil: die Etage wird daraus gezeichnet
+
+Der Graph ist angeschlossen — für die flache Etage. Vorher zeichnete
+**jeder Raum seine vier Wände**, und der Renderer sortierte hinterher
+aus, wer eine geteilte malen darf. Jetzt gibt es die Wand, und sie wird
+gezeichnet: einmal, mit ihrer Dicke, mit ihren Öffnungen.
+
+- **Eine Wand, ein Band.** Um ihre Mitte verbreitert und nicht nach
+  innen: eine Wand zwischen zwei Zimmern gehört beiden je zur Hälfte, und
+  welches „innen" wäre, ist bei einer geteilten Wand keine Frage mit
+  Antwort.
+- **Türen und Fenster stehen weiter an den Räumen** und werden auf die
+  Wand übersetzt, auf der sie liegen. Das ist der Gewinn: Eine Tür
+  zwischen zwei Zimmern ist ein Loch in *einer* Wand — egal, welcher der
+  beiden Räume sie eingetragen hat.
+- **Die Trennwand.** „Wand trennen" ist im Modell eine Aussage über zwei
+  Räume, nicht über eine Wand. Der Graph kennt nur die Wand, also wird
+  zurückübersetzt: Liegen zwei Räume an ihr, die sich ausdrücklich nicht
+  zusammengetan haben, ist sie doppelt so dick und heißt so. Gefragt wird
+  dabei `joinsOf` — dieselbe Stelle, die auch sonst entscheidet, wer eine
+  gemeinsame Wand zeichnet. Eine zweite Regel daneben wäre eine zweite
+  Wahrheit.
+
+**Der Stapel noch nicht.** Dort ist eine Wand eine stehende Fläche mit
+Höhe, und die aus dem Graphen zu bauen ist ein eigener Schritt — einer,
+der mit dem gespeicherten Graphen kommt und nicht davor. Zwei Zeichenwege
+nebeneinander sind kein Zustand, den man behält; sie sind der Weg dorthin.
+
+**Geändert:** `panel-plan.js` (Öffnungen auf Wände übersetzen, Bänder),
+`panel-markup.js` (`withWalls`), `panel-styles.js`,
+`spatial-hub-panel.js` (`_planFor`, `_planWallsHtml`, `_isPartyWall`)
+
+**Geprüft:** 332 Node-Tests grün, 314 Python-Tests grün, und ein
+erzeugter Screenshot, angesehen.

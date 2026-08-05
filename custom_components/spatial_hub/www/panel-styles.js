@@ -296,6 +296,11 @@ main { flex:0 1 auto; min-width:0; min-height:0;
 .room-cap-edge, .shell-cap-edge {
             fill:none; stroke-linecap:square;
             vector-effect:non-scaling-stroke; pointer-events:none; }
+/* Eine Trennwand zwischen zwei Wohnungen ist wirklich zwei Waende. Im
+   Bild ist sie deshalb doppelt dick (das rechnet der Renderer) und
+   traegt einen kraeftigeren Rand -- sie trennt mehr als ein Zimmer vom
+   naechsten. */
+.room-cap.party ~ .room-cap-edge { stroke-opacity:1; }
 .room-cap-edge { stroke:var(--fp-shell-line, currentColor);
                  stroke-width:calc(1.1px * var(--fp-house,1));
                  stroke-opacity:calc(.95 * var(--fp-house,1)); }

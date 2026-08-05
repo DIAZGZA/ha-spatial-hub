@@ -3118,9 +3118,16 @@ test("a wall can be broken apart, and the break holds from both sides", () => {
 
   for (const data of [fromMine, fromTheirs]) {
     assert.equal(joinsOf(data.areas).size, 0);
-    const html = panel(data, { floor: null })._stackHtml();
-    assert.equal((html.match(/class="room-cap"/g) || []).length, 8,
-                 "a party wall between two flats really is two walls");
+    // Der Graph zeichnet die Stelle einmal -- an derselben Stelle liegt
+    // nun einmal eine Stelle -- aber als das, was sie ist: eine Trennwand
+    // zwischen zwei Wohnungen, doppelt so dick und benannt. Zwei Waende
+    // mit einem Spalt dazwischen waeren gelogen; dort ist kein Spalt.
+    const flat = panel(data, { floor: "eg" })._stageHtml();
+    assert.match(flat, /class="room-cap party"/,
+                 "die Trennwand sagt im Bild nicht, dass sie eine ist");
+    const shared = panel(twoRooms(), { floor: "eg" })._stageHtml();
+    assert.doesNotMatch(shared, /class="room-cap party"/,
+                        "und eine gewoehnliche Zimmerwand ist keine");
   }
 });
 

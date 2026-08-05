@@ -169,7 +169,7 @@ const fittingsOf = (
 
 const roomPolygon = (
   { project, floor, counterScale, borrowed, withLabel = true,
-    withFittings = true, lift = STACK.rise },
+    withFittings = true, withWalls = true, lift = STACK.rise },
   area,
   keep = () => true,
 ) => {
@@ -222,7 +222,7 @@ const roomPolygon = (
       const outdoor = kindOf(area) === AREA_KIND.OUTDOOR;
   const deck = outdoor && !(floor && floor.ground);
   let shape = `<polygon class="room ${deck ? "deck" : ""}" points="${points}"/>`;
-  if (kindOf(area) === AREA_KIND.INDOOR) {
+  if (withWalls && kindOf(area) === AREA_KIND.INDOOR) {
     // Tueren und Fenster sind Luecken, keine eigenen Formen: die Wand
     // hoert davor auf und faengt dahinter wieder an. Deshalb wissen Wand
     // und Mauerkrone davon, und sonst nichts im Bild.

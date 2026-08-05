@@ -13,6 +13,13 @@
 
 import { STYLES } from "./panel-styles.js";
 import {
+  planOf,
+  openingsOnWall,
+  runsOf,
+  bandOf,
+  pointOn,
+} from "./panel-plan.js";
+import {
   STACK,
   centreOf,
   insetOf,
@@ -70,6 +77,7 @@ import {
   GRID_STEP,
   outerSidesOf,
   roomFits,
+  openingsOf,
   flushWith,
   panRange,
   touchSpan,
@@ -106,6 +114,13 @@ const DOMAIN = "spatial_hub";
  *  for detail and for arranging -- dragging in a sheared projection would
  *  be guesswork. */
 const ALL_FLOORS = "__all__";
+
+/** Das Haus selbst, als Umriss. Die Etage ist in beiden Achsen eine
+ *  Einheit gross -- der Garten liegt ausserhalb und hat keine Waende. */
+const HOUSE_OUTLINE = Object.freeze([
+  Object.freeze({ x: 0, y: 0 }), Object.freeze({ x: 1, y: 0 }),
+  Object.freeze({ x: 1, y: 1 }), Object.freeze({ x: 0, y: 1 }),
+]);
 
 /** Mauerwerk, wie es eine Bauzeichnung im Schnitt zeigt: schraege
  *  Striche, eng und leise.
@@ -1688,10 +1703,24 @@ class SpatialHubPanel extends HTMLElement {
         const borrowed = this._borrowedOpenings(area, shared, byId, joins);
         return { area, keep, borrowed };
       });
+      // Flach kommen die Waende aus dem Graphen: einmal je Wand, statt
+      // viermal je Raum mit anschliessendem Aussortieren, wer eine
+      // geteilte zeichnen darf.
+      //
+      // Im Stapel noch nicht. Dort ist eine Wand eine stehende Flaeche
+      // mit Hoehe, und die aus dem Graphen zu bauen ist ein eigener
+      // Schritt -- einer, der zusammen mit dem gespeicherten Graphen
+      // kommt und nicht davor. Zwei Zeichenwege nebeneinander sind kein
+      // Zustand, den man behaelt; sie sind der Weg dorthin.
       const rooms = drawn
         .map(({ area, keep, borrowed }) =>
-          this._roomPolygon(at, area, keep, borrowed, false, false))
+          this._roomPolygon(
+            at, area, keep, borrowed, false, false, !this._flat,
+          ))
         .join("");
+      const walls = this._flat
+        ? this._planWallsHtml(at, ordered, joins)
+        : "";
       const fittings = drawn
         .map(({ area, keep, borrowed }) =>
           this._roomFittingsHtml(at, area, keep, borrowed))
@@ -1755,7 +1784,7 @@ class SpatialHubPanel extends HTMLElement {
             ? ""
             : wallsOf(house, STACK.rise, "shell-face", FRONT_WALL)
         }
-        ${capsOf(crown, STACK.outerWall, "shell-cap")}
+        ${this._flat ? walls : capsOf(crown, STACK.outerWall, "shell-cap")}
         ${onTop}
         <g data-at-x="${label.x}" data-at-y="${label.y}"
            transform="translate(${label.x},${label.y}) scale(${
@@ -1873,7 +1902,7 @@ class SpatialHubPanel extends HTMLElement {
   /** Ein Raum als Zeichnung. Die Formen stehen in `panel-markup.js`;
    *  hier wird nur die Projektion dieser Etage hineingereicht. */
   _roomPolygon(plane, area, keep = () => true, borrowed = null,
-               withLabel = true, withFittings = true) {
+               withLabel = true, withFittings = true, withWalls = true) {
     return roomPolygon(
       {
         project: (x, y) => this._project(plane, x, y),
@@ -1882,6 +1911,7 @@ class SpatialHubPanel extends HTMLElement {
         borrowed,
         withLabel,
         withFittings,
+        withWalls,
         lift: this._wallRise,
       },
       area,
@@ -1967,6 +1997,99 @@ class SpatialHubPanel extends HTMLElement {
           )}</title></polygon>`;
       })
       .join("");
+  }
+
+  /** Der Wandgraph einer Etage.
+   *
+   *  Aus den Kaesten gebaut und nicht gespeichert -- das ist der Weg fuer
+   *  alle, die nie eine Wand anfassen: ziehen, und der Graph entsteht.
+   *  Wer sie spaeter selbst anfasst, arbeitet an demselben Ding.
+   */
+  _planFor(rooms) {
+    return planOf(
+      rooms.filter((room) => kindOf(room) === AREA_KIND.INDOOR),
+      HOUSE_OUTLINE,
+    );
+  }
+
+  /** Die Waende einer Etage, einmal je Wand.
+   *
+   *  Das ist der Unterschied zu vorher: Es zeichnet nicht mehr jeder Raum
+   *  seine vier Waende und der Renderer sortiert hinterher aus, wer eine
+   *  geteilte malen darf. Es gibt die Wand, und sie wird gezeichnet.
+   *
+   *  Tueren und Fenster stehen weiter an den Raeumen und werden auf die
+   *  Wand uebersetzt, auf der sie liegen -- eine Tuer zwischen zwei
+   *  Zimmern ist ein Loch in *einer* Wand, egal wer sie eingetragen hat.
+   */
+  _planWallsHtml(plane, rooms, joins = new Map()) {
+    const plan = this._planFor(rooms);
+    const faces = [];
+    const edges = [];
+    const openings = (room, side) =>
+      openingsOf(room, 4).filter((hole) => Number(hole.side) === side);
+    for (const wall of plan.walls.values()) {
+      const a = plan.corners.get(wall.from);
+      const b = plan.corners.get(wall.to);
+      // Eine getrennte Wand ist wirklich zwei Waende -- das ist der Sinn
+      // von "Wand trennen": zwei Wohnungen, die sich beruehren, haben
+      // keine gemeinsame Mauer, sondern zwei. Im Graphen bleibt es ein
+      // Wandstueck (an derselben Stelle liegt nun einmal eine Stelle),
+      // aber es traegt beide: doppelte Dicke und ein eigener Name, damit
+      // das Bild es sagt und nicht nur der Speicher es weiss.
+      const party = this._isPartyWall(wall, rooms, joins);
+      const thickness =
+        (wall.outer ? STACK.outerWall : STACK.wall) * (party ? 2 : 1);
+      const kind = wall.outer
+        ? "shell-cap"
+        : `room-cap${party ? " party" : ""}`;
+      const cuts = openingsOnWall(plan, wall, rooms, openings);
+      for (const [from, to] of runsOf(cuts)) {
+        const start = pointOn(a, b, from);
+        const end = pointOn(a, b, to);
+        const band = bandOf(
+          this._project(plane, start.x, start.y),
+          this._project(plane, end.x, end.y),
+          thickness,
+        );
+        const points = band
+          .map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`)
+          .join(" ");
+        faces.push(`<polygon class="${kind}" points="${points}"/>`);
+        // Die beiden Laufkanten als eigene Linien -- und die Laibung
+        // quer dazu, wo die Wand an einer Oeffnung wirklich aufhoert.
+        const line = (one, two) =>
+          `<polyline class="${kind}-edge" points="${one.x.toFixed(1)},` +
+          `${one.y.toFixed(1)} ${two.x.toFixed(1)},${two.y.toFixed(1)}"/>`;
+        edges.push(line(band[0], band[1]) + line(band[2], band[3]));
+        if (from > 0) edges.push(line(band[3], band[0]));
+        if (to < 1) edges.push(line(band[1], band[2]));
+      }
+    }
+    return faces.join("") + edges.join("");
+  }
+
+  /** Tragen zwei Raeume diese Wand gemeinsam -- oder jeder seine eigene?
+   *
+   *  "Wand trennen" ist im Modell eine Aussage ueber zwei Raeume und
+   *  nicht ueber eine Wand. Der Graph kennt nur die Wand, also wird hier
+   *  zurueckuebersetzt: liegen zwei Raeume an ihr, die sich ausdruecklich
+   *  nicht zusammengetan haben, ist es eine Trennwand zwischen zwei
+   *  Wohnungen und keine Zimmerwand.
+   */
+  _isPartyWall(wall, rooms, joins) {
+    const touching = [...(wall.rooms || [])]
+      .map((id) => rooms.find((room) => room.id === id))
+      .filter(Boolean);
+    if (touching.length !== 2) return false;
+    const [one, two] = touching;
+    // Gefragt wird dieselbe Stelle, die auch sonst darueber entscheidet,
+    // wer eine gemeinsame Wand zeichnet: `joinsOf`. Eine zweite Regel
+    // daneben waere eine zweite Wahrheit -- und die beiden waeren sich
+    // beim ersten Sonderfall uneinig.
+    const shared = joins.get(one.id);
+    if (!shared) return true;
+    return ![...shared.values()].includes(two.id);
   }
 
   /** Die projizierte Kontur eines Raumes. */
