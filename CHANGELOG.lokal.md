@@ -284,7 +284,7 @@ erzeugter Screenshot, angesehen.
 
 ---
 
-## (folgt) — Ein Fenster ist kein Loch, und eine Tür ist 90 cm breit
+## 6b7a2ad — Ein Fenster ist kein Loch, und eine Tür ist 90 cm breit
 
 **Der Fehler:** Seit die Wände aus dem Graphen kommen, wurden *alle*
 Öffnungen als Lücke geschnitten — Türen wie Fenster. Eine Wand mit
