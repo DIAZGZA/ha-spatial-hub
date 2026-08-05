@@ -104,3 +104,41 @@ Screenshot aus dem echten Renderer, angesehen statt abgehakt.
 neben Gäste-WC und Wohnzimmer bleibt Fläche leer) — das ist
 `async_arrange_areas` auf der Hub-Seite und steht als eigener Punkt auf
 der Roadmap.
+
+---
+
+## (folgt) — Mauerwerk statt Umrandung, und keine Gehrung in der Ecke
+
+**Gefunden beim Ansehen:** In jeder Ecke stand ein Strich auf 45 Grad.
+
+**Ursache:** Jede Wandseite ist ein eigenes Viereck, das an der Ecke auf
+Gehrung ausläuft — und solange jedes davon seine eigene Kontur trug, war
+diese Gehrung eine gezeichnete Linie. Kein Grundriss zeichnet sie: er
+zeichnet zwei Linien, die um die Ecke laufen, und dazwischen Mauerwerk.
+
+**Behoben:** Fläche und Kante sind getrennt. Die Fläche füllt ohne Rand
+(zwei angrenzende Flächen derselben Füllung haben keine sichtbare Fuge),
+die beiden Laufkanten kommen als eigene Linien dazu und treffen sich
+exakt im Eckpunkt. Am Wandende — dort, wo eine Tür die Mauer unterbricht
+— kommt die Laibung quer dazu, weil dort die Wand wirklich aufhört.
+
+**Dazu:** Die Wand ist schraffiert wie im Schnitt einer Bauzeichnung.
+Vorher war sie weiß gefüllt und umrandet, also dasselbe Weiß wie der
+Raum daneben; unterschieden hat sie nur die Linie. Damit las das Bild
+als „Räume mit Strichen dazwischen" statt als „Masse, in die Räume
+geschnitten sind". Die Musterkachel bringt ihren eigenen Untergrund mit
+und ist deckend — sonst sähe man im Stapel durch die Mauerkrone auf das
+Stockwerk darunter.
+
+**Geändert:** `panel-geometry.js` (`capsOf`), `panel-styles.js`,
+`spatial-hub-panel.js` (`MASONRY_PATTERN`)
+
+**Geprüft:** 320 Node-Tests grün, 312 Python-Tests grün, und ein
+erzeugter Screenshot, angesehen.
+
+**Was der Screenshot jetzt zeigt und was es bedeutet:** Jeder Raum hat
+seine eigene Wand, angrenzende Räume teilen sich eine — und das Haus hat
+zusätzlich eine Außenwand. Wo ein Raum nicht bis an die Außenwand reicht,
+stehen deshalb zwei Wände mit einem Spalt dazwischen. Das ist kein
+Zeichenfehler, sondern die Anordnung: die Räume füllen das Haus nicht.
+Derselbe offene Punkt wie bisher, jetzt nur deutlich sichtbar.

@@ -104,6 +104,29 @@ const DOMAIN = "spatial_hub";
  *  be guesswork. */
 const ALL_FLOORS = "__all__";
 
+/** Mauerwerk, wie es eine Bauzeichnung im Schnitt zeigt: schraege
+ *  Striche, eng und leise.
+ *
+ *  Eine Wand war bisher weiss gefuellt und umrandet, also dasselbe Weiss
+ *  wie der Raum daneben -- unterschieden hat sie nur die Linie. Damit
+ *  liest das Bild als "Raeume mit Strichen dazwischen" statt als
+ *  "Masse, in die Raeume geschnitten sind". Die Schraffur sagt es
+ *  ausdruecklich, und zwar in der Sprache, die jeder Grundriss spricht.
+ *
+ *  `userSpaceOnUse` haelt die Striche an der Zeichnung und nicht am
+ *  einzelnen Wandstueck: eine Schraffur, die pro Polygon neu anfaengt,
+ *  hat an jeder Wandfuge einen Versatz -- und genau solche Versaetze
+ *  sind es, die eine Zeichnung unruhig machen, ohne dass man gleich
+ *  sagen kann, warum.
+ */
+const MASONRY_PATTERN = `<defs>
+  <pattern id="masonry" width="7" height="7" patternUnits="userSpaceOnUse"
+           patternTransform="rotate(45)">
+    <rect class="masonry-ground" x="0" y="0" width="7" height="7"/>
+    <line class="masonry-line" x1="0" y1="0" x2="0" y2="7"/>
+  </pattern>
+</defs>`;
+
 // How far the camera may be pushed in either direction. Beyond this a plan
 // is either a single icon or a smear, and the way back is not obvious.
 const ZOOM = { min: 0.4, max: 6, step: 1.15 };
@@ -1782,7 +1805,8 @@ class SpatialHubPanel extends HTMLElement {
     const height = Math.round(this._stackHeight);
     return `${this._viewportHtml(
       `<div class="stack">
-      <svg viewBox="0 0 ${width} ${height}">
+      <svg viewBox="0 0 ${width} ${height}" class="hatched">
+        ${MASONRY_PATTERN}
         ${plans.join("")}
         ${edges}
         ${nodes}

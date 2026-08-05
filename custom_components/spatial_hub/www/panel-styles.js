@@ -286,12 +286,22 @@ main { flex:0 1 auto; min-width:0; min-height:0;
 /* Die Mauerkrone: das Band zwischen Aussen- und Innenkante. Das ist der
    Unterschied zwischen einem Grundriss und einem Rechteck mit Strich
    drumherum -- eine Wand hat zwei Seiten, und genau die sieht man hier. */
+/* Die Flaeche traegt kein Rand: zwei Seiten einer Mauer stossen an der
+   Ecke auf Gehrung aneinander, und eine berandete Gehrung ist genau der
+   45-Grad-Strich, den kein Grundriss zeichnet. Gleiche Fuellung ohne
+   Rand hat dort keine Fuge. Die Kanten kommen als eigene Linien -- siehe
+   die Regeln mit der Endung -edge weiter unten. */
 .room-cap { fill:var(--fp-wall-top, var(--fp-surface, var(--card-background-color,#fff)));
-            stroke:var(--fp-shell-line, currentColor);
-            stroke-width:calc(1.1px * var(--fp-house,1));
-            stroke-opacity:calc(.95 * var(--fp-house,1));
-            stroke-linejoin:round;
-            vector-effect:non-scaling-stroke; }
+            stroke:none; }
+.room-cap-edge, .shell-cap-edge {
+            fill:none; stroke-linecap:square;
+            vector-effect:non-scaling-stroke; pointer-events:none; }
+.room-cap-edge { stroke:var(--fp-shell-line, currentColor);
+                 stroke-width:calc(1.1px * var(--fp-house,1));
+                 stroke-opacity:calc(.95 * var(--fp-house,1)); }
+.shell-cap-edge { stroke:var(--fp-house-line, currentColor);
+                  stroke-width:calc(1.6px * var(--fp-house,1));
+                  stroke-opacity:var(--fp-house,1); }
 /* Die Marke auf einer gemeinsamen Wand. Rotes × trennt, gruenes + fuegt
    wieder zusammen -- ohne das + waere das Trennen eine Entscheidung, die
    niemand zuruecknehmen kann. Sie sitzt mittig auf der Wand, die sie
@@ -311,6 +321,21 @@ main { flex:0 1 auto; min-width:0; min-height:0;
    trifft. */
 .room-wall, .room-cap, .shell-face, .shell-cap, .storey-side {
   pointer-events:none; }
+/* Mauerwerk als Schraffur, wie im Schnitt einer Bauzeichnung: schraege
+   Striche, eng und leise. Sie sagen "das ist Masse und kein Raum" --
+   deshalb reicht dafuer eine Andeutung, und eine kraeftige Fuellung
+   waere im Bild schwerer als die Raeume, die sie umschliesst.
+   Die Musterkachel haengt an der Zeichnung und nicht am einzelnen
+   Wandstueck (patternUnits userSpaceOnUse): eine Schraffur, die pro
+   Polygon neu anfaengt, hat an jeder Wandfuge einen Versatz. */
+/* Die Kachel bringt ihren eigenen Untergrund mit und ist deshalb
+   deckend: eine Wand muss verdecken, was unter ihr liegt, sonst sieht
+   man im Stapel durch die Mauerkrone hindurch auf das Stockwerk
+   darunter. */
+.hatched .room-cap, .hatched .shell-cap { fill:url(#masonry); }
+.masonry-ground { fill:var(--fp-wall-top, var(--fp-surface, var(--card-background-color,#fff))); }
+.masonry-line { stroke:var(--fp-house-line, currentColor); stroke-opacity:.38;
+                stroke-width:.8px; }
 /* Die Aussenwand traegt das Haus und ist deshalb staerker als die
    Zwischenwaende -- dasselbe, was eine Bauzeichnung auf Papier macht. */
 .shell-face { fill:var(--fp-wall, var(--fp-surface, var(--card-background-color,#fff)));
@@ -320,11 +345,7 @@ main { flex:0 1 auto; min-width:0; min-height:0;
               stroke-linejoin:round;
               vector-effect:non-scaling-stroke; }
 .shell-cap { fill:var(--fp-wall-top, var(--fp-surface, var(--card-background-color,#fff)));
-             stroke:var(--fp-house-line, currentColor);
-             stroke-opacity:var(--fp-house,1);
-             stroke-width:calc(1.6px * var(--fp-house,1));
-             stroke-linejoin:round;
-             vector-effect:non-scaling-stroke; }
+             stroke:none; }
 /* Raumnamen wie in einer Bauzeichnung: Versalien, gesperrt, ruhig. Bei
    .55 Deckkraft standen sie auf dem dunklen Boden praktisch nicht da --
    ein Grundriss, dessen Raeume man nicht lesen kann, ist ein Muster. */

@@ -150,26 +150,58 @@ const wallRuns = (doors, side) => {
   return runs.filter(([from, to]) => to - from > 0.001);
 };
 
+/** Die Mauer als Band -- gefuellt und berandet, aber ohne Naht in der Ecke.
+ *
+ *  Jede Seite ist ein eigenes Viereck, das an der Ecke auf Gehrung
+ *  laeuft. Solange jedes davon seine eigene Kontur trug, stand in jeder
+ *  Ecke der Zeichnung ein Strich auf 45 Grad -- und der sagt nichts. Kein
+ *  Grundriss zeichnet die Gehrung einer Mauer ein; er zeichnet zwei
+ *  Linien, die um die Ecke laufen, und dazwischen Mauerwerk.
+ *
+ *  Also getrennt: die Flaeche fuellt (schraffiert, ohne Rand -- zwei
+ *  aneinandergrenzende Flaechen derselben Fuellung haben keine sichtbare
+ *  Fuge), und die beiden Kanten kommen als eigene Linien dazu. Aussen wie
+ *  innen treffen sie sich exakt im Eckpunkt, also entsteht dort ein
+ *  Winkel und keine Diagonale.
+ */
 const capsOf = (corners, thickness, className, keep = () => true,
                 doors = null) => {
   const inner = insetOf(corners, thickness);
-  return corners
-    .map((corner, index) => {
-      if (!keep(index)) return "";
-      const next = (index + 1) % corners.length;
-      return wallRuns(doors, index)
-        .map(([from, to]) => {
-          const outerA = along(corner, corners[next], from);
-          const outerB = along(corner, corners[next], to);
-          const innerA = along(inner[index], inner[next], from);
-          const innerB = along(inner[index], inner[next], to);
-          return `<polygon class="${className}" points="${outerA.x},${outerA.y} ` +
-            `${outerB.x},${outerB.y} ` +
-            `${innerB.x},${innerB.y} ${innerA.x},${innerA.y}"/>`;
-        })
-        .join("");
-    })
-    .join("");
+  const faces = [];
+  const edges = [];
+  corners.forEach((corner, index) => {
+    if (!keep(index)) return;
+    const next = (index + 1) % corners.length;
+    wallRuns(doors, index).forEach(([from, to]) => {
+      const outerA = along(corner, corners[next], from);
+      const outerB = along(corner, corners[next], to);
+      const innerA = along(inner[index], inner[next], from);
+      const innerB = along(inner[index], inner[next], to);
+      faces.push(
+        `<polygon class="${className}" points="${outerA.x},${outerA.y} ` +
+          `${outerB.x},${outerB.y} ` +
+          `${innerB.x},${innerB.y} ${innerA.x},${innerA.y}"/>`,
+      );
+      // Die Laufkanten. Und an einem Wandende die Laibung quer dazu --
+      // dort hoert die Mauer wirklich auf, und das ist eine Kante, die
+      // es zu sehen gibt. Eine durchlaufende Wand hat keine.
+      edges.push(
+        `<polyline class="${className}-edge" points="${outerA.x},${outerA.y} ` +
+          `${outerB.x},${outerB.y}"/>` +
+          `<polyline class="${className}-edge" points="${innerA.x},${innerA.y} ` +
+          `${innerB.x},${innerB.y}"/>` +
+          (from > 0
+            ? `<polyline class="${className}-edge" points="${outerA.x},${outerA.y} ` +
+              `${innerA.x},${innerA.y}"/>`
+            : "") +
+          (to < 1
+            ? `<polyline class="${className}-edge" points="${outerB.x},${outerB.y} ` +
+              `${innerB.x},${innerB.y}"/>`
+            : ""),
+      );
+    });
+  });
+  return faces.join("") + edges.join("");
 };
 
 /** Standing walls along a projected outline.
