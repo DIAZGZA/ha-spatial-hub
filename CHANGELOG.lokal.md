@@ -208,7 +208,7 @@ Regel nicht.
 
 ---
 
-## (folgt) — Der Wandgraph, erster Teil: der Kern
+## 5d75f90 — Der Wandgraph, erster Teil: der Kern
 
 Der Anlass: „Wände müssen immer manifold sein", und eine frei stehende
 Wand im Raum soll möglich sein. Beides ist im Kastenmodell nicht
