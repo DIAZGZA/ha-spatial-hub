@@ -854,6 +854,11 @@ select { font:inherit; padding:6px; border-radius:8px;
 .area.virtual .area-name { top:30%; left:0; right:0; justify-content:center; }
 /* Die Ablage steht bewusst außerhalb des Grundrisses: was hier liegt,
    hat noch keinen Platz im Haus, und einer im Raster wäre eine Behauptung. */
+/* Das Ablagefach als Ziel: waehrend ein Geraet darueber haengt, sagt es
+   das auch. Ohne diese Rueckmeldung ist Loslassen ein Versuch. */
+.tray.catching { outline:2px dashed var(--primary-color,#03a9f4);
+                 outline-offset:2px; }
+.tray.empty { opacity:.75; }
 .tray { margin:10px 0 0; padding:8px 12px; border-radius:12px;
         background:var(--card-background-color,#fff);
         box-shadow:var(--ha-card-box-shadow,0 1px 3px rgba(0,0,0,.12)); }

@@ -5082,3 +5082,48 @@ test("assigning an area calls the one command that writes it", async () => {
     area_id: "wohnzimmer",
   }]);
 });
+
+test("a device dragged into the tray leaves its area", () => {
+  // Der Weg auf eine andere Etage, den ein Kind findet: hier weg, dort
+  // wieder hinein. Ein Klick und ein Wisch, statt eines Dialogs.
+  const view = panel(model(), { floor: "eg", edit: true });
+  view._editWhat = "icons";
+  view._render = () => {};
+
+  const assigned = [];
+  view._assignArea = async (node, areaId) => {
+    assigned.push([node && node.id, areaId]);
+  };
+  // Das Fach liegt unter dem Plan; getroffen wird es auf dem Bildschirm.
+  view._root = {
+    querySelector: (what) =>
+      what === ".tray"
+        ? {
+            classList: { toggle() {} },
+            getBoundingClientRect: () => ({
+              left: 0, right: 200, top: 400, bottom: 460,
+              width: 200, height: 60,
+            }),
+          }
+        : null,
+  };
+
+  assert.equal(view._overTray({ clientX: 100, clientY: 430 }), true);
+  assert.equal(view._overTray({ clientX: 100, clientY: 200 }), false,
+               "ueber dem Plan ist nicht ueber dem Fach");
+});
+
+test("the tray is there to be dropped into, even when it is empty", () => {
+  // Ein Ziel, das erst erscheint, wenn etwas darin liegt, kann niemand
+  // treffen.
+  const data = model();
+  const looking = panel(data, { floor: "eg" });
+  assert.equal(looking._trayHtml(), "", "wer nur schaut, braucht kein Fach");
+
+  const sorting = panel(data, { floor: "eg", edit: true });
+  sorting._editWhat = "icons";
+  assert.match(sorting._trayHtml(), /class="tray empty"/,
+               "beim Sortieren ist es das Ziel");
+  assert.match(sorting._trayHtml(), /aus\s+seinem Bereich/,
+               "und es sagt, was Hineinziehen bedeutet");
+});

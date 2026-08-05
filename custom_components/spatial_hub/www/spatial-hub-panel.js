@@ -440,6 +440,24 @@ class SpatialHubPanel extends HTMLElement {
    *  the configuration every dashboard and every automation reads, and a
    *  change like that must never be silent.
    */
+  /** Haengt der Zeiger gerade ueber dem Ablagefach?
+   *
+   *  Gemessen am Kasten des Fachs auf dem Bildschirm. Der Plan rechnet
+   *  in Grundrisskoordinaten, das Fach steht darunter im Dokument --
+   *  zwischen beiden gibt es keine Umrechnung, nur den Bildschirm, auf
+   *  dem beide liegen.
+   */
+  _overTray(event) {
+    const tray = this._root && this._root.querySelector(".tray");
+    if (!tray || typeof tray.getBoundingClientRect !== "function") return false;
+    const box = tray.getBoundingClientRect();
+    if (!box || !box.width || !box.height) return false;
+    return (
+      event.clientX >= box.left && event.clientX <= box.right &&
+      event.clientY >= box.top && event.clientY <= box.bottom
+    );
+  }
+
   /** Einem Bereich zuweisen -- benannt statt getroffen.
    *
    *  `_moveIntoArea` fragt "welcher Raum liegt an dieser Stelle"; das
@@ -2478,7 +2496,24 @@ class SpatialHubPanel extends HTMLElement {
    */
   _trayHtml() {
     const waiting = this._floorlessNodes;
-    if (!waiting.length) return "";
+    // Leer verschwindet es -- ausser beim Sortieren der Geraete. Dort ist
+    // es das Ziel: ein Geraet hineinzuziehen nimmt es aus seinem Bereich,
+    // und das ist der Weg auf eine andere Etage, den ein Kind findet --
+    // hier weg, dort wieder hinein. Ein Ziel, das erst erscheint, wenn
+    // etwas darin liegt, kann niemand treffen.
+    if (!waiting.length && !(this._edit && this._editIcons)) return "";
+    if (!waiting.length) {
+      return `
+      <section class="tray empty">
+        <p class="tray-head">
+          <ha-icon icon="mdi:tray-arrow-down"></ha-icon>
+          <span>Ablage</span>
+          <span class="muted">— ein Gerät hierher ziehen nimmt es aus
+          seinem Bereich; von hier aus findet es auf jeder Etage wieder
+          einen.</span>
+        </p>
+      </section>`;
+    }
     return `
       <section class="tray">
         <p class="tray-head">
@@ -4976,6 +5011,14 @@ class SpatialHubPanel extends HTMLElement {
     const drag = this._drag;
     if (!drag) return;
     this._dragged = true;
+    // Wo der Finger gerade wirklich ist -- nicht im Grundriss gerechnet,
+    // sondern auf dem Bildschirm. Das Ablagefach steht unter dem Plan
+    // und hat mit dessen Koordinaten nichts zu tun.
+    if (drag.section === "nodes") {
+      drag.over = this._overTray(event);
+      const tray = this._root && this._root.querySelector(".tray");
+      if (tray && tray.classList) tray.classList.toggle("catching", drag.over);
+    }
     const frame = drag.frame;
     const { x, y } = this._toFloor(event, drag);
 
@@ -5300,7 +5343,12 @@ class SpatialHubPanel extends HTMLElement {
     // A device dragged across a wall did not just move on the picture --
     // it moved house. Checked after the position is stored, so the dot
     // stays where it was put even if Home Assistant refuses the move.
-    if (drag && drag.section === "nodes" && this._dragged && drag.value) {
+    if (drag && drag.section === "nodes" && this._dragged && drag.over) {
+      // Ins Fach gezogen heisst: aus seinem Bereich heraus. Das ist der
+      // Weg auf eine andere Etage, den ein Kind findet -- hier weg, dort
+      // wieder hinein -- und derselbe Befehl, den auch das Menue nimmt.
+      this._assignArea(this._node(drag.key), null);
+    } else if (drag && drag.section === "nodes" && this._dragged && drag.value) {
       this._moveIntoArea(this._node(drag.key), drag.value.x, drag.value.y);
     }
     this._flushRender();

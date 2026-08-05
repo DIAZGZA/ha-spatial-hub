@@ -486,3 +486,29 @@ anzufassen.
 `panel-markup.js`, `panel-styles.js`, `spatial-hub-panel.js`, Tests
 
 **Geprüft:** 346 Node-Tests grün, 316 Python-Tests grün.
+
+---
+
+## (folgt) — Ins Fach ziehen, und von dort auf jede Etage
+
+Der Menüpunkt von eben ist der genaue Weg; das hier ist der schnelle.
+Ein Gerät ins Ablagefach zu ziehen nimmt es aus seinem Bereich — und von
+dort findet es auf jeder Etage wieder einen. Ein Klick und ein Wisch,
+statt eines Dialogs.
+
+- **Getroffen wird auf dem Bildschirm**, nicht im Grundriss: Das Fach
+  steht unter dem Plan im Dokument, und zwischen beiden gibt es keine
+  Umrechnung — nur den Bildschirm, auf dem beide liegen.
+- **Während etwas darüber hängt, sagt das Fach es** (gestrichelter Rand).
+  Ohne diese Rückmeldung ist Loslassen ein Versuch.
+- **Beim Sortieren der Geräte ist das Fach immer da**, auch leer. Ein
+  Ziel, das erst erscheint, wenn etwas darin liegt, kann niemand treffen.
+  Wer nur schaut, sieht es weiterhin nur, wenn wirklich etwas wartet.
+
+Geschrieben wird über denselben Befehl wie Menü und Ziehen
+(`area/assign`).
+
+**Geändert:** `spatial-hub-panel.js` (`_overTray`, Ablage als Ziel),
+`panel-styles.js`, Tests
+
+**Geprüft:** 348 Node-Tests grün, 316 Python-Tests grün.
