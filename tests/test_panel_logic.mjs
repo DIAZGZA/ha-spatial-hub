@@ -4877,3 +4877,53 @@ test("the kind of a door survives editing another door in the room", () => {
   assert.equal(values.doors[0].kind, "slide", "die Schiebetuer ist keine mehr");
   assert.equal(values.doors[1].at, 0.6);
 });
+
+test("dragging a shared wall moves both rooms, not neither", () => {
+  // Seit die Raeume das Haus fuellen, stand der Nachbar an jeder
+  // Zwischenwand -- und die Leitplanke hielt den Zug an. Eine Wand liess
+  // sich damit gar nicht mehr bewegen: man kam nur noch an die Ecken.
+  //
+  // Eine geteilte Wand gehoert beiden Raeumen. Sie zu ziehen heisst:
+  // einer wird groesser, der andere kleiner. Das ist dieselbe Bewegung,
+  // nur von zwei Seiten aus beschrieben.
+  const data = model({
+    floors: [{ id: "eg", name: "EG", level: 0, icon: "" }],
+    areas: [
+      { id: "links", name: "Links", floor_id: "eg", kind: "indoor",
+        position: at(0.25, 0.5), size: { width: 0.5, height: 1 } },
+      { id: "rechts", name: "Rechts", floor_id: "eg", kind: "indoor",
+        position: at(0.75, 0.5), size: { width: 0.5, height: 1 } },
+    ],
+  });
+  const view = panel(data, { floor: "eg", edit: true });
+
+  assert.deepEqual(view._wallPartners("links", "e"), [{ id: "rechts", edge: "w" }],
+                   "die rechte Wand des linken Raumes ist die linke des rechten");
+  assert.deepEqual(view._wallPartners("links", "w"), [],
+                   "an der Aussenwand haengt niemand");
+
+  // Und die Kante wandert wirklich mit.
+  const rechts = data.areas[1];
+  assert.deepEqual(view._withEdgeAt(rechts, "w", 0.6), {
+    left: 0.6, right: 1, top: 0, bottom: 1,
+  });
+});
+
+test("the search box takes no room until it is used", () => {
+  // Die Etagen sind die erste Frage; suchen tut man danach. Das
+  // Suchfeld war trotzdem immer 120px breit -- auf einem schmalen Panel
+  // nahm es der Reiterleiste die halbe Zeile, und die letzten Etagen
+  // lagen darunter.
+  const style = styleSheet();
+
+  assert.match(style, /\.search input \{[^}]*width:0/,
+               "zugeklappt ist es die Lupe");
+  assert.match(
+    style,
+    /\.search:focus-within input, \.search input:not\(:placeholder-shown\) \{\s*width:120px/,
+    "und macht sich auf, wenn jemand hineintippt oder etwas darin steht",
+  );
+  // Und es darf schrumpfen, statt die Reiter zu verdraengen.
+  assert.match(style, /\.search \{[^}]*flex:0 1 auto/);
+  assert.match(style, /\.search \{[^}]*min-width:0/);
+});

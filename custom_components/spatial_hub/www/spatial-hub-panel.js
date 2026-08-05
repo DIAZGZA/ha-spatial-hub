@@ -4692,6 +4692,15 @@ class SpatialHubPanel extends HTMLElement {
           key: grip.getAttribute("data-resize-area"),
           edge: grip.getAttribute("data-resize-edge") || "se",
           element: areaElement,
+          // Wer an dieser Wand mithaengt. Eine geteilte Wand gehoert
+          // beiden Raeumen: zieht man sie, wird der eine groesser und
+          // der andere kleiner. Ohne das war sie seit dem Fuellen des
+          // Hauses gar nicht mehr zu bewegen -- der Nachbar stand im
+          // Weg, und die Leitplanke hielt den Zug an.
+          partners: this._wallPartners(
+            grip.getAttribute("data-resize-area"),
+            grip.getAttribute("data-resize-edge") || "se",
+          ),
         }
       : nodeElement
         ? { mode: "move", section: "nodes", key: nodeElement.getAttribute("data-node"),
@@ -4940,11 +4949,28 @@ class SpatialHubPanel extends HTMLElement {
         rect.bottom = Math.max(
           this._magnet(y, "y", event, yFrame(frame), lines), rect.top + minimum);
       }
-      // Die Wand haelt an, statt in den Nachbarn zu laufen. Der letzte
-      // gueltige Stand bleibt stehen: eine Wand, die nicht weitergeht,
-      // sagt "hier ist die Grenze" -- und zwar in dem Moment, in dem man
-      // dagegen zieht, nicht als Meldung hinterher.
-      if (!this._roomMayLie(rect, drag.key)) return;
+      // Die Nachbarn an derselben Wand wandern mit: der eine wird
+      // groesser, der andere kleiner. Das *ist* eine Wand zu ziehen --
+      // und ohne das ginge es gar nicht, seit die Raeume das Haus
+      // fuellen: der Nachbar stuende im Weg und die Leitplanke hielte
+      // den Zug an.
+      const moved = (drag.partners || []).map((partner) => {
+        const area = this._area(partner.id);
+        const along = partner.edge === "w" || partner.edge === "e"
+          ? (drag.edge.includes("w") ? rect.left : rect.right)
+          : (drag.edge.includes("n") ? rect.top : rect.bottom);
+        return { ...partner, box: this._withEdgeAt(area, partner.edge, along) };
+      });
+      // Geprueft wird der ganze Zug: der gezogene Raum und jeder, der
+      // mitgeht. Sonst schoebe man den Nachbarn in dessen Nachbarn.
+      const ignore = new Set([
+        drag.key, ...moved.map((partner) => partner.id),
+      ]);
+      const fits =
+        this._roomMayLie(rect, drag.key, ignore) &&
+        moved.every((partner) => this._roomMayLie(partner.box, partner.id, ignore));
+      if (!fits) return;
+      drag.moved = moved;
       drag.value = {
         position: { x: (rect.left + rect.right) / 2,
                     y: (rect.top + rect.bottom) / 2 },
@@ -5001,6 +5027,59 @@ class SpatialHubPanel extends HTMLElement {
     drag.element.style.top = `${inFrameY(drag.value.y, frame)}%`;
   }
 
+  /** Die Raeume, die an derselben Wand liegen wie die gezogene Kante.
+   *
+   *  Zurueckgegeben wird, welche *ihrer* Kanten dieselbe Wand ist -- die
+   *  gegenueberliegende. Zieht man die Wand nach rechts, wandert die
+   *  rechte Kante des einen Raumes und die linke des anderen; es ist
+   *  dieselbe Bewegung, nur von zwei Seiten aus beschrieben.
+   *
+   *  Nur waagerechte und senkrechte Kanten, und nur bei Rechtecken. Eine
+   *  eigene Kontur hat keine Kante, die "rechts" heisst, und zwei
+   *  Konturen teilen sich selten genau eine Strecke.
+   */
+  _wallPartners(areaId, edge) {
+    const area = this._area(areaId);
+    if (!area || !area.size || shapeOf(area).length !== 4) return [];
+    const mine = boxOf(area);
+    const near = (one, two) => Math.abs(one - two) <= GRID_STEP / 2;
+    const overlapping = (a0, a1, b0, b1) =>
+      Math.min(a1, b1) - Math.max(a0, b0) > GRID_STEP;
+    const partners = [];
+    for (const other of this._visibleAreas) {
+      if (other.id === areaId || !other.position || !other.size) continue;
+      if (kindOf(other) !== AREA_KIND.INDOOR) continue;
+      if (shapeOf(other).length !== 4) continue;
+      const theirs = boxOf(other);
+      const wide = overlapping(mine.left, mine.right, theirs.left, theirs.right);
+      const tall = overlapping(mine.top, mine.bottom, theirs.top, theirs.bottom);
+      if (edge.includes("w") && tall && near(mine.left, theirs.right)) {
+        partners.push({ id: other.id, edge: "e" });
+      }
+      if (edge.includes("e") && tall && near(mine.right, theirs.left)) {
+        partners.push({ id: other.id, edge: "w" });
+      }
+      if (edge.includes("n") && wide && near(mine.top, theirs.bottom)) {
+        partners.push({ id: other.id, edge: "s" });
+      }
+      if (edge.includes("s") && wide && near(mine.bottom, theirs.top)) {
+        partners.push({ id: other.id, edge: "n" });
+      }
+    }
+    return partners;
+  }
+
+  /** Derselbe Kasten, nachdem eine seiner Kanten verschoben wurde. */
+  _withEdgeAt(area, edge, value) {
+    const box = boxOf(area);
+    const minimum = 0.04;
+    if (edge === "w") box.left = Math.min(value, box.right - minimum);
+    if (edge === "e") box.right = Math.max(value, box.left + minimum);
+    if (edge === "n") box.top = Math.min(value, box.bottom - minimum);
+    if (edge === "s") box.bottom = Math.max(value, box.top + minimum);
+    return box;
+  }
+
   /** Darf dieser Kasten hier liegen?
    *
    *  Die eine Frage, die der Editor beim Ziehen stellt: nicht durch ein
@@ -5008,11 +5087,12 @@ class SpatialHubPanel extends HTMLElement {
    *  virtuelle Flaechen gilt sie nicht -- ein Garten liegt draussen, und
    *  eine Wolke liegt nirgends.
    */
-  _roomMayLie(box, areaId) {
+  _roomMayLie(box, areaId, ignore = null) {
     const area = this._area(areaId);
     if (!area) return true;
+    const skip = ignore || new Set([areaId]);
     const others = this._visibleAreas.filter(
-      (other) => other.id !== areaId && other.position,
+      (other) => !skip.has(other.id) && other.position,
     );
     return roomFits(box, area, others);
   }
@@ -5125,6 +5205,16 @@ class SpatialHubPanel extends HTMLElement {
       return;
     }
     if (drag.mode === "resize") {
+      const box = (rect) => ({
+        position: {
+          x: round((rect.left + rect.right) / 2),
+          y: round((rect.top + rect.bottom) / 2),
+        },
+        size: {
+          width: round(rect.right - rect.left),
+          height: round(rect.bottom - rect.top),
+        },
+      });
       this._setLayout(
         "areas",
         drag.key,
@@ -5140,6 +5230,17 @@ class SpatialHubPanel extends HTMLElement {
         },
         drag.before,
       );
+      // Und die Nachbarn, die an derselben Wand hingen. Jeder als
+      // eigener Eintrag: rueckgaengig machen soll den ganzen Zug
+      // zuruecknehmen, und dafuer muss jeder Teil einzeln benannt sein.
+      for (const partner of drag.moved || []) {
+        const area = this._area(partner.id);
+        if (!area) continue;
+        this._setLayout("areas", partner.id, box(partner.box), {
+          position: { ...area.position },
+          size: { ...area.size },
+        });
+      }
       return;
     }
     this._setLayout(

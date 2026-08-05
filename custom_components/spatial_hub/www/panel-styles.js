@@ -93,14 +93,8 @@ header { display:flex; align-items:center; gap:8px; padding:8px 12px;
 @media (max-width: 760px) {
   .tabs { flex:1 0 100%; }
   .spacer { flex:1 1 auto; }
-  .search input { width:88px; }
-}
-@media (max-width: 420px) {
-  /* Noch schmaler: das Suchfeld schrumpft auf die Lupe und wächst erst
-     wieder, wenn jemand hineintippt. Ein Zoomknopf, der nicht mehr auf
-     den Schirm passt, ist schlimmer als ein kurzes Suchfeld. */
-  .search input { width:0; padding:0; }
-  .search:focus-within input { width:110px; }
+  .search:focus-within input, .search input:not(:placeholder-shown) {
+    width:88px; }
 }
 .icon-btn { border:0; background:transparent; color:inherit; cursor:pointer;
             border-radius:50%; padding:6px; display:flex; }
@@ -172,11 +166,20 @@ main { flex:0 1 auto; min-width:0; min-height:0;
                font-size:13px; border-top:1px solid var(--divider-color,#e0e0e0); }
 .links { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 4px; }
 .links .chip { display:flex; align-items:center; gap:4px; font-size:13px; }
-/* Suche und Zoom geben keine Breite her -- die Reiterleiste scrollt. */
+/* Die Etagen sind die erste Frage; suchen tut man danach.
+   Das Suchfeld war trotzdem immer 120px breit -- auf einem schmalen
+   Panel nahm es der Reiterleiste die halbe Zeile, und die letzten
+   Etagen lagen unter ihm. Jetzt ist es zugeklappt die Lupe und macht
+   sich erst auf, wenn jemand hineintippt: was man nicht benutzt,
+   braucht keinen Platz. Ausgeklappt darf es schrumpfen (min-width:0),
+   damit es nie die Reiter verdraengt. */
 .search { display:flex; align-items:center; gap:4px; background:rgba(255,255,255,.18);
-          border-radius:16px; padding:2px 10px; flex:0 0 auto; }
+          border-radius:16px; padding:2px 10px; flex:0 1 auto; min-width:0; }
 .search input { border:0; background:transparent; color:inherit; font:inherit;
-                width:120px; outline:none; }
+                width:0; padding:0; outline:none; min-width:0;
+                transition:width .15s ease; }
+.search:focus-within input, .search input:not(:placeholder-shown) {
+  width:120px; }
 .search input::placeholder { color:inherit; opacity:.7; }
 .zoom { display:flex; align-items:center; gap:2px; font-size:12px; flex:0 0 auto; }
 .icon-btn[disabled] { opacity:.4; cursor:default; }

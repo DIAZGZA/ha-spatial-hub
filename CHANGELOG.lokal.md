@@ -355,3 +355,36 @@ Schiebetür fährt statt zu schwingen und lässt dieselbe Lücke, die Art
 überlebt das Bearbeiten einer anderen Tür desselben Raumes (geschrieben
 wird immer die ganze Liste), das Schema lehnt eine erfundene Art ab, und
 die Brüstung gibt es im Stapel und nicht im Grundriss.
+
+---
+
+## (folgt) — Eine Wand ziehen, und die Kopfzeile gehört den Etagen
+
+**Die Wand ließ sich nicht mehr ziehen.** Gemeldet als „ich kann immer
+nur Ecken ziehen" — und das war eine Folge des Hausfüllens: Die acht
+Griffe gab es weiter, aber jede Zwischenwand hatte jetzt einen Nachbarn
+direkt dahinter, und die neue Leitplanke hielt den Zug an, bevor er
+irgendwohin führte. Bewegen ließ sich nur noch, was keinen Nachbarn hat.
+
+Eine geteilte Wand gehört **beiden** Räumen. Sie zu ziehen heißt: einer
+wird größer, der andere kleiner — dieselbe Bewegung, von zwei Seiten aus
+beschrieben. Genau das passiert jetzt: Beim Anfassen wird ermittelt, wer
+an derselben Wand hängt, beim Ziehen wandert seine gegenüberliegende
+Kante mit, und geprüft wird der ganze Zug (sonst schöbe man den Nachbarn
+in dessen Nachbarn). Geschrieben wird jeder Raum einzeln — rückgängig
+soll den ganzen Zug zurücknehmen, und dafür muss jeder Teil benannt sein.
+
+**Die Kopfzeile.** Das Suchfeld war immer 120 px breit und nahm der
+Reiterleiste die halbe Zeile; die letzten Etagen lagen darunter.
+Zugeklappt ist es jetzt die Lupe und macht sich auf, wenn jemand
+hineintippt — oder wenn etwas darin steht, denn eine laufende Suche
+unsichtbar zu machen wäre schlimmer als der Platz. Dazu darf es
+schrumpfen statt die Reiter zu verdrängen. Was man nicht benutzt, braucht
+keinen Platz.
+
+**Geändert:** `spatial-hub-panel.js` (`_wallPartners`, `_withEdgeAt`,
+Zug und Schreiben), `panel-styles.js`, Tests
+
+**Geprüft:** 338 Node-Tests grün, 315 Python-Tests grün — neu: die
+geteilte Wand kennt ihren Partner, die Außenwand hat keinen, die Kante
+wandert richtig, und das Suchfeld ist zugeklappt null Pixel breit.
