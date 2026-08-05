@@ -4088,10 +4088,23 @@ test("a window keeps its sill, or it is a doorway", () => {
   }), { floor: "eg" });
   const html = view._stageHtml();
 
-  assert.match(html, /class="window-frame"/, "no masonry beside the glass");
   assert.match(html, /class="window-glass"/, "no glass");
-  assert.match(html, /class="window-sill"/, "a window without a sill is a hole");
+  // Flach ist die Wand ein Band von oben gesehen: das Fenster ist
+  // duenneres Mauerwerk mit einer Scheibe darin. Eine Bruestung waere
+  // die Wand *von der Seite* -- die gibt es nur im Stapel.
+  assert.match(html, /class="window-band"/, "no masonry beside the glass");
+  assert.doesNotMatch(html, /class="window-sill"/,
+                      "eine Bruestung sieht man im Grundriss nicht");
   assert.doesNotMatch(html, /class="door-arc"/, "and it does not swing");
+
+  // Und im Stapel steht sie: dort sieht man die Wand von der Seite.
+  const upstairs = withOpenings({ windows: [{ side: 2, at: 0.5, width: 0.25 }] });
+  upstairs.floors = [
+    { id: "eg", name: "EG", level: 0, icon: "", aspect: 1.6 },
+    { id: "og", name: "OG", level: 1, icon: "", aspect: 1.6 },
+  ];
+  assert.match(panel(upstairs, { floor: null })._stackHtml(),
+               /class="window-sill"/);
 });
 
 test("a door in a shared wall belongs to the wall, not to the room", () => {
@@ -4802,4 +4815,65 @@ test("an opening can be given in metres, and is stored as a share", () => {
   const [, , values] = view._written[view._written.length - 1];
   assert.equal(values.doors[0].width.toFixed(3), "0.180",
                "90 cm auf 5 m Wand sind 0,18 der Wand");
+});
+
+test("a sliding door runs along the wall instead of swinging into it", () => {
+  // Ein Bogen ist die Aussage "hier braucht es Platz zum Aufschlagen".
+  // Bei einer Schiebetuer ist die falsch -- wer eine einbaut, tut das
+  // meistens genau deshalb.
+  const withDoor = (kind) =>
+    model({
+      floors: [{ id: "eg", name: "EG", level: 0, icon: "" }],
+      areas: [
+        { id: "wohnzimmer", name: "Wohnzimmer", floor_id: "eg", kind: "indoor",
+          position: at(0.5, 0.5), size: { width: 0.6, height: 0.6 },
+          doors: [{ side: 0, at: 0.4, width: 0.2, ...(kind ? { kind } : {}) }] },
+      ],
+    });
+
+  const swinging = panel(withDoor(), { floor: "eg" })._stageHtml();
+  assert.match(swinging, /class="door-arc"/, "ohne Angabe bleibt es eine Drehtuer");
+  assert.doesNotMatch(swinging, /class="door-panel"/);
+
+  const sliding = panel(withDoor("slide"), { floor: "eg" })._stageHtml();
+  assert.match(sliding, /class="door-panel"/, "das Blatt fehlt");
+  assert.match(sliding, /class="door-rail"/, "und die Schiene");
+  assert.doesNotMatch(sliding, /class="door-arc"/,
+                      "eine Schiebetuer schlaegt nicht auf");
+
+  // Die Luecke in der Wand bleibt dieselbe: durchgehen kann man durch
+  // beide, und der Graph schneidet sie gleich.
+  const gaps = (markup) => (markup.match(/class="room-cap"/g) || []).length;
+  assert.equal(gaps(sliding), gaps(swinging));
+});
+
+test("the kind of a door survives editing another door in the room", () => {
+  // Geschrieben wird immer die ganze Liste -- ohne dass "kind" die
+  // Buchhaltung ueberlebt, faellt die Schiebetuer beim naechsten
+  // Handgriff auf Drehtuer zurueck.
+  const data = model({
+    floors: [{ id: "eg", name: "EG", level: 0, icon: "" }],
+    areas: [
+      { id: "wohnzimmer", name: "Wohnzimmer", floor_id: "eg", kind: "indoor",
+        position: at(0.5, 0.5), size: { width: 0.6, height: 0.6 },
+        doors: [
+          { side: 0, at: 0.3, width: 0.2, kind: "slide" },
+          { side: 2, at: 0.5, width: 0.2 },
+        ] },
+    ],
+  });
+  const view = panel(data, { floor: "eg", edit: true });
+  view._areaDialog = "wohnzimmer";
+
+  view._onInput({
+    target: {
+      value: "0.6",
+      getAttribute: (name) =>
+        ({ "data-door": "1", "data-door-field": "at" })[name] ?? null,
+    },
+  }, true);
+
+  const [, , values] = view._written[view._written.length - 1];
+  assert.equal(values.doors[0].kind, "slide", "die Schiebetuer ist keine mehr");
+  assert.equal(values.doors[1].at, 0.6);
 });

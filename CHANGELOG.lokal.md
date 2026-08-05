@@ -313,3 +313,45 @@ sind nicht dieselbe Strecke — dieselbe Falle wie bei den Raummaßen.
 **Geprüft:** 334 Node-Tests grün (zwei neu: Fenster als Mauerwerk mit
 Scheibe statt als Lücke, und die Rückrechnung von 90 cm auf 5 m Wand),
 314 Python-Tests grün, ein Screenshot angesehen.
+
+---
+
+## (folgt) — Schiebetüren, und Einbauten sitzen wieder auf ihrer Wand
+
+**Schiebetüren.** Türen waren bisher immer Drehtüren: Lücke plus
+Anschlagbogen. Eine Tür trägt jetzt eine Art (`kind`) — ohne Angabe
+bleibt sie, was sie war. Eine Schiebetür bekommt kein Bogen, sondern das
+Blatt neben der Öffnung und die Laufschiene darüber. Ein Bogen ist die
+Aussage „hier braucht es Platz zum Aufschlagen" — und wer eine
+Schiebetür einbaut, tut das meistens genau deshalb. Im Raumdialog ein
+Haken pro Tür.
+
+**Zwei Fehler, die dabei sichtbar wurden:**
+
+- **Alle Einbauten schwebten über ihrer Wand.** Der Türbogen, das
+  Fenster, das Schiebeblatt wurden auf der *Mauerkrone* gezeichnet, und
+  deren Höhe stand als feste 26 Einheiten im Code. Flach gibt es keine
+  Höhe — die Krone *ist* die Wand. Gezeichnet war alles richtig, es lag
+  nur nicht dort, wo die Wand ist. Jetzt geht die Höhe als Argument mit,
+  genau wie bei den Wänden selbst.
+- **Geliehene Öffnungen waren im Grundriss falsch.** Wer eine geteilte
+  Wand malte, malte auch die Löcher des Nachbarn hinein — nötig, solange
+  Wände den Räumen gehörten. Seit der Graph sie schneidet, ist es
+  überflüssig und dazu falsch: Anschlag und Schiebeblatt richten sich
+  nach der Raummitte, und geliehen war das die Mitte des *falschen*
+  Raumes. Eine Schiebetür der Küche fuhr im Flur nebenan. Flach zeichnet
+  jetzt jeder Raum seine eigenen Öffnungen.
+
+Und weil die Wand dem Graphen gehört, gilt flach auch `keep` nicht mehr
+für Einbauten: Eine Tür war sonst unsichtbar, nur weil der Nachbar die
+Wand gezogen hat.
+
+**Geändert:** `websocket.py` (`kind` im Türschema), `panel-geometry.js`
+(`slidesOf`, `isSliding`), `panel-markup.js`, `panel-styles.js`,
+`spatial-hub-panel.js`, Tests
+
+**Geprüft:** 336 Node-Tests grün, 315 Python-Tests grün — neu: die
+Schiebetür fährt statt zu schwingen und lässt dieselbe Lücke, die Art
+überlebt das Bearbeiten einer anderen Tür desselben Raumes (geschrieben
+wird immer die ganze Liste), das Schema lehnt eine erfundene Art ab, und
+die Brüstung gibt es im Stapel und nicht im Grundriss.

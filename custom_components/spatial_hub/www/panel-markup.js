@@ -22,6 +22,8 @@ import {
   wallsOf,
   capsOf,
   swingsOf,
+  slidesOf,
+  isSliding,
   windowsOf,
   sillsOf,
   stairsOf,
@@ -165,7 +167,8 @@ const fittingsOf = (
   // ist ein Fenster ein Strich in der Mauer, sonst nichts.
   (lift ? sillsOf(corners, windows, lift * 0.45, "window-sill", keep) : "") +
   windowsOf(crown, windows, STACK.wall, "window", keep) +
-  swingsOf(crown, doors, "door", keep);
+  swingsOf(crown, doors, "door", keep) +
+  slidesOf(crown, doors, "door", keep);
 
 const roomPolygon = (
   { project, floor, counterScale, borrowed, withLabel = true,
@@ -319,7 +322,11 @@ const roomPolygon = (
  *  Beim Raum gezeichnet lag jedes Fenster einer Aussenwand hinter der
  *  Wand, in der es steckt.
  */
-const roomFittingsHtml = ({ project, borrowed }, area, keep = () => true) => {
+const roomFittingsHtml = (
+  { project, borrowed, lift = STACK.rise },
+  area,
+  keep = () => true,
+) => {
   if (kindOf(area) !== AREA_KIND.INDOOR) return "";
   const width = (area.size && area.size.width) || 0.3;
   const height = (area.size && area.size.height) || 0.3;
@@ -332,10 +339,12 @@ const roomFittingsHtml = ({ project, borrowed }, area, keep = () => true) => {
   return fittingsOf(
     {
       corners,
-      crown: corners.map((corner) => ({
-        x: corner.x,
-        y: corner.y - STACK.rise,
-      })),
+      // Auf der Mauerkrone -- und flach *ist* die Krone die Wand. Mit
+      // fest verdrahteten 26 Einheiten Hoehe schwebte im Grundriss jeder
+      // Tuerbogen und jedes Fenster ueber seiner Wand: gezeichnet war es
+      // richtig, es lag nur nicht dort, wo die Wand ist.
+      crown: corners.map((corner) => ({ x: corner.x, y: corner.y - lift })),
+      lift,
       doors: [...doorsOf(area, corners.length), ...(lent.doors || [])],
       windows: [
         ...windowsOfArea(area, corners.length),
@@ -463,6 +472,16 @@ const openingsHtml = (area, kind, openings, sideMetres = null) => {
                         ).toFixed(2)}"
                         data-${kind}="${index}"
                         data-${kind}-field="width-metres"> m
+               </label>`
+            : ""
+        }
+        ${
+          kind === "door"
+            ? `<label class="door-kind">
+                 <input type="checkbox" data-door="${index}"
+                        data-door-field="slide"
+                        ${isSliding(opening) ? "checked" : ""}>
+                 <span class="muted">Schiebetür</span>
                </label>`
             : ""
         }

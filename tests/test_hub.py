@@ -1119,3 +1119,21 @@ async def test_a_shaft_flag_that_is_not_a_boolean_is_not_believed(hass, hub):
     assert model["shapes"][0]["shaft"] is True or model["shapes"][0]["shaft"] is False, (
         "ein Renderer bekommt ein Ja oder ein Nein, nie eine Zeichenkette"
     )
+
+
+@pytest.mark.asyncio
+async def test_a_door_may_say_how_it_opens(hass, hub):
+    """Eine Schiebetür schwingt nicht -- ein Bogen wäre falsch gezeichnet.
+
+    Ohne Angabe bleibt es eine Drehtür: was gespeichert ist, bleibt, was
+    es war.
+    """
+    from custom_components.spatial_hub.websocket import _DOOR_SCHEMA
+    import voluptuous as vol
+
+    schema = vol.Schema(_DOOR_SCHEMA)
+    assert schema({"side": 0, "at": 0.5, "width": 0.2, "kind": "slide"})
+    assert schema({"side": 0, "at": 0.5, "width": 0.2})["at"] == 0.5
+
+    with pytest.raises(vol.Invalid):
+        schema({"side": 0, "at": 0.5, "width": 0.2, "kind": "beamen"})

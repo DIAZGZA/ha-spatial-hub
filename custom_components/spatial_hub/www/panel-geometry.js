@@ -243,6 +243,13 @@ const wallsOf = (corners, rise, className, keep = () => true, doors = null) =>
  */
 const SWING = { steps: 12 };
 
+/** Ist das eine Schiebetuer?
+ *
+ *  Ohne Angabe: nein. Eine gespeicherte Tuer ohne `kind` ist die Tuer,
+ *  die sie vorher war -- eine Drehtuer.
+ */
+const isSliding = (door) => (door && door.kind) === "slide";
+
 const swingsOf = (corners, doors, className, keep = () => true) => {
   const middle = centreOf(corners);
   return corners
@@ -250,7 +257,7 @@ const swingsOf = (corners, doors, className, keep = () => true) => {
       if (!keep(index)) return "";
       const next = corners[(index + 1) % corners.length];
       return (Array.isArray(doors) ? doors : [])
-        .filter((door) => door && Number(door.side) === index)
+        .filter((door) => door && Number(door.side) === index && !isSliding(door))
         .map((door) => {
           const width = Math.min(Math.max(Number(door.width) || 0, 0), 1);
           const at = Math.min(Math.max(Number(door.at), 0), 1);
@@ -283,6 +290,68 @@ const swingsOf = (corners, doors, className, keep = () => true) => {
             `<polyline class="${className}-arc" points="${arc.join(" ")}"/>` +
             `<line class="${className}-leaf" x1="${hinge.x.toFixed(2)}" y1="${hinge.y.toFixed(2)}" ` +
             `x2="${(hinge.x + open.x).toFixed(2)}" y2="${(hinge.y + open.y).toFixed(2)}"/>`
+          );
+        })
+        .join("");
+    })
+    .join("");
+};
+
+/** Schiebetueren: das Blatt faehrt an der Wand entlang, es schwingt nicht.
+ *
+ *  Gezeichnet wie in einer Bauzeichnung: ein duennes Blatt neben der
+ *  Oeffnung, parallel zur Wand und um ein Stueck versetzt, dazu die
+ *  Laufschiene ueber der ganzen Strecke. Kein Bogen -- ein Bogen ist die
+ *  Aussage "hier braucht es Platz zum Aufschlagen", und genau die ist
+ *  bei einer Schiebetuer falsch. Wer eine einbaut, tut das meistens
+ *  deshalb.
+ *
+ *  Das Blatt liegt auf der Seite, zu der geschoben wird: neben der
+ *  Oeffnung, nicht darin. Darin liegend waere es eine geschlossene Tuer,
+ *  und eine Zeichnung zeigt Tueren offen -- sonst saehe man nicht, wo
+ *  man durchkommt.
+ */
+const slidesOf = (corners, doors, className, keep = () => true) => {
+  const middle = centreOf(corners);
+  return corners
+    .map((corner, index) => {
+      if (!keep(index)) return "";
+      const next = corners[(index + 1) % corners.length];
+      return (Array.isArray(doors) ? doors : [])
+        .filter((door) => door && Number(door.side) === index && isSliding(door))
+        .map((door) => {
+          const width = Math.min(Math.max(Number(door.width) || 0, 0), 1);
+          const at = Math.min(Math.max(Number(door.at), 0), 1);
+          const from = at - width / 2;
+          const to = at + width / 2;
+          if (!(to > from)) return "";
+          // Das Blatt neben der Oeffnung -- geschoben wird in Richtung
+          // der Wand, und zwar dorthin, wo noch Wand ist. Am Wandende
+          // faehrt es andersherum, sonst stuende es ausserhalb des Raums.
+          const room = to + width <= 1 ? 1 : -1;
+          const leafFrom = room > 0 ? to : from - width;
+          const leafTo = room > 0 ? to + width : from;
+          const start = along(corner, next, Math.max(0, Math.min(1, leafFrom)));
+          const end = along(corner, next, Math.max(0, Math.min(1, leafTo)));
+          // Um ein Stueck aus der Wandebene heraus, zur Raumseite: davor
+          // faehrt das Blatt, in der Wand waere es unsichtbar.
+          const edge = along(corner, next, at);
+          const inward = { x: middle.x - edge.x, y: middle.y - edge.y };
+          const reach = Math.hypot(inward.x, inward.y) || 1;
+          const step = Math.hypot(end.x - start.x, end.y - start.y) * 0.16;
+          const off = { x: (inward.x / reach) * step, y: (inward.y / reach) * step };
+          const rail = [
+            along(corner, next, Math.max(0, Math.min(1, Math.min(from, leafFrom)))),
+            along(corner, next, Math.max(0, Math.min(1, Math.max(to, leafTo)))),
+          ];
+          return (
+            `<line class="${className}-rail" x1="${(rail[0].x + off.x).toFixed(2)}" ` +
+            `y1="${(rail[0].y + off.y).toFixed(2)}" ` +
+            `x2="${(rail[1].x + off.x).toFixed(2)}" ` +
+            `y2="${(rail[1].y + off.y).toFixed(2)}"/>` +
+            `<line class="${className}-panel" x1="${(start.x + off.x).toFixed(2)}" ` +
+            `y1="${(start.y + off.y).toFixed(2)}" ` +
+            `x2="${(end.x + off.x).toFixed(2)}" y2="${(end.y + off.y).toFixed(2)}"/>`
           );
         })
         .join("");
@@ -1264,6 +1333,8 @@ export {
   capsOf,
   wallsOf,
   swingsOf,
+  slidesOf,
+  isSliding,
   windowsOf,
   sillsOf,
   stairsOf,

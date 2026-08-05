@@ -159,6 +159,11 @@ _DOOR_SCHEMA = {
     vol.Required("width"): vol.All(
         vol.Coerce(float), vol.Range(min=0.01, max=0.95)
     ),
+    # Wie die Tür aufgeht. Eine Schiebetür schwingt nicht, sie fährt in
+    # die Wand oder davor -- ein Bogen an dieser Stelle wäre schlicht
+    # falsch gezeichnet. Optional, und ohne Angabe eine Drehtür: was
+    # gespeichert ist, bleibt, was es war.
+    vol.Optional("kind"): vol.In(["swing", "slide"]),
 }
 # A room has walls, not a hundred of them -- and each wall a door or two.
 _DOORS_SCHEMA = vol.All([_DOOR_SCHEMA], vol.Length(max=64))

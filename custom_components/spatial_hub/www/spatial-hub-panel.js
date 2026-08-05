@@ -1700,7 +1700,19 @@ class SpatialHubPanel extends HTMLElement {
           const other = byId.get(shared.get(side));
           return !other || drawsTheWall(area, other);
         };
-        const borrowed = this._borrowedOpenings(area, shared, byId, joins);
+        // Geliehene Oeffnungen: der Raum, der eine geteilte Wand malt,
+        // malt auch die Loecher des Nachbarn hinein -- sonst haette die
+        // Tuer nur auf einer Seite eine.
+        //
+        // Flach braucht es das nicht mehr: dort gehoert die Wand dem
+        // Graphen, und der schneidet sie fuer beide. Schlimmer noch, es
+        // war falsch geworden -- Anschlag und Schiebeblatt richten sich
+        // nach der Raummitte, und geliehen war das die Mitte des
+        // *falschen* Raumes. Eine Schiebetuer der Kueche fuhr dann im
+        // Flur nebenan.
+        const borrowed = this._flat
+          ? null
+          : this._borrowedOpenings(area, shared, byId, joins);
         return { area, keep, borrowed };
       });
       // Flach kommen die Waende aus dem Graphen: einmal je Wand, statt
@@ -1721,9 +1733,15 @@ class SpatialHubPanel extends HTMLElement {
       const walls = this._flat
         ? this._planWallsHtml(at, ordered, joins)
         : "";
+      // Flach gilt `keep` fuer die Einbauten nicht: es sagt, wer eine
+      // geteilte *Wand* malt, und die malt hier der Graph. Jeder Raum
+      // zeichnet seine eigenen Oeffnungen -- sonst waere eine Tuer
+      // unsichtbar, nur weil der Nachbar die Wand gezogen hat.
       const fittings = drawn
         .map(({ area, keep, borrowed }) =>
-          this._roomFittingsHtml(at, area, keep, borrowed))
+          this._roomFittingsHtml(
+            at, area, this._flat ? undefined : keep, borrowed,
+          ))
         .join("");
       // Die Namen zuletzt, ueber allem: die Vorderwand des Hauses wird
       // nach den Raeumen gezeichnet und deckte sonst genau die
@@ -2128,7 +2146,11 @@ class SpatialHubPanel extends HTMLElement {
   /** Fenster und Tuerbogen eines Raumes, getrennt vom Raum. */
   _roomFittingsHtml(plane, area, keep, borrowed) {
     return roomFittingsHtml(
-      { project: (x, y) => this._project(plane, x, y), borrowed },
+      {
+        project: (x, y) => this._project(plane, x, y),
+        borrowed,
+        lift: this._wallRise,
+      },
       area,
       keep,
     );
@@ -3635,6 +3657,10 @@ class SpatialHubPanel extends HTMLElement {
       side: Number(opening.side),
       at: Number(opening.at),
       width: Number(opening.width),
+      // Ohne das faellt die Schiebetuer bei der naechsten Aenderung an
+      // irgendeiner anderen Tuer desselben Raumes zurueck auf Drehtuer:
+      // geschrieben wird immer die ganze Liste.
+      ...(opening.kind ? { kind: String(opening.kind) } : {}),
     }));
     const next = change(current);
     if (!next) return;
@@ -5199,6 +5225,11 @@ class SpatialHubPanel extends HTMLElement {
             // dieselbe Tuer, und wer die Wand verschiebt, muesste die
             // Tuer hinterherpflegen -- dieselbe Entscheidung wie bei der
             // Haustiefe.
+            // Der Haken "Schiebetuer" ist kein Zahlenfeld: er sagt, wie
+            // die Tuer aufgeht, und das ist ein Wort und keine Groesse.
+            if (field === "slide") {
+              return { ...opening, kind: input.checked ? "slide" : "swing" };
+            }
             if (field !== "width-metres") return { ...opening, [field]: value };
             const sides = this._sideMetres(area);
             const along = sides && sides[Number(opening.side)];

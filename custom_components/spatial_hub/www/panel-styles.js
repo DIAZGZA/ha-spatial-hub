@@ -314,6 +314,18 @@ main { flex:0 1 auto; min-width:0; min-height:0;
 /* Die Breite in Metern neben dem Regler: der Regler stellt ein, die
    Zahl sagt, was dabei herauskommt. Eine Tuer ist 0,90 m breit -- "0,22
    der Wand" ist dieselbe Tuer und trotzdem keine Auskunft. */
+/* Eine Schiebetuer faehrt an der Wand entlang: ein Blatt neben der
+   Oeffnung und eine Schiene darueber. Das Blatt kraeftig wie ein
+   Tuerblatt, die Schiene leise -- sie ist Technik, kein Bauteil, das man
+   im Raum bemerkt. */
+.door-panel { stroke:var(--fp-house-line, currentColor); stroke-opacity:.95;
+              stroke-width:2.6px; stroke-linecap:butt;
+              vector-effect:non-scaling-stroke; }
+.door-rail { stroke:var(--fp-house-line, currentColor); stroke-opacity:.4;
+             stroke-width:1px; stroke-dasharray:4 3;
+             vector-effect:non-scaling-stroke; }
+.door-kind { display:flex; align-items:center; gap:4px; font-size:12px;
+             color:var(--secondary-text-color,#727272); }
 .door-metres { display:flex; align-items:center; gap:4px;
                color:var(--secondary-text-color,#727272); font-size:12px; }
 .door-metres input { width:64px; }
