@@ -358,7 +358,7 @@ die Brüstung gibt es im Stapel und nicht im Grundriss.
 
 ---
 
-## (folgt) — Eine Wand ziehen, und die Kopfzeile gehört den Etagen
+## 0112ce4 — Eine Wand ziehen, und die Kopfzeile gehört den Etagen
 
 **Die Wand ließ sich nicht mehr ziehen.** Gemeldet als „ich kann immer
 nur Ecken ziehen" — und das war eine Folge des Hausfüllens: Die acht
