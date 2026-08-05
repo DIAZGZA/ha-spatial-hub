@@ -1436,11 +1436,15 @@ test("the canvas is not frozen onto a bitmap layer", () => {
 
 test("the floor tabs claim the free space themselves", () => {
   const source = rendererSource();
-  // "1 1 auto" was this line for a while, and it is how the strip ended up
-  // exactly zero pixels wide on a phone: it claims free space, but it also
-  // gives up all of its own when there is none. A stated basis is the half
-  // that was missing.
-  assert.match(source, /\.tabs \{[^}]*flex:1 1 220px/);
+  // "flex:1 1 auto" allein war diese Zeile einmal, und so wurde die
+  // Leiste auf einem Telefon exakt null Pixel breit: sie nimmt sich
+  // freien Platz, gibt aber auch ihren eigenen her, wenn keiner da ist.
+  // Die Untergrenze ist die fehlende Haelfte -- und sie steht in
+  // "min-width", nicht in der Basis: eine Basis darf unterschritten
+  // werden, eine Mindestbreite nicht. Genau daran waren die Etagen auf
+  // einem vollen, breiten Kopf trotzdem abgeschnitten.
+  assert.match(source, /\.tabs \{[^}]*flex:1 1 auto/);
+  assert.match(source, /\.tabs \{[^}]*min-width:min\(100%, 240px\)/);
 });
 
 // ── Search ─────────────────────────────────────────────────
@@ -2831,8 +2835,8 @@ test("the storey tabs can never be squeezed to nothing", () => {
   // width or take a line of its own.
   const style = styleSheet();
 
-  assert.match(style, /\.tabs\s*{[^}]*flex:1 1 220px/,
-               "a basis wide enough to hold a storey name");
+  assert.match(style, /\.tabs\s*{[^}]*min-width:min\(100%, 240px\)/,
+               "wide enough to hold a storey name, and not negotiable");
   assert.match(style, /header\s*{[^}]*flex-wrap:wrap/,
                "and a header that gives it its own line rather than crushing it");
 });
@@ -4926,4 +4930,20 @@ test("the search box takes no room until it is used", () => {
   // Und es darf schrumpfen, statt die Reiter zu verdraengen.
   assert.match(style, /\.search \{[^}]*flex:0 1 auto/);
   assert.match(style, /\.search \{[^}]*min-width:0/);
+});
+
+test("a flat window fills its height with the plan, not with black", () => {
+  // Telefon im Querformat, halbhohes Panel: dort ist Hoehe das Knappe
+  // und Breite das, was im Ueberfluss da ist. Der Plan bekam sein
+  // Seitenverhaeltnis trotzdem aus der Breite und wurde zu einem
+  // Streifen in der Mitte, links und rechts schwarz.
+  const style = styleSheet();
+  const short = style.slice(style.indexOf("@media (max-height: 640px)"));
+  assert.ok(short, "kein Fall fuer ein flaches Fenster");
+
+  assert.match(short, /\.viewport \{[^}]*height:100%/,
+               "die Hoehe fuellen und die Breite folgen lassen");
+  assert.match(short, /\.viewport \{[^}]*width:auto/);
+  assert.match(short, /main \{[^}]*min-height:0/,
+               "sonst gibt der Kasten die Hoehe nicht her");
 });

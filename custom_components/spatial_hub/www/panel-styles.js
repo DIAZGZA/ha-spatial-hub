@@ -69,8 +69,17 @@ header { display:flex; align-items:center; gap:8px; padding:8px 12px;
    sich aus dem Platz ergibt, nicht aus einer geratenen Bildschirmgroesse.
    Ein Panel neben offener Seitenleiste ist genauso schmal wie ein Telefon
    und hatte dasselbe Problem. */
+/* Die Reiter geben nicht nach, bis die Zeile umbricht.
+   "flex:1 1 220px" hiess: zuerst schrumpft die Leiste, und erst wenn sie
+   nicht mehr kann, weicht etwas anderes. Auf einem breiten, aber vollen
+   Kopf -- Telefon im Querformat, Panel neben offener Seitenleiste --
+   endete das mit halb abgeschnittenen Etagen hinter dem Suchfeld: die
+   Reiter waren nicht versteckt, sie waren zu schmal.
+   Jetzt ist die Untergrenze so breit wie drei Reiter. Passt der Rest
+   nicht daneben, bricht die Kopfzeile um (flex-wrap steht oben) -- eine
+   zweite Zeile ist ehrlicher als eine abgeschnittene erste. */
 .tabs { display:flex; gap:4px; flex-wrap:nowrap; overflow-x:auto;
-        min-width:0; flex:1 1 220px; scrollbar-width:none;
+        min-width:min(100%, 240px); flex:1 1 auto; scrollbar-width:none;
         overscroll-behavior-x:contain; order:-1; }
 .tabs::-webkit-scrollbar { display:none; }
 .tab { display:flex; align-items:center; gap:6px; border:0; border-radius:16px;
@@ -205,6 +214,22 @@ main { flex:0 1 auto; min-width:0; min-height:0;
             aspect-ratio:var(--frame-aspect, 1.6);
             width:min(1280px, 100%); max-width:100%;
             min-height:180px; margin-inline:auto; }
+/* Ein flaches Fenster -- ein Telefon im Querformat, ein halbhohes Panel.
+   Dort ist Hoehe das Knappe und Breite das, was im Ueberfluss da ist:
+   der Plan bekam sein Seitenverhaeltnis aus der Breite und wurde zu
+   einem Streifen in der Mitte, links und rechts schwarz. Also
+   andersherum rechnen -- die Hoehe fuellen und die Breite folgen
+   lassen -- und alles, was daneben Hoehe kostet, kleiner machen. */
+@media (max-height: 640px) {
+  .body { padding:8px; gap:8px; }
+  .viewport { height:100%; width:auto; max-width:100%; min-height:0; }
+  main { flex:1 1 auto; min-height:0; }
+  .hint, .note { font-size:12px; margin:2px 0; }
+  /* Die Legende und das Ablagefach rollen, statt den Plan nach oben zu
+     schieben. Wer im Querformat schaut, schaut auf das Haus. */
+  .legend.open { max-height:30vh; overflow-y:auto; }
+  .tray { max-height:22vh; overflow-y:auto; }
+}
 /* Die beiden Zahlen sind der Anfangswert. Sobald "_sizeFrame" gemessen
    hat, stehen Breite und Hoehe am Element selbst -- das erste Bild ist
    damit schon nah dran und springt nicht sichtbar zurecht. */

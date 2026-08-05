@@ -388,3 +388,30 @@ Zug und Schreiben), `panel-styles.js`, Tests
 **Geprüft:** 338 Node-Tests grün, 315 Python-Tests grün — neu: die
 geteilte Wand kennt ihren Partner, die Außenwand hat keinen, die Kante
 wandert richtig, und das Suchfeld ist zugeklappt null Pixel breit.
+
+---
+
+## (folgt) — Die Etagen werden nicht mehr zusammengedrückt, und ein flaches Fenster füllt sich
+
+**Beides war derselbe Fehler.** `flex:1 1 220px` heißt: Die Reiterleiste
+schrumpft *zuerst*, und erst wenn sie nicht mehr kann, weicht etwas
+anderes. Auf einem vollen Kopf — Telefon im Querformat, Panel im
+Hochformat neben offener Seitenleiste — endete das mit halb
+abgeschnittenen Etagen hinter dem Suchfeld. Die Reiter waren nicht
+versteckt, sie waren zu schmal.
+
+220 px war dabei als *Basis* angegeben, und eine Basis darf
+unterschritten werden. Jetzt steht die Untergrenze in `min-width` — drei
+Reiter breit, und nicht verhandelbar. Passt der Rest nicht daneben,
+bricht die Kopfzeile um; `flex-wrap` stand schon da. Eine zweite Zeile
+ist ehrlicher als eine abgeschnittene erste.
+
+**Das flache Fenster.** Im Querformat ist Höhe das Knappe und Breite das,
+was im Überfluss da ist. Unter 640 px Höhe wird deshalb alles kleiner,
+was neben dem Plan Höhe kostet: Hinweise, Legende (rollt), Ablagefach
+(rollt). Der Plan bekommt, was übrig bleibt — und das ist gemessen, nicht
+geraten.
+
+**Geändert:** `panel-styles.js`, Tests
+
+**Geprüft:** 339 Node-Tests grün, 315 Python-Tests grün.
