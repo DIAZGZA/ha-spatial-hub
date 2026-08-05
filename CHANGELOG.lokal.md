@@ -391,7 +391,7 @@ wandert richtig, und das Suchfeld ist zugeklappt null Pixel breit.
 
 ---
 
-## (folgt) — Die Etagen werden nicht mehr zusammengedrückt, und ein flaches Fenster füllt sich
+## bd607a3 — Die Etagen werden nicht mehr zusammengedrückt, und ein flaches Fenster füllt sich
 
 **Beides war derselbe Fehler.** `flex:1 1 220px` heißt: Die Reiterleiste
 schrumpft *zuerst*, und erst wenn sie nicht mehr kann, weicht etwas
