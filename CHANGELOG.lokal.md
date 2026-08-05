@@ -107,7 +107,7 @@ der Roadmap.
 
 ---
 
-## (folgt) — Mauerwerk statt Umrandung, und keine Gehrung in der Ecke
+## c3c9462 — Mauerwerk statt Umrandung, und keine Gehrung in der Ecke
 
 **Gefunden beim Ansehen:** In jeder Ecke stand ein Strich auf 45 Grad.
 
