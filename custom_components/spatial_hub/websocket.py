@@ -282,6 +282,12 @@ def websocket_providers(hass: HomeAssistant, connection, msg: dict) -> None:
             ),
             # What an area is, and where it may be drawn.
             vol.Optional("kind"): vol.Any(None, vol.In(list(AREA_KINDS))),
+            # Was draußen unter den Füßen liegt. Geraten aus dem Namen,
+            # und hier ist die Korrektur: wessen "Hof" eine Wiese ist,
+            # sagt es einmal und behält es.
+            vol.Optional("surface"): vol.Any(
+                None, vol.In(["lawn", "paved", "water"])
+            ),
             vol.Optional("in_sandwich"): vol.Any(None, bool),
             vol.Optional("single_only"): vol.Any(None, bool),
         },

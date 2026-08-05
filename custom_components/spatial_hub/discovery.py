@@ -132,6 +132,45 @@ def area_kind(name: str, icon: str = "") -> AreaKind:
     return AreaKind.INDOOR
 
 
+# Was draußen unter den Füßen liegt. Ein Garten und eine Einfahrt sind
+# beide "außen" und trotzdem nicht dasselbe Ding: das eine ist Rasen, das
+# andere ist gepflastert und man stellt ein Auto darauf. In einer
+# Zeichnung ist das der Unterschied zwischen einer grünen Fläche und
+# einer grauen mit Fugen -- und es ist der Unterschied, an dem man einen
+# Grundriss überhaupt wiedererkennt.
+#
+# Bewusst *keine* neue Raumart: der Katalog der Arten steht in der
+# Spezifikation und gilt für jeden Provider. Ein Belag ist ein
+# Zeichendetail, kein neuer Bürger -- erkannt wie die Art selbst, an dem,
+# was der Nutzer hingeschrieben hat, und überschreibbar.
+_PAVED_WORDS = frozenset(
+    {
+        "einfahrt", "driveway", "auffahrt", "hof", "innenhof", "courtyard",
+        "garage", "carport", "stellplatz", "parkplatz", "weg", "gehweg",
+        "zufahrt", "terrasse", "terrace", "patio", "veranda", "loggia",
+        "balkon", "balcony", "dachterrasse",
+    }
+)
+_WATER_WORDS = frozenset({"pool", "schwimmbad", "teich", "pond"})
+
+
+def area_surface(name: str, icon: str = "") -> str:
+    """Was draußen unter den Füßen liegt: Rasen, Pflaster oder Wasser.
+
+    Nur für Außenbereiche gedacht; drinnen sagt es nichts. Ohne Treffer
+    Rasen -- ein Außenbereich, über den niemand etwas gesagt hat, ist in
+    einem Wohnhaus eher Wiese als Beton.
+    """
+    haystack = _fold(name) + " " + _fold(icon)
+    for word in _WATER_WORDS:
+        if word in haystack:
+            return "water"
+    for word in _PAVED_WORDS:
+        if word in haystack:
+            return "paved"
+    return "lawn"
+
+
 def _fold(value: str) -> str:
     """Lower-case, umlaut-flattened, punctuation-free -- for matching only."""
     folded = str(value or "").lower()
@@ -266,6 +305,7 @@ def async_areas(hass: HomeAssistant) -> list[dict[str, Any]]:
             "floor_id": getattr(area, "floor_id", None),
             "icon": getattr(area, "icon", "") or "",
             "kind": area_kind(area.name, getattr(area, "icon", "") or "").value,
+            "surface": area_surface(area.name, getattr(area, "icon", "") or ""),
             "auto": True,
         }
         for area in areas

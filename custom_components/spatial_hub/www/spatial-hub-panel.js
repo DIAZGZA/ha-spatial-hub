@@ -440,6 +440,38 @@ class SpatialHubPanel extends HTMLElement {
    *  the configuration every dashboard and every automation reads, and a
    *  change like that must never be silent.
    */
+  /** Einem Bereich zuweisen -- benannt statt getroffen.
+   *
+   *  `_moveIntoArea` fragt "welcher Raum liegt an dieser Stelle"; das
+   *  hier bekommt den Bereich gesagt. Beide schreiben dasselbe, und
+   *  deshalb steht das Schreiben an einer Stelle: eine zweite Fassung
+   *  waere eine zweite Gelegenheit, das Register anders anzufassen.
+   */
+  async _assignArea(node, areaId) {
+    if (!this._canEdit || !node || !node.entity_id) return;
+    if ((node.area_id || null) === (areaId || null)) {
+      this._render();
+      return;
+    }
+    const room = (this._model.areas || []).find((area) => area.id === areaId);
+    try {
+      const done = await this._hass.callWS({
+        type: `${DOMAIN}/area/assign`,
+        entity_id: node.entity_id,
+        area_id: areaId || null,
+      });
+      this._moved = {
+        label: node.label,
+        room: room ? room.name : "keinem Bereich",
+        entity_id: node.entity_id,
+        ...done,
+      };
+    } catch (err) {
+      this._error = err && err.message ? err.message : String(err);
+    }
+    this._render();
+  }
+
   async _moveIntoArea(node, x, y) {
     if (!this._canEdit || !node || !node.entity_id) return;
     const room = this._areaAt(x, y, node.floor_id);
@@ -970,6 +1002,7 @@ class SpatialHubPanel extends HTMLElement {
       ${this._themeDialog ? this._themeDialogHtml() : ""}
       ${this._layerDialog ? this._layerDialogHtml() : ""}
       ${this._areaDialog ? this._areaDialogHtml() : ""}
+      ${this._moveDialog ? this._moveDialogHtml() : ""}
       ${this._shapeDialog ? this._shapeDialogHtml() : ""}
       ${this._popupHtml()}
       ${this._menuHtml()}
@@ -3576,6 +3609,68 @@ class SpatialHubPanel extends HTMLElement {
   }
 
   /** What an area *is*, and where it may appear. */
+  /** Ein Geraet auf eine andere Etage bringen.
+   *
+   *  Ein Geraet hat keine eigene Etage -- es liegt auf der seines
+   *  Bereichs. "Verschieben" heisst deshalb: einem Bereich auf der
+   *  anderen Etage zuweisen. Genau das steht auch da, denn es ist keine
+   *  Feinheit: geschrieben wird ins Bereichsregister von Home Assistant,
+   *  und das gilt ueberall -- in jedem Dashboard, jeder Automatisierung,
+   *  jeder Sprachsteuerung. Der Hub sammelt und platziert; hier fasst er
+   *  ausnahmsweise fremde Daten an, also sagt er es.
+   *
+   *  "Ohne Bereich" steht mit dabei: das ist das Ablagefach unten, und
+   *  der Weg zurueck, wenn man sich vertan hat.
+   */
+  _moveDialogHtml() {
+    const node = this._node(this._moveDialog);
+    if (!node) return "";
+    const floors = this._floors;
+    const areas = (this._model.areas || []).filter(
+      (area) => !area.hidden && kindOf(area) !== AREA_KIND.VIRTUAL,
+    );
+    const list = floors
+      .map((floor) => {
+        const here = areas.filter((area) => area.floor_id === floor.id);
+        if (!here.length) return "";
+        return `<h3>${escapeHtml(floor.name)}</h3>
+          <div class="chips">
+            ${here
+              .map(
+                (area) => `<button class="chip ${
+                  node.area_id === area.id ? "on" : ""
+                }" data-move-to="${escapeHtml(area.id)}">
+                  ${escapeHtml(area.name)}
+                </button>`,
+              )
+              .join("")}
+          </div>`;
+      })
+      .join("");
+    return `
+      <div class="scrim" data-close-move="1"></div>
+      <div class="popup centred">
+        <div class="popup-head">
+          <h2>${escapeHtml(node.label || node.entity_id || "")}</h2>
+          <button class="icon-btn" data-close-move="1">
+            <ha-icon icon="mdi:close"></ha-icon>
+          </button>
+        </div>
+        <p class="note">Ein Gerät liegt auf der Etage seines Bereichs. Es
+        woandershin zu bringen heißt, es einem Bereich dort zuzuweisen —
+        und das schreibt Home Assistant selbst, gilt also überall und
+        nicht nur hier.</p>
+        ${list || `<p class="note">Es gibt noch keine Bereiche, in die es
+                   ziehen könnte.</p>`}
+        <h3>Nirgendwo</h3>
+        <div class="chips">
+          <button class="chip ${node.area_id ? "" : "on"}" data-move-to="">
+            <ha-icon icon="mdi:tray-arrow-down"></ha-icon> Ohne Bereich
+          </button>
+        </div>
+      </div>`;
+  }
+
   _areaDialogHtml() {
     const area = (this._model.areas || []).find(
       (candidate) => candidate.id === this._areaDialog,
@@ -3610,6 +3705,31 @@ class SpatialHubPanel extends HTMLElement {
             )
             .join("")}
         </div>
+        ${
+          kind === AREA_KIND.OUTDOOR
+            ? `<h3>Belag</h3>
+               <p class="note">Ein Garten und eine Einfahrt sind beide
+               draußen und trotzdem nicht dasselbe: das eine ist Rasen,
+               das andere gepflastert. Geraten wird es aus dem Namen —
+               hier steht die Korrektur.</p>
+               <div class="chips">
+                 ${[
+                   ["lawn", "Rasen", "mdi:grass"],
+                   ["paved", "Gepflastert", "mdi:road"],
+                   ["water", "Wasser", "mdi:pool"],
+                 ]
+                   .map(
+                     ([value, label, icon]) => `
+                   <button class="chip ${
+                     (area.surface || "lawn") === value ? "on" : ""
+                   }" data-area-surface="${value}">
+                     <ha-icon icon="${icon}"></ha-icon> ${label}
+                   </button>`,
+                   )
+                   .join("")}
+               </div>`
+            : ""
+        }
         <h3>Sandwich</h3>
         <label class="inline">
           <input type="checkbox" data-area-flag="in_sandwich"
@@ -3769,6 +3889,13 @@ class SpatialHubPanel extends HTMLElement {
       return [
         { id: "node-details", label: "Details",
           icon: "mdi:information-outline" },
+        // Ein Geraet liegt auf der Etage seines Bereichs -- eine eigene
+        // Etage hat es nicht. "Verschieben" heisst deshalb: einem
+        // Bereich auf der anderen Etage zuweisen. Das schreibt in das
+        // Bereichsregister von Home Assistant und gilt ueberall, nicht
+        // nur hier; deshalb sagt der Dialog es auch.
+        { id: "node-move", label: "Auf andere Etage …",
+          icon: "mdi:transfer" },
         { id: "node-reset", label: "Zurücksetzen",
           icon: "mdi:backup-restore" },
         { id: "node-hide", label: "Ausblenden",
@@ -3884,6 +4011,9 @@ class SpatialHubPanel extends HTMLElement {
         break;
       case "node-details":
         this._selected = { kind: "node", id: menu.id };
+        break;
+      case "node-move":
+        this._moveDialog = menu.id;
         break;
       case "node-hide":
         this._selected = null;
@@ -5811,6 +5941,35 @@ class SpatialHubPanel extends HTMLElement {
     if (hit("data-close-area")) {
       this._areaDialog = null;
       this._render();
+      return;
+    }
+
+    if (hit("data-close-move")) {
+      this._moveDialog = null;
+      this._render();
+      return;
+    }
+
+    const moveTo = hit("data-move-to");
+    if (moveTo && this._moveDialog) {
+      const node = this._node(this._moveDialog);
+      this._moveDialog = null;
+      this._assignArea(node, moveTo.getAttribute("data-move-to") || null);
+      return;
+    }
+
+    const surface = hit("data-area-surface");
+    if (surface && this._areaDialog) {
+      const area = (this._model.areas || []).find(
+        (candidate) => candidate.id === this._areaDialog,
+      );
+      const value = surface.getAttribute("data-area-surface");
+      this._setLayout(
+        "areas",
+        this._areaDialog,
+        { surface: value },
+        { surface: (area && area.surface) || null },
+      );
       return;
     }
 

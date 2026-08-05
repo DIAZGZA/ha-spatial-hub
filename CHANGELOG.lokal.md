@@ -451,3 +451,38 @@ Zeile: „welche Etage" ist die erste Frage, alles andere ist Werkzeug dazu.
 Leiste beim Schauen und zwei beim Bauen, der Stift wird zum Haken, das
 Bauwerkzeug steht nur im Bau-Modus, und die Diagnose ist auch ohne
 Bearbeiten-Recht erreichbar.
+
+---
+
+## (folgt) — Rasen, Pflaster, Wasser — und ein Gerät auf eine andere Etage
+
+**Draußen ist nicht gleich draußen.** Ein Garten und eine Einfahrt sind
+beide „außen" und trotzdem nicht dasselbe Ding: das eine ist Rasen, das
+andere gepflastert, und in einer Zeichnung ist genau das der Unterschied,
+an dem man die Stelle wiedererkennt. Eine gepflasterte Einfahrt sieht aus
+wie eine Einfahrt — niemand muss „Einfahrt" lesen.
+
+Bewusst **keine neue Raumart**: Der Katalog der Arten steht in der
+Spezifikation und gilt für jeden Provider; ein Belag ist ein
+Zeichendetail. Erkannt wird er wie die Art selbst — an dem, was der
+Nutzer hingeschrieben hat (Einfahrt, Hof, Carport, Terrasse → gepflastert;
+Pool, Teich → Wasser; sonst Rasen) — und im Raumdialog steht die
+Korrektur, für alle, deren „Hof" eine Wiese ist.
+
+**Ein Gerät auf eine andere Etage.** Ein Gerät hat keine eigene Etage: Es
+liegt auf der seines Bereichs. „Verschieben" heißt deshalb, es einem
+Bereich dort zuzuweisen — und genau das steht im Dialog, denn es ist
+keine Feinheit: Geschrieben wird ins Bereichsregister von Home Assistant,
+und das gilt überall, in jedem Dashboard und jeder Automatisierung. Der
+Rechtsklick auf ein Gerät hat jetzt „Auf andere Etage …", der Dialog
+listet die Etagen mit ihren Bereichen, und „Ohne Bereich" führt zurück
+ins Ablagefach.
+
+Beides schreibt über denselben Befehl wie das Ziehen (`area/assign`) —
+eine zweite Fassung wäre eine zweite Gelegenheit, das Register anders
+anzufassen.
+
+**Geändert:** `discovery.py` (`area_surface`), `hub.py`, `websocket.py`,
+`panel-markup.js`, `panel-styles.js`, `spatial-hub-panel.js`, Tests
+
+**Geprüft:** 346 Node-Tests grün, 316 Python-Tests grün.

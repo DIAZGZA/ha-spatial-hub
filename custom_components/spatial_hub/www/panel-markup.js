@@ -224,7 +224,14 @@ const roomPolygon = (
   // genau das, wovor der Kommentar direkt darueber warnt.
       const outdoor = kindOf(area) === AREA_KIND.OUTDOOR;
   const deck = outdoor && !(floor && floor.ground);
-  let shape = `<polygon class="room ${deck ? "deck" : ""}" points="${points}"/>`;
+  // Was draussen unter den Fuessen liegt. Ein Garten und eine Einfahrt
+  // sind beide "aussen" und trotzdem nicht dasselbe: das eine ist Rasen,
+  // das andere ist gepflastert, und in einem Grundriss ist genau das der
+  // Unterschied, an dem man die Stelle wiedererkennt.
+  const surface = outdoor
+    ? ` surface-${String(area.surface || "lawn").replace(/[^a-z]/g, "")}`
+    : "";
+  let shape = `<polygon class="room ${deck ? "deck" : ""}${surface}" points="${points}"/>`;
   if (withWalls && kindOf(area) === AREA_KIND.INDOOR) {
     // Tueren und Fenster sind Luecken, keine eigenen Formen: die Wand
     // hoert davor auf und faengt dahinter wieder an. Deshalb wissen Wand

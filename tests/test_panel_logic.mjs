@@ -2009,7 +2009,10 @@ test("a balcony gets a railing to see over, not a wall to hide behind", () => {
   });
   const html = panel(data, { floor: null })._stackHtml();
 
-  assert.match(html, /class="room deck"/, "the deck floor is marked as one");
+  // Der Belag steht mit in der Klasse: ein Balkon ist gepflastert, ein
+  // Rasen nicht -- draussen ist nicht gleich draussen.
+  assert.match(html, /class="room deck surface-\w+"/,
+               "the deck floor is marked as one");
   assert.match(html, /class="deck-rail"/, "a low rail stands on it");
   assert.match(html, /class="room-wall"/, "the room next to it still has walls");
   // Vier Wandflaechen, und zwar die des Wohnzimmers: haette der Balkon
@@ -5005,4 +5008,77 @@ test("diagnostics sits with the legend, where one looks things up", () => {
   const guest = panel(model(), { floor: "eg", admin: false });
   assert.match(guest._legendHtml(), /data-toggle="diagnostics"/,
                "auch ohne Bearbeiten-Recht");
+});
+
+// ── Draußen ist nicht gleich draußen ───────────────────────
+
+test("a garden and a driveway are both outside and not the same thing", () => {
+  const data = model({
+    areas: [
+      { id: "garten", name: "Garten", floor_id: "eg", kind: "outdoor",
+        surface: "lawn", position: at(1.2, 0.5),
+        size: { width: 0.3, height: 0.6 } },
+      { id: "einfahrt", name: "Einfahrt", floor_id: "eg", kind: "outdoor",
+        surface: "paved", position: at(-0.2, 0.5),
+        size: { width: 0.3, height: 0.6 } },
+    ],
+  });
+  const html = panel(data, { floor: "eg" })._stageHtml();
+
+  assert.match(html, /surface-lawn/, "der Rasen ist keiner");
+  assert.match(html, /surface-paved/, "die Einfahrt ist nicht gepflastert");
+
+  // Und im Stylesheet steht auch ein Unterschied, nicht nur ein Name.
+  const style = styleSheet();
+  assert.match(style, /\.room\.surface-paved \{[^}]*fill:/);
+  assert.match(style, /\.room\.surface-water \{[^}]*fill:/);
+});
+
+test("a device is moved by naming the area, not by guessing a floor", () => {
+  // Ein Geraet hat keine eigene Etage -- es liegt auf der seines
+  // Bereichs. Verschieben heisst deshalb: einem Bereich dort zuweisen.
+  const data = model({
+    areas: [
+      { id: "wohnzimmer", name: "Wohnzimmer", floor_id: "eg", kind: "indoor",
+        position: at(0.5, 0.5), size: { width: 0.5, height: 0.5 } },
+      { id: "bad", name: "Bad", floor_id: "og", kind: "indoor",
+        position: at(0.5, 0.5), size: { width: 0.5, height: 0.5 } },
+    ],
+  });
+  const view = panel(data, { floor: "eg", edit: true });
+  view._editWhat = "icons";
+  view._menu = { kind: "node", id: "a:one", x: 0, y: 0 };
+
+  const move = view._menuItems().find((item) => item.id === "node-move");
+  assert.ok(move, "kein Weg auf eine andere Etage");
+
+  view._moveDialog = "a:one";
+  const html = view._moveDialogHtml();
+  assert.match(html, /Erdgeschoss/, "die eigene Etage fehlt");
+  assert.match(html, /Obergeschoss/, "die andere Etage fehlt");
+  assert.match(html, /data-move-to="bad"/);
+  assert.match(html, /data-move-to=""/, "und der Weg ins Ablagefach zurueck");
+  // Es steht auch dabei, dass Home Assistant das schreibt und nicht wir.
+  assert.match(html, /Home Assistant/);
+});
+
+test("assigning an area calls the one command that writes it", async () => {
+  const data = model();
+  const view = panel(data, { floor: "eg", edit: true });
+  const calls = [];
+  view._hass = { user: { is_admin: true }, callWS: async (msg) => {
+    calls.push(msg);
+    return {};
+  } };
+  // Ohne DOM zeichnet nichts; das Zuweisen selbst ist der Gegenstand.
+  view._render = () => {};
+
+  await view._assignArea(
+    { entity_id: "light.x", area_id: null, label: "X" }, "wohnzimmer",
+  );
+  assert.deepEqual(calls, [{
+    type: "spatial_hub/area/assign",
+    entity_id: "light.x",
+    area_id: "wohnzimmer",
+  }]);
 });

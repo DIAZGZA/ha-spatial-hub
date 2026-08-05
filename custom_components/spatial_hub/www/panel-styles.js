@@ -515,6 +515,17 @@ main { flex:0 1 auto; min-width:0; min-height:0;
 .room-hit { fill:transparent; stroke:none; cursor:pointer; }
 /* Die Fugen des Belags: das Leiseste im Bild. Sie sagen "hier steht
    man", nicht "hier ist ein Raster". */
+/* Draussen: Rasen, Pflaster, Wasser.
+   Kein neuer Raumtyp -- der Katalog der Arten gilt fuer jeden Provider
+   und bleibt, wie er ist. Der Belag ist ein Zeichendetail, und er sagt
+   in einem Bild mehr als jede Beschriftung: eine gepflasterte Einfahrt
+   sieht aus wie eine Einfahrt, und niemand muss "Einfahrt" lesen. */
+.room.surface-paved { fill:var(--fp-paved, rgba(140,140,150,.22));
+                      stroke:var(--fp-house-line, currentColor);
+                      stroke-opacity:.45; }
+.room.surface-water { fill:var(--fp-water, rgba(90,150,200,.30));
+                      stroke:var(--fp-water-line, rgba(70,130,190,.75));
+                      stroke-opacity:.9; }
 .deck-seam { fill:none; stroke:var(--fp-house-line, currentColor);
              stroke-opacity:.25; stroke-width:1px;
              vector-effect:non-scaling-stroke; }

@@ -639,7 +639,10 @@ class SpatialHub:
             # it and never reads it. A room that is not a rectangle is a
             # question for whatever draws the plan, not for the model.
             for key in ("position", "size", "color", "name", "in_sandwich",
-                        "single_only", "shape", "doors", "windows"):
+                        "single_only", "shape", "doors", "windows",
+                        # Der Belag draußen: geraten aus dem Namen,
+                        # überschrieben von dem, der sein Grundstück kennt.
+                        "surface"):
                 if key in override and override[key] is not None:
                     area[key] = override[key]
                     if key == "position":
