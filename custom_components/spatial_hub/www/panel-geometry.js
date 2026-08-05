@@ -765,6 +765,37 @@ const mapOpening = (from, sideFrom, to, sideTo, opening) => {
 const drawsTheWall = (a, b) =>
   a.position.y !== b.position.y ? a.position.y > b.position.y : a.id > b.id;
 
+/** Welche Seiten eines Raumes auf der Aussenwand des Hauses liegen.
+ *
+ *  Die Aussenwand eines Eckzimmers *ist* die Wand des Hauses -- ein
+ *  Bauteil und nicht zwei. Seit die Raeume das Stockwerk fuellen, faellt
+ *  das zusammen, und ohne diese Auskunft stuenden dort zwei Waende an
+ *  derselben Stelle: doppelt schraffiert, und hinter jeder Tuer in der
+ *  Aussenwand eine zweite, geschlossene Wand.
+ *
+ *  Nur fuer Raeume, und nur fuer rechteckige. Ein Garten hat keine Wand,
+ *  die er sich mit dem Haus teilen koennte, und eine eigene Kontur hat
+ *  keine Seite, die "rechts" heisst.
+ *
+ *  Die Toleranz ist eine halbe Rasterweite: was der Editor an die Kante
+ *  rasten laesst, muss hier auch als "an der Kante" gelten, sonst haengt
+ *  das Ergebnis an der letzten Nachkommastelle.
+ */
+const outerSidesOf = (area, tolerance = GRID_STEP / 2) => {
+  const sides = new Set();
+  if (!area || !area.position || kindOf(area) !== AREA_KIND.INDOOR) return sides;
+  if (hasShape(area)) return sides;
+  const width = (area.size && area.size.width) || 0;
+  const height = (area.size && area.size.height) || 0;
+  const near = (a, b) => Math.abs(a - b) <= tolerance;
+  // Dieselbe Reihenfolge wie RECTANGLE: hinten, rechts, vorne, links.
+  if (near(area.position.y - height / 2, 0)) sides.add(0);
+  if (near(area.position.x + width / 2, 1)) sides.add(1);
+  if (near(area.position.y + height / 2, 1)) sides.add(2);
+  if (near(area.position.x - width / 2, 0)) sides.add(3);
+  return sides;
+};
+
 /** The three area kinds, frozen. Specification § Area Type.
  *
  *  A renderer that compares against a literal is a renderer that quietly
@@ -1233,6 +1264,7 @@ export {
   stackWidth,
   snapTo,
   GRID_STEP,
+  outerSidesOf,
   magnetTo,
   wallLinesOf,
   flushWith,

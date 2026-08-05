@@ -426,14 +426,36 @@ def _entity_state(state: str) -> str:
 
 
 def _grid_cell(index: int, total: int) -> tuple[Position, dict[str, float]]:
-    """Lay areas out on the squarest grid that fits them all."""
+    """Lay rooms out so that they fill the storey, edge to edge.
+
+    They used to sit on the squarest grid with a tenth of each cell left
+    empty around them, so that neighbours would read as separate rooms.
+    Drawn as a floor plan that reads as something else entirely: a strip of
+    nothing runs along the front of the house over its whole width, every
+    partition comes out as two walls with a gap between them, and the outer
+    wall stands on its own with a gutter behind it -- so the house looks
+    like it has a plinth, and every room looks like a box standing in a
+    hall.
+
+    In a real plan every square metre is somebody's room. What separates
+    two rooms is one wall, and the outside wall of a corner room *is* the
+    wall of the house. The renderer already draws it that way: two rooms
+    that touch share the wall between them, and it is drawn once.
+
+    An incomplete last row is stretched over the full width rather than
+    left with a hole at the end. Five rooms on a three-wide grid are three
+    upstairs and two downstairs, each half the house -- not two thirds of a
+    house and a void.
+    """
     columns = max(1, math.ceil(math.sqrt(total)))
     rows = max(1, math.ceil(total / columns))
-    column, row = index % columns, index // columns
-    width, height = 1.0 / columns, 1.0 / rows
+    row = index // columns
+    # Wie viele Raeume in *dieser* Zeile stehen -- die letzte ist selten voll.
+    in_row = min(columns, total - row * columns)
+    column = index % columns
+    width, height = 1.0 / in_row, 1.0 / rows
     centre = Position(x=(column + 0.5) * width, y=(row + 0.5) * height)
-    # Leave a gutter so adjacent areas read as separate rooms.
-    return centre, {"width": width * 0.9, "height": height * 0.9}
+    return centre, {"width": width, "height": height}
 
 
 def _sky_cell(index: int, total: int) -> tuple[Position, dict[str, float]]:

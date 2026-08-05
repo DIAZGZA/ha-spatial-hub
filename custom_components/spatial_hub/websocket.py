@@ -91,6 +91,11 @@ _CUSTOM_SHAPE_SCHEMA = vol.Schema(
         vol.Required("floor_id"): vol.All(str, vol.Length(min=1, max=128)),
         vol.Required("name"): vol.All(str, vol.Length(max=128)),
         vol.Optional("color"): vol.All(str, vol.Length(max=64)),
+        # Ein Schacht steht auf jeder Etage an derselben Stelle -- ein
+        # Schornstein, ein Lueftungsschacht, ein Aufzug. Deshalb ein
+        # Merkmal der Flaeche und keine eigene Liste: gezeichnet und
+        # verschoben wird er wie jede andere, er gilt nur ueberall.
+        vol.Optional("shaft"): bool,
         vol.Required("points"): vol.All(
             [_CUSTOM_SHAPE_POINT], vol.Length(min=3, max=64)
         ),

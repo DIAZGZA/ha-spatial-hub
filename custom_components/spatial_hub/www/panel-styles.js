@@ -424,6 +424,14 @@ main { flex:0 1 auto; min-width:0; min-height:0;
 .plane-shape { fill:var(--fp-shape, rgba(120,144,180,.16));
                stroke:var(--fp-shape-line, rgba(120,144,180,.75));
                stroke-width:1.2px; vector-effect:non-scaling-stroke; }
+/* Ein Schacht ist gemauert: dieselbe Schraffur wie eine Wand, und eine
+   Kontur in der Staerke der Aussenwand. Er traegt etwas, auch wenn man
+   auf dieser Etage nur seinen Querschnitt sieht. */
+.plane-shaft { fill:url(#masonry);
+               stroke:var(--fp-house-line, currentColor);
+               stroke-width:calc(1.6px * var(--fp-house,1));
+               stroke-opacity:var(--fp-house,1);
+               vector-effect:non-scaling-stroke; pointer-events:none; }
 .plane-shape-name { font-size:11px; fill:var(--fp-ink, currentColor);
                     opacity:.7; letter-spacing:.08em;
                     text-anchor:middle; dominant-baseline:middle; }

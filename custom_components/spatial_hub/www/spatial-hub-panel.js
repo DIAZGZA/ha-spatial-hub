@@ -68,6 +68,7 @@ import {
   magnetTo,
   wallLinesOf,
   GRID_STEP,
+  outerSidesOf,
   flushWith,
   panRange,
   touchSpan,
@@ -1670,12 +1671,19 @@ class SpatialHubPanel extends HTMLElement {
       // was in ihr steckt oder auf ihr steht, noch spaeter kommen.
       const drawn = ordered.map((area) => {
         const shared = joins.get(area.id);
-        const keep = shared
-          ? (side) => {
-              const other = byId.get(shared.get(side));
-              return !other || drawsTheWall(area, other);
-            }
-          : undefined;
+        // Und die Aussenwand des Hauses zeichnet der Raum ebenfalls
+        // nicht: sie ist schon da. Ein Eckzimmer, das bis an die Kante
+        // reicht, malte sonst seine eigene Wand *in* die Hauswand -- zwei
+        // Bauteile an einer Stelle, doppelt schraffiert, und an jeder
+        // Tuer in der Aussenwand eine Luecke, hinter der eine zweite,
+        // geschlossene Wand steht.
+        const outer = outerSidesOf(area);
+        const keep = (side) => {
+          if (outer.has(side)) return false;
+          if (!shared) return true;
+          const other = byId.get(shared.get(side));
+          return !other || drawsTheWall(area, other);
+        };
         const borrowed = this._borrowedOpenings(area, shared, byId, joins);
         return { area, keep, borrowed };
       });
@@ -1908,6 +1916,21 @@ class SpatialHubPanel extends HTMLElement {
           .map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`)
           .join(" ");
         const middle = centreOf(corners);
+        // Ein Schacht ist gemauert und kein markierter Bereich: er
+        // bekommt dieselbe Schraffur wie jede andere Wand, damit im Bild
+        // steht, dass hier Masse ist und kein Raum. Eine eigene Farbe
+        // gibt es fuer ihn deshalb nicht -- Mauerwerk ist Mauerwerk.
+        // Ohne Beschriftung im Bild: ein Schacht ist so gross wie ein
+        // Schornstein, und ein Name quer darueber ist breiter als das
+        // Bauteil, das er benennt -- er lag im Nachbarraum. Ein Titel
+        // sagt, was man ohnehin sieht; wer wissen will, welcher Schacht
+        // das ist, tippt ihn an.
+        if (shape.shaft) {
+          return `<polygon class="plane-shaft" points="${points}"
+            data-shape="${escapeHtml(shape.id)}"><title>${escapeHtml(
+              shape.name || "",
+            )}</title></polygon>`;
+        }
         return `<polygon class="plane-shape" points="${points}"${
           shape.color ? ` style="fill:${escapeHtml(shape.color)}"` : ""
         }/>
@@ -2579,8 +2602,14 @@ class SpatialHubPanel extends HTMLElement {
   /** Die eigenen Formen einer bestimmten Etage -- siehe `_plotOf`. */
   _shapesOf(floor) {
     if (!floor) return [];
+    // Ein Schacht gehoert dem Haus und nicht einer Etage: ein
+    // Schornstein, der im Erdgeschoss steht und im Obergeschoss nicht,
+    // ist kein Schornstein, sondern ein Loch in der Zeichnung. Er wird
+    // deshalb auf jeder Etage gezeichnet -- gespeichert bleibt er bei
+    // der, auf der er entstanden ist, und dort wird er auch wieder
+    // geloescht.
     return (this._model.shapes || []).filter(
-      (shape) => shape.floor_id === floor.id,
+      (shape) => shape.shaft || shape.floor_id === floor.id,
     );
   }
 
@@ -2638,6 +2667,7 @@ class SpatialHubPanel extends HTMLElement {
         floor_id: shape.floor_id,
         name: shape.name,
         color: shape.color || "",
+        shaft: Boolean(shape.shaft),
         points: shape.points.map((point) => ({
           x: Number(point.x.toFixed(4)),
           y: Number(point.y.toFixed(4)),
@@ -2790,6 +2820,14 @@ class SpatialHubPanel extends HTMLElement {
           <input type="color" value="${escapeHtml(shape.color || "#8899aa")}"
                  data-shape-color="${escapeHtml(shape.id)}">
         </label>
+        <label class="field row">
+          <input type="checkbox" data-shape-shaft="${escapeHtml(shape.id)}"
+                 ${shape.shaft ? "checked" : ""}>
+          <span>Schacht — geht durch alle Etagen</span>
+        </label>
+        <p class="hint tight">Ein Schornstein, ein Lüftungsschacht, ein
+           Aufzug: gezeichnet wird er einmal, zu sehen ist er auf jeder
+           Etage an derselben Stelle — und gemauert, nicht als Fläche.</p>
         <button class="link" data-shape-reshape="${escapeHtml(shape.id)}">
           ${this._shapeEdit === shape.id ? "Ecken fertig" : "Ecken bearbeiten"}
         </button>
@@ -4921,6 +4959,14 @@ class SpatialHubPanel extends HTMLElement {
     const shapeColor = attribute("data-shape-color");
     if (shapeColor !== null && committed) {
       this._renameShape(shapeColor, { color: input.value });
+      return;
+    }
+
+    // Ein Haken, kein Schieberegler: eine Flaeche ist entweder ein
+    // Schacht durch das ganze Haus oder eine Markierung auf einer Etage.
+    const shapeShaft = attribute("data-shape-shaft");
+    if (shapeShaft !== null) {
+      this._renameShape(shapeShaft, { shaft: input.checked });
       return;
     }
 

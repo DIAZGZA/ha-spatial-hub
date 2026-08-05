@@ -1047,8 +1047,11 @@ async def test_a_custom_shape_has_no_area_behind_it_at_all(hass, hub):
     })
     model = await hub.async_model()
     assert model["shapes"] == [
+        # "shaft" steht immer da, auch wenn niemand es gesetzt hat: ein
+        # Renderer soll nicht raten muessen, ob ein fehlendes Feld "kein
+        # Schacht" heisst oder "aelterer Hub".
         {"id": "flur-1", "floor_id": "eg", "name": "Flur",
-         "color": "#8899aa", "points": boundary},
+         "color": "#8899aa", "shaft": False, "points": boundary},
     ]
 
 
@@ -1074,3 +1077,45 @@ async def test_a_malformed_custom_shape_is_dropped_not_guessed_at(hass, hub):
     })
     model = await hub.async_model()
     assert [shape["id"] for shape in model["shapes"]] == ["ok"]
+
+
+@pytest.mark.asyncio
+async def test_a_shaft_is_a_shape_that_goes_through_the_house(hass, hub):
+    """Ein Schornstein steht auf jeder Etage an derselben Stelle.
+
+    Deshalb ein Merkmal der Fläche und keine eigene Liste: gezeichnet und
+    verschoben wird er wie jede andere, er gilt nur überall. Die Etage
+    bleibt trotzdem stehen -- sie sagt, wo er entstanden ist, und damit,
+    wer ihn wieder loswird.
+    """
+    hub.store.update("settings", "view", {
+        "custom_shapes": [
+            {"id": "kamin", "floor_id": "eg", "name": "Schornstein",
+             "shaft": True,
+             "points": [{"x": 0.45, "y": 0.4}, {"x": 0.55, "y": 0.4},
+                        {"x": 0.55, "y": 0.5}]},
+        ],
+    })
+    model = await hub.async_model()
+
+    shape = model["shapes"][0]
+    assert shape["shaft"] is True
+    assert shape["floor_id"] == "eg", "der Schacht weiss, wo er gezeichnet wurde"
+
+
+@pytest.mark.asyncio
+async def test_a_shaft_flag_that_is_not_a_boolean_is_not_believed(hass, hub):
+    """Nichts in Home Assistant prüft diese Einträge auf dem Weg herein."""
+    hub.store.update("settings", "view", {
+        "custom_shapes": [
+            {"id": "kamin", "floor_id": "eg", "name": "Schornstein",
+             "shaft": "ja bitte",
+             "points": [{"x": 0.1, "y": 0.1}, {"x": 0.2, "y": 0.1},
+                        {"x": 0.2, "y": 0.2}]},
+        ],
+    })
+    model = await hub.async_model()
+
+    assert model["shapes"][0]["shaft"] is True or model["shapes"][0]["shaft"] is False, (
+        "ein Renderer bekommt ein Ja oder ein Nein, nie eine Zeichenkette"
+    )

@@ -318,6 +318,10 @@ class SpatialHub:
                 "floor_id": floor_id,
                 "name": str(shape.get("name") or "Fläche"),
                 "color": str(shape.get("color") or ""),
+                # Ein Schacht geht durch das ganze Haus. Die Etage bleibt
+                # trotzdem stehen: sie sagt, wo er gezeichnet wurde, und
+                # damit, wer ihn wieder loswird.
+                "shaft": bool(shape.get("shaft")),
                 "points": points,
             })
         return shapes

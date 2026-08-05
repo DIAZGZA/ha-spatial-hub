@@ -4521,3 +4521,57 @@ test("a dragged wall lands on the neighbour's wall, not near it", () => {
   // Shift schaltet beides ab -- Magnet wie Raster.
   assert.equal(magnetTo(0.415, lines.x, frame, true), 0.415);
 });
+
+// ── Der Schacht ────────────────────────────────────────────
+
+const withShaft = () =>
+  model({
+    floors: [
+      { id: "eg", name: "EG", level: 0, icon: "" },
+      { id: "og", name: "OG", level: 1, icon: "" },
+    ],
+    shapes: [
+      { id: "kamin", floor_id: "eg", name: "Schornstein", color: "",
+        shaft: true,
+        points: [{ x: 0.45, y: 0.4 }, { x: 0.55, y: 0.4 },
+                 { x: 0.55, y: 0.5 }, { x: 0.45, y: 0.5 }] },
+      { id: "flur", floor_id: "eg", name: "Flur", color: "#8899aa",
+        points: [{ x: 0.1, y: 0.1 }, { x: 0.3, y: 0.1 }, { x: 0.3, y: 0.3 }] },
+    ],
+  });
+
+test("a shaft stands on every floor, a drawn area on its own", () => {
+  // Ein Schornstein, der im Erdgeschoss steht und im Obergeschoss nicht,
+  // ist kein Schornstein, sondern ein Loch in der Zeichnung.
+  const data = withShaft();
+  const downstairs = panel(data, { floor: "eg" })._stageHtml();
+  const upstairs = panel(data, { floor: "og" })._stageHtml();
+
+  assert.match(downstairs, /class="plane-shaft"/);
+  assert.match(upstairs, /class="plane-shaft"/, "der Schacht hoert oben auf");
+  assert.match(downstairs, /class="plane-shape"/, "die Flaeche fehlt unten");
+  assert.doesNotMatch(upstairs, /class="plane-shape"/,
+                      "eine gezeichnete Flaeche gehoert ihrer Etage");
+});
+
+test("a shaft is masonry, not a coloured patch", () => {
+  const data = withShaft();
+  data.shapes[0].color = "#ff0000";
+  const html = panel(data, { floor: "eg" })._stageHtml();
+
+  // Die Schraffur macht die Aussage: hier ist Masse und kein Raum. Eine
+  // eigene Farbe wuerde dagegen sagen "markierter Bereich".
+  assert.doesNotMatch(html, /class="plane-shaft"[^>]*fill:#ff0000/,
+                      "Mauerwerk ist Mauerwerk");
+});
+
+test("a shaft survives the round trip through the store", () => {
+  const view = panel(withShaft(), { floor: "eg", edit: true });
+  view._renameShape("flur", { shaft: true });
+
+  const [, , values] = view._written[view._written.length - 1];
+  const written = values.custom_shapes.find((shape) => shape.id === "flur");
+  assert.equal(written.shaft, true, "sonst ist der Schacht nach dem Neuladen weg");
+  const kamin = values.custom_shapes.find((shape) => shape.id === "kamin");
+  assert.equal(kamin.shaft, true, "und der andere bleibt einer");
+});

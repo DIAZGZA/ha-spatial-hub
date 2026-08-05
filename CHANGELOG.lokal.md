@@ -142,3 +142,50 @@ zusätzlich eine Außenwand. Wo ein Raum nicht bis an die Außenwand reicht,
 stehen deshalb zwei Wände mit einem Spalt dazwischen. Das ist kein
 Zeichenfehler, sondern die Anordnung: die Räume füllen das Haus nicht.
 Derselbe offene Punkt wie bisher, jetzt nur deutlich sichtbar.
+
+---
+
+## (folgt) — Die Räume füllen das Haus, und ein Schacht geht hindurch
+
+**Die Räume ans Haus.** Die Automatik legte sie auf das quadratischste
+Raster mit einem Zehntel jeder Zelle als Rand — damit Nachbarn als
+getrennte Räume lesen. Als Bauzeichnung liest das etwas ganz anderes:
+vorn ein leerer Streifen über die volle Hausbreite, jede Trennwand als
+zwei Wände mit Spalt, und die Außenwand steht für sich mit einer Fuge
+dahinter. Das Haus bekam einen Sockel, und jeder Raum sah aus wie eine
+Kiste in einer Halle.
+
+In einem echten Grundriss ist jeder Quadratmeter jemandes Zimmer. Was
+zwei Räume trennt, ist **eine** Wand, und die Außenwand eines Eckzimmers
+**ist** die Wand des Hauses. Der Renderer konnte das längst — zwei
+Räume, die sich berühren, teilen sich die Wand — es kam nur nie vor,
+weil sich nie zwei berührten.
+
+- `_grid_cell` gibt jetzt die ganze Zelle her, ohne Rand.
+- Eine unvollständige letzte Zeile wird auf die volle Breite gestreckt.
+  Fünf Räume auf einem Dreierraster sind oben drei und unten zwei zu je
+  einer halben Hausbreite — nicht zwei Drittel Haus und ein Loch.
+- `outerSidesOf` sagt, welche Seiten eines Raumes auf der Außenwand
+  liegen; die zeichnet er nicht mehr selbst. Sonst stünden dort zwei
+  Bauteile an einer Stelle, doppelt schraffiert, und hinter jeder Tür in
+  der Außenwand eine zweite, geschlossene Wand.
+
+**Der Schacht.** Ein Schornstein, ein Lüftungsschacht, ein Aufzug: ein
+Merkmal einer gezeichneten Fläche (`shaft`), keine eigene Liste.
+Gezeichnet und verschoben wird er wie jede andere Fläche, er gilt nur
+überall — auf jeder Etage an derselben Stelle, gemauert schraffiert
+statt als markierter Bereich. Die Etage bleibt trotzdem an ihm stehen:
+sie sagt, wo er entstanden ist, und damit, wer ihn wieder loswird. Ohne
+Beschriftung im Bild — ein Name ist breiter als das Bauteil und lag im
+Nachbarraum; der Titel steht am Element, wer will, tippt ihn an.
+
+**Geändert:** `discovery.py` (`_grid_cell`), `hub.py`, `websocket.py`
+(Schema), `panel-geometry.js` (`outerSidesOf`), `panel-styles.js`
+(`.plane-shaft`), `spatial-hub-panel.js`, `tests/test_hub.py`,
+`tests/test_panel_logic.mjs`
+
+**Geprüft:** 325 Node-Tests grün, 314 Python-Tests grün. Neu: der
+Schacht auf jeder Etage und die gezeichnete Fläche nur auf ihrer, der
+Schacht als Mauerwerk statt in eigener Farbe, und die Runde durch den
+Speicher. Dazu zwei erzeugte Screenshots, angesehen — Einzeletage und
+Stapel.
