@@ -67,6 +67,14 @@ const { metresAcross, metresDeep, GRID_STEP, magnetTo, roomFits } =
   ).href
 );
 
+const { planOf, facesOf, checkPlan, planarize, addCorner, addWall, emptyPlan } =
+  await import(
+    pathToFileURL(
+      join(here, "..", "custom_components", "spatial_hub", "www",
+           "panel-plan.js"),
+    ).href
+  );
+
 const { sparklineHtml, doorsHtml, cornerHandlesHtml, roomLabelLines,
         labelFit } = await import(
   pathToFileURL(
@@ -4638,4 +4646,94 @@ test("the drag stops at the wall instead of sliding over it", () => {
     false,
     "im Nachbarn nicht",
   );
+});
+
+// ── Der Wandgraph ──────────────────────────────────────────
+//
+// Der Kern des neuen Wandmodells, noch ohne Editor darauf: Waende sind
+// eigene Dinge, Raeume sind die Flaechen dazwischen. Geschlossenheit ist
+// damit keine Pruefung mehr, sondern die Datenstruktur -- ein Umlauf, der
+// sich nicht schliesst, ist keine Flaeche und kommt gar nicht erst vor.
+
+const box = (id, x, y, width, height) => ({
+  id, position: { x, y }, size: { width, height },
+});
+
+test("two rooms side by side share one wall, not two", () => {
+  const plan = planOf([box("a", 0.25, 0.5, 0.5, 1), box("b", 0.75, 0.5, 0.5, 1)]);
+
+  // Sechs Ecken und sieben Waende: acht waeren zwei Waende an derselben
+  // Stelle, und genau das war der alte Zustand.
+  assert.equal(plan.corners.size, 6);
+  assert.equal(plan.walls.size, 7);
+
+  const faces = facesOf(plan);
+  assert.equal(faces.length, 2, "zwei Zimmer sind zwei Flaechen");
+  for (const face of faces) {
+    assert.equal(face.area.toFixed(3), "0.500");
+  }
+  assert.deepEqual(checkPlan(plan).crossings, [], "nichts kreuzt sich");
+});
+
+test("a wall that sticks into the room is allowed, and known", () => {
+  // Das war im Kastenmodell schlicht nicht darstellbar: eine Mauer, die
+  // in den Raum ragt und nirgends ankommt, hatte keinen Ort.
+  const plan = planOf([box("a", 0.5, 0.5, 1, 1)]);
+  const foot = addCorner(plan, 0.5, 0);
+  const tip = addCorner(plan, 0.5, 0.4);
+  addWall(plan, foot, tip, {});
+  planarize(plan);
+
+  const faces = facesOf(plan);
+  assert.equal(faces.length, 1, "der Raum bleibt ein Raum");
+  assert.equal(faces[0].area.toFixed(3), "1.000",
+               "eine Wand darin nimmt ihm keine Flaeche");
+
+  const report = checkPlan(plan);
+  assert.deepEqual(report.loose, [tip.id],
+                   "genau ein loses Ende: die Spitze der Wand");
+  assert.equal(report.closed, true, "und der Grundriss bleibt gueltig");
+});
+
+test("a wall growing out of another one gets a corner where they meet", () => {
+  // Sonst ist es im Bild ein Anschluss und im Graphen nichts: zwei Dinge,
+  // die nichts voneinander wissen, und ein Raum, der an der Stelle ins
+  // Nichts laeuft.
+  const plan = planOf([box("a", 0.5, 0.5, 1, 1)]);
+  const before = plan.walls.size;
+  addWall(plan, addCorner(plan, 0.3, 0), addCorner(plan, 0.3, 0.5), {});
+  planarize(plan);
+
+  assert.ok(plan.walls.size > before + 1,
+            "die getroffene Wand wurde geteilt");
+  assert.ok(
+    [...plan.corners.values()].some(
+      (corner) => corner.x.toFixed(2) === "0.30" && corner.y.toFixed(2) === "0.00",
+    ),
+    "und an der Stossstelle steht eine Ecke",
+  );
+});
+
+test("two walls that cross are cut at the crossing", () => {
+  const plan = emptyPlan();
+  addWall(plan, addCorner(plan, 0, 0.5), addCorner(plan, 1, 0.5), {});
+  addWall(plan, addCorner(plan, 0.5, 0), addCorner(plan, 0.5, 1), {});
+  planarize(plan);
+
+  assert.equal(plan.walls.size, 4, "aus zwei Waenden werden vier Stuecke");
+  assert.deepEqual(checkPlan(plan).crossings, [],
+                   "danach kreuzt sich nichts mehr");
+});
+
+test("corners that mean the same point are one corner", () => {
+  // Zwei Kaesten, die um ein Tausendstel danebenliegen, waren im alten
+  // Modell zwei Waende mit einem Spalt -- und den Spalt sieht niemand,
+  // bevor er im Bild steht.
+  const plan = planOf([
+    box("a", 0.25, 0.5, 0.5, 1),
+    box("b", 0.7505, 0.5, 0.4990, 1),
+  ]);
+
+  assert.equal(plan.corners.size, 6, "die krumme Kante ist dieselbe Kante");
+  assert.equal(facesOf(plan).length, 2);
 });

@@ -189,3 +189,58 @@ Schacht auf jeder Etage und die gezeichnete Fläche nur auf ihrer, der
 Schacht als Mauerwerk statt in eigener Farbe, und die Runde durch den
 Speicher. Dazu zwei erzeugte Screenshots, angesehen — Einzeletage und
 Stapel.
+
+---
+
+## 19d4527 — Leitplanken: ein Zimmer läuft nicht durch das andere
+
+Zwei Dinge waren möglich und sahen beide nicht nach Absicht aus, sondern
+nach kaputt: Zimmer, die einander überlappen, und Zimmer, die neben dem
+Haus stehen. Wände hören dann mitten im Nachbarzimmer auf.
+
+Geprüft wird beim **Ziehen**, nicht beim Speichern. Eine Meldung
+hinterher sagt „das war falsch"; eine Wand, die nicht weitergeht, sagt
+„hier ist die Grenze" — im selben Moment, in dem man dagegen zieht.
+Berühren bleibt erlaubt und ist das Ziel. Für Garten und Wolke gilt die
+Regel nicht.
+
+**Geprüft:** 327 Node-Tests grün, 314 Python-Tests grün.
+
+---
+
+## (folgt) — Der Wandgraph, erster Teil: der Kern
+
+Der Anlass: „Wände müssen immer manifold sein", und eine frei stehende
+Wand im Raum soll möglich sein. Beides ist im Kastenmodell nicht
+erreichbar — dort ist ein Raum ein Kasten, und Wände werden aus ihm
+abgeleitet. Wände gibt es als Sache nicht, also gibt es auch nichts, was
+eine frei stehende Wand *sein* könnte.
+
+`panel-plan.js` ist der neue Kern, reine Geometrie ohne DOM und ohne
+Panel:
+
+- **Ecke, Wandstück, Fläche.** Eine Wand verbindet zwei Ecken, ein Raum
+  ist die Fläche zwischen Wänden. Geschlossenheit ist damit keine Prüfung
+  mehr, sondern die Datenstruktur: ein Umlauf, der sich nicht schließt,
+  ist keine Fläche und kommt gar nicht erst vor.
+- **Verschweißte Ecken.** Zwei Kästen, die um ein Tausendstel
+  danebenliegen, waren bisher zwei Wände mit einem Spalt — und den Spalt
+  sieht niemand, bevor er im Bild steht. Punkte näher als ein Zehntel der
+  Rasterweite sind derselbe Punkt.
+- **Planar gemacht.** Wände, die sich kreuzen, werden am Kreuzungspunkt
+  geteilt; eine Ecke mitten auf einer Wand wird in sie eingebunden. Ohne
+  das ist ein Anschluss im Bild ein Anschluss und im Graphen nichts.
+- **Flächen über Halbkanten.** Der übliche Umlauf: jede Wand in beide
+  Richtungen, an jeder Ecke die nächste im Uhrzeigersinn. Die äußere
+  Fläche fällt weg, sie ist nicht der Garten, sondern „alles andere".
+- **Die frei stehende Wand.** Ein loses Ende ist ausdrücklich **kein**
+  Fehler — genau das ist die Mauer, die in den Raum ragt. Sie wird
+  gemeldet, damit der Editor sie kennzeichnen kann, und macht den
+  Grundriss nicht ungültig. Ein Grundriss, der so etwas verbietet, ist
+  einer, in dem eine Küche keine Theke haben darf.
+
+**Noch nichts davon ist angeschlossen.** Weder Hub noch Renderer noch
+Editor benutzen den Graphen; er ist erst der geprüfte Unterbau.
+
+**Geprüft:** 332 Node-Tests grün (fünf neu, alle über den Graphen), 314
+Python-Tests grün.
