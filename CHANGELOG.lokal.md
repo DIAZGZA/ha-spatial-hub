@@ -247,7 +247,7 @@ Python-Tests grün.
 
 ---
 
-## (folgt) — Der Wandgraph, zweiter Teil: die Etage wird daraus gezeichnet
+## 4fa030b — Der Wandgraph, zweiter Teil: die Etage wird daraus gezeichnet
 
 Der Graph ist angeschlossen — für die flache Etage. Vorher zeichnete
 **jeder Raum seine vier Wände**, und der Renderer sortierte hinterher
