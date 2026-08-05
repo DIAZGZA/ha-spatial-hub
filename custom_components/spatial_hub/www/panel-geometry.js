@@ -1143,6 +1143,61 @@ const magnetTo = (value, candidates, frame, free = false, reachScale = 1) => {
   return snapTo(value, frame, free);
 };
 
+// ── Leitplanken ───────────────────────────────────────────
+//
+// Was ein Grundriss nicht darf, und zwar unabhaengig davon, wie ungeschickt
+// jemand zieht: Zimmer, die einander ueberlappen, und Zimmer, die aus dem
+// Haus herausragen. Beides war bisher moeglich, und beides sieht in der
+// Zeichnung nicht nach "so wollte ich es" aus, sondern nach kaputt --
+// Waende, die mitten im Nachbarzimmer aufhoeren, ein Raum, der neben dem
+// Haus steht.
+//
+// Geprueft wird beim Ziehen und nicht erst beim Speichern. Eine Meldung
+// hinterher sagt "das war falsch"; eine Wand, die nicht weitergeht, sagt
+// "hier ist die Grenze" -- und das im selben Moment, in dem man dagegen
+// zieht.
+
+/** Ueberlappen sich zwei Kaesten -- wirklich, nicht nur beruehrend?
+ *
+ *  Beruehren ist der Normalfall und das Ziel: zwei Zimmer, die sich eine
+ *  Wand teilen, haben genau dieselbe Kante. Deshalb eine Toleranz nach
+ *  innen, sonst gaelte die geteilte Wand selbst als Ueberschneidung und
+ *  der Editor wuerde genau das verhindern, was er erreichen soll.
+ */
+const overlaps = (a, b, tolerance = GRID_STEP / 4) =>
+  a.left < b.right - tolerance &&
+  b.left < a.right - tolerance &&
+  a.top < b.bottom - tolerance &&
+  b.top < a.bottom - tolerance;
+
+/** Liegt der Kasten ganz im Haus?
+ *
+ *  Nur fuer Innenraeume. Ein Garten liegt per Definition draussen, und
+ *  ein Balkon haengt aussen am Haus -- fuer beide waere "im Haus" die
+ *  falsche Frage.
+ */
+const insideHouse = (box, tolerance = GRID_STEP / 4) =>
+  box.left >= -tolerance && box.top >= -tolerance &&
+  box.right <= 1 + tolerance && box.bottom <= 1 + tolerance;
+
+/** Darf dieser Raum so liegen? Die eine Frage, die der Editor stellt.
+ *
+ *  `others` sind die Raeume derselben Etage ohne den gezogenen. Raeume
+ *  mit eigener Kontur zaehlen mit ihrem Kasten -- gruendlicher waere ein
+ *  Polygonschnitt, aber der Kasten ist das, woran auch die Waende, die
+ *  Beschriftung und der Stapel sich halten.
+ */
+const roomFits = (box, area, others) => {
+  if (kindOf(area) !== AREA_KIND.INDOOR) return true;
+  if (!insideHouse(box)) return false;
+  return !others.some(
+    (other) =>
+      kindOf(other) === AREA_KIND.INDOOR &&
+      other.position &&
+      overlaps(box, boxOf(other)),
+  );
+};
+
 /** Every wall of these rooms, split by axis -- what a dragged wall can
  *  land on. `outlines` are the other storeys' outer walls, so a wall can
  *  dock onto the flush of the building and not just onto its neighbours. */
@@ -1265,6 +1320,9 @@ export {
   snapTo,
   GRID_STEP,
   outerSidesOf,
+  overlaps,
+  insideHouse,
+  roomFits,
   magnetTo,
   wallLinesOf,
   flushWith,

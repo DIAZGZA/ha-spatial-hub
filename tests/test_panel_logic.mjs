@@ -59,7 +59,8 @@ const { SpatialHubPanel, HA_COLOURS, joinsOf, drawsTheWall } = await import(
 /** Die reinen Bausteine direkt, ohne Panel drumherum. Genau dafuer sind
  *  sie ausgelagert: eine Kurve zu pruefen soll kein Custom Element
  *  brauchen. */
-const { metresAcross, metresDeep, GRID_STEP, magnetTo } = await import(
+const { metresAcross, metresDeep, GRID_STEP, magnetTo, roomFits } =
+  await import(
   pathToFileURL(
     join(here, "..", "custom_components", "spatial_hub", "www",
          "panel-geometry.js"),
@@ -4574,4 +4575,67 @@ test("a shaft survives the round trip through the store", () => {
   assert.equal(written.shaft, true, "sonst ist der Schacht nach dem Neuladen weg");
   const kamin = values.custom_shapes.find((shape) => shape.id === "kamin");
   assert.equal(kamin.shaft, true, "und der andere bleibt einer");
+});
+
+// ── Leitplanken ────────────────────────────────────────────
+
+test("a room does not walk through its neighbour, or out of the house", () => {
+  const wohnzimmer = {
+    id: "wohnzimmer", name: "Wohnzimmer", floor_id: "eg", kind: "indoor",
+    position: at(0.25, 0.5), size: { width: 0.5, height: 1 },
+  };
+  const kueche = {
+    id: "kueche", name: "Küche", floor_id: "eg", kind: "indoor",
+    position: at(0.75, 0.5), size: { width: 0.5, height: 1 },
+  };
+  const garten = {
+    id: "garten", name: "Garten", floor_id: "eg", kind: "outdoor",
+    position: at(1.2, 0.5), size: { width: 0.3, height: 1 },
+  };
+  const box = (area) => ({
+    left: area.position.x - area.size.width / 2,
+    right: area.position.x + area.size.width / 2,
+    top: area.position.y - area.size.height / 2,
+    bottom: area.position.y + area.size.height / 2,
+  });
+
+  // Wand an Wand: das ist das Ziel und keine Ueberschneidung.
+  assert.equal(roomFits(box(wohnzimmer), wohnzimmer, [kueche]), true);
+
+  // Einen Schritt weiter nach rechts, und es laege im Nachbarn.
+  const through = { ...box(wohnzimmer), left: 0.1, right: 0.6 };
+  assert.equal(roomFits(through, wohnzimmer, [kueche]), false);
+
+  // Und aus dem Haus hinaus geht auch nicht -- ein Zimmer neben dem Haus
+  // ist kein Zimmer.
+  const outside = { left: 1.05, right: 1.4, top: 0.2, bottom: 0.6 };
+  assert.equal(roomFits(outside, wohnzimmer, []), false);
+
+  // Fuer den Garten gilt beides nicht: er liegt draussen, das ist seine
+  // ganze Aufgabe.
+  assert.equal(roomFits(box(garten), garten, [kueche]), true);
+});
+
+test("the drag stops at the wall instead of sliding over it", () => {
+  const data = model({
+    floors: [{ id: "eg", name: "EG", level: 0, icon: "" }],
+    areas: [
+      { id: "a", name: "A", floor_id: "eg", kind: "indoor",
+        position: at(0.25, 0.5), size: { width: 0.5, height: 1 } },
+      { id: "b", name: "B", floor_id: "eg", kind: "indoor",
+        position: at(0.75, 0.5), size: { width: 0.5, height: 1 } },
+    ],
+  });
+  const view = panel(data, { floor: "eg", edit: true });
+
+  assert.equal(
+    view._roomMayLie({ left: 0, right: 0.5, top: 0, bottom: 1 }, "a"),
+    true,
+    "an seinem Platz darf es liegen",
+  );
+  assert.equal(
+    view._roomMayLie({ left: 0.3, right: 0.8, top: 0, bottom: 1 }, "a"),
+    false,
+    "im Nachbarn nicht",
+  );
 });

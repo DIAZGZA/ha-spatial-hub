@@ -69,6 +69,7 @@ import {
   wallLinesOf,
   GRID_STEP,
   outerSidesOf,
+  roomFits,
   flushWith,
   panRange,
   touchSpan,
@@ -4749,6 +4750,11 @@ class SpatialHubPanel extends HTMLElement {
         rect.bottom = Math.max(
           this._magnet(y, "y", event, yFrame(frame), lines), rect.top + minimum);
       }
+      // Die Wand haelt an, statt in den Nachbarn zu laufen. Der letzte
+      // gueltige Stand bleibt stehen: eine Wand, die nicht weitergeht,
+      // sagt "hier ist die Grenze" -- und zwar in dem Moment, in dem man
+      // dagegen zieht, nicht als Meldung hinterher.
+      if (!this._roomMayLie(rect, drag.key)) return;
       drag.value = {
         position: { x: (rect.left + rect.right) / 2,
                     y: (rect.top + rect.bottom) / 2 },
@@ -4784,15 +4790,41 @@ class SpatialHubPanel extends HTMLElement {
         [drag.value.y - size.height / 2, drag.value.y + size.height / 2],
         "y", event, drag.lines,
       );
-      this._showFlush({
+      const box = {
         left: drag.value.x - size.width / 2,
         right: drag.value.x + size.width / 2,
         top: drag.value.y - size.height / 2,
         bottom: drag.value.y + size.height / 2,
-      });
+      };
+      // Ein Zimmer laeuft nicht durch das andere und nicht aus dem Haus
+      // hinaus. Statt es zurechtzuruecken -- was hiesse, den Zug an eine
+      // Stelle zu setzen, an die niemand gezogen hat -- bleibt es
+      // stehen, wo es zuletzt liegen durfte.
+      if (!this._roomMayLie(box, drag.key)) {
+        drag.value = drag.safe || drag.value;
+        return;
+      }
+      drag.safe = { ...drag.value };
+      this._showFlush(box);
     }
     drag.element.style.left = `${inFrame(drag.value.x, frame)}%`;
     drag.element.style.top = `${inFrameY(drag.value.y, frame)}%`;
+  }
+
+  /** Darf dieser Kasten hier liegen?
+   *
+   *  Die eine Frage, die der Editor beim Ziehen stellt: nicht durch ein
+   *  anderes Zimmer, nicht aus dem Haus hinaus. Fuer Aussenbereiche und
+   *  virtuelle Flaechen gilt sie nicht -- ein Garten liegt draussen, und
+   *  eine Wolke liegt nirgends.
+   */
+  _roomMayLie(box, areaId) {
+    const area = this._area(areaId);
+    if (!area) return true;
+    const others = this._visibleAreas.filter(
+      (other) => other.id !== areaId && other.position,
+    );
+    return roomFits(box, area, others);
   }
 
   /** How far to shift a room so one of its walls lands on a neighbour's.
