@@ -395,6 +395,36 @@ const cornerHandlesHtml = (area) => {
   const shape = shapeOf(area);
   const at = (point) =>
     `left:${(point.x * 100).toFixed(2)}%;top:${(point.y * 100).toFixed(2)}%`;
+  // Eine ganze Wand zum Anfassen, nicht nur ihre Enden.
+  //
+  // Bei einem L-Raum ist die Abschlusswand des kurzen Schenkels eine
+  // Strecke zwischen zwei Ecken. Wer sie verschieben will, musste bisher
+  // beide Ecken einzeln ziehen und traf dabei nie genau dieselbe Strecke
+  // -- aus dem rechten Winkel wurde eine Schraege. Hier wandern beide
+  // Enden gemeinsam, und die beiden anschliessenden Waende werden dabei
+  // laenger oder kuerzer: genau das, was ein L laenger zieht.
+  //
+  // Nur waagerecht und senkrecht. Eine schraege Wand hat keine Richtung,
+  // in die sie "einfach" ausweicht, und raten waere schlechter als nichts.
+  const grips = shape
+    .map((point, index) => {
+      const next = shape[(index + 1) % shape.length];
+      const flat = Math.abs(point.y - next.y) < 0.001;
+      const upright = Math.abs(point.x - next.x) < 0.001;
+      if (flat === upright) return "";
+      const span = flat
+        ? `left:${(Math.min(point.x, next.x) * 100).toFixed(2)}%;` +
+          `top:${(point.y * 100).toFixed(2)}%;` +
+          `width:${(Math.abs(next.x - point.x) * 100).toFixed(2)}%`
+        : `left:${(point.x * 100).toFixed(2)}%;` +
+          `top:${(Math.min(point.y, next.y) * 100).toFixed(2)}%;` +
+          `height:${(Math.abs(next.y - point.y) * 100).toFixed(2)}%`;
+      return `<span class="wall-grip ${flat ? "flat" : "upright"}"
+          style="${span}" data-edge-area="${id}" data-edge-index="${index}"
+          data-edge-axis="${flat ? "y" : "x"}"
+          title="Diese Wand verschieben"></span>`;
+    })
+    .join("");
   const corners = shape
     .map(
       (point, index) => `<span class="corner" style="${at(point)}"
@@ -416,7 +446,7 @@ const cornerHandlesHtml = (area) => {
           title="Hier eine neue Ecke setzen">+</span>`;
     })
     .join("");
-  return corners + adders;
+  return grips + corners + adders;
 };
 
 

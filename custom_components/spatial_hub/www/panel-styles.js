@@ -667,6 +667,14 @@ main { flex:0 1 auto; min-width:0; min-height:0;
    aus demselben Grund wie bei den Geraeten: herausgezoomt darf er mit
    dem Plan schrumpfen, statt als einziges Ding in Originalgroesse
    stehenzubleiben. */
+/* Die ganze Wand als Griff -- zwischen ihren beiden Ecken, unter
+   ihnen. Die Ecken behalten den Vortritt: wer genau auf eine Ecke
+   zielt, meint die Ecke. Wer dazwischen greift, meint die Wand. */
+.wall-grip { position:absolute; z-index:3; cursor:move; touch-action:none;
+             background:transparent; }
+.wall-grip.flat { height:14px; margin-top:-7px; cursor:ns-resize; }
+.wall-grip.upright { width:14px; margin-left:-7px; cursor:ew-resize; }
+.wall-grip:hover { background:var(--primary-color,#03a9f4); opacity:.35; }
 .corner, .handle { --grip-counter:min(1, 1 / var(--camera-zoom,1)); }
 .corner { position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px;
           border-radius:50%; cursor:move; z-index:4; touch-action:none;

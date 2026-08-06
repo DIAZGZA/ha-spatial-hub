@@ -492,10 +492,20 @@ class SpatialHubPanel extends HTMLElement {
 
   async _moveIntoArea(node, x, y) {
     if (!this._canEdit || !node || !node.entity_id) return;
-    const room = this._areaAt(x, y, node.floor_id);
+    // Wer keine Etage hat, kommt aus dem Fach: dann gilt die Etage, die
+    // gerade zu sehen ist -- auf einer anderen ist er nicht abgelegt
+    // worden.
+    const floorId = node.floor_id || (this._floor || {}).id || null;
+    const room = this._areaAt(x, y, floorId);
     const from = node.area_id || null;
     const to = room ? room.id : null;
-    if (to === from || (!room && !from)) return;
+    // Auf nichts fallen lassen heisst nichts. Vorher hiess es "aus dem
+    // Bereich heraus": ein Geraet, das in der Sandwichansicht neben
+    // einen Raum gezogen wurde, landete auf einmal unter "Ohne Etage"
+    // und war von dort nicht zurueckzuholen. Der Weg hinaus ist das
+    // Ablagefach und das Menue -- beides gesagt, nicht danebengegriffen.
+    if (!room) return;
+    if (to === from) return;
 
     try {
       const done = await this._hass.callWS({
@@ -4807,20 +4817,33 @@ class SpatialHubPanel extends HTMLElement {
       return;
     }
 
-    const stage = path.find(
+    let stage = path.find(
       (element) =>
         element.classList &&
         (element.classList.contains("stage") ||
           element.classList.contains("stack")),
     );
+    // Ein Geraet im Ablagefach liegt nicht auf dem Plan -- es liegt
+    // darunter, im Dokument. Der Weg hinein war gebaut, der Weg heraus
+    // nicht: gezogen wurde es schon, aber ohne Buehne gab es kein Ziel,
+    // und es blieb liegen. Die Buehne wird gesucht statt getroffen, dann
+    // ist Herausziehen dieselbe Geste wie Hineinziehen, nur andersherum.
+    const fromTray =
+      !stage &&
+      path.some(
+        (element) =>
+          element.classList && element.classList.contains("tray-item"),
+      );
+    if (fromTray) stage = this._root && this._root.querySelector(".stage, .stack");
 
     const plotGrip = find("data-plot-index");
     const cornerGrip = find("data-corner-area");
+    const edgeGrip = find("data-edge-area");
     const shapeGrip = find("data-shape-index");
     const grip = find("data-resize-area");
     const areaElement = find("data-area");
     const nodeElement = find("data-node");
-    const anyGrip = plotGrip || cornerGrip || shapeGrip;
+    const anyGrip = plotGrip || cornerGrip || edgeGrip || shapeGrip;
     const draggable =
       this._edit && stage &&
       (anyGrip || grip || areaElement || nodeElement) &&
@@ -4865,6 +4888,15 @@ class SpatialHubPanel extends HTMLElement {
           index: Number(shapeGrip.getAttribute("data-shape-index")),
           element: shapeGrip,
         }
+      : edgeGrip
+      ? {
+          mode: "edge",
+          section: "areas",
+          key: edgeGrip.getAttribute("data-edge-area"),
+          index: Number(edgeGrip.getAttribute("data-edge-index")),
+          axis: edgeGrip.getAttribute("data-edge-axis"),
+          element: edgeGrip,
+        }
       : cornerGrip
       ? {
           mode: "corner",
@@ -4892,7 +4924,7 @@ class SpatialHubPanel extends HTMLElement {
         }
       : nodeElement
         ? { mode: "move", section: "nodes", key: nodeElement.getAttribute("data-node"),
-            element: nodeElement }
+            element: nodeElement, fromTray }
         : { mode: "area", section: "areas", key: areaElement.getAttribute("data-area"),
             element: areaElement };
 
@@ -4906,7 +4938,7 @@ class SpatialHubPanel extends HTMLElement {
       // the outline -- restoring a position here would put the shape
       // back and leave the room somewhere else.
       before:
-        target.mode === "corner"
+        target.mode === "corner" || target.mode === "edge"
           ? this._shapeBefore(this._area(target.key) || {})
           : target.mode === "plot"
           ? { plot: (this._floor || {}).plot || null }
@@ -4918,7 +4950,8 @@ class SpatialHubPanel extends HTMLElement {
       // pointer move would let a room snap to a wall it has already
       // pushed, which is a room that walks.
       lines:
-        target.section === "areas" && target.mode !== "corner"
+        target.section === "areas" &&
+        target.mode !== "corner" && target.mode !== "edge"
           ? this._wallLines(target.key)
           : null,
       box: stage.getBoundingClientRect(),
@@ -5088,6 +5121,44 @@ class SpatialHubPanel extends HTMLElement {
       return;
     }
 
+    // Eine ganze Wand ziehen: beide Enden wandern zusammen, quer zur
+    // Wand. Die beiden anschliessenden Waende werden dabei laenger oder
+    // kuerzer -- beim L-Raum ist genau das "den Schenkel verlaengern".
+    // Ecken einzeln zu ziehen konnte das nie: zwei Ecken treffen nie
+    // dieselbe Linie, und aus dem rechten Winkel wurde eine Schraege.
+    if (drag.mode === "edge" && drag.start) {
+      const width = drag.start.right - drag.start.left || 1;
+      const height = drag.start.bottom - drag.start.top || 1;
+      const inside = (value) => Math.min(1, Math.max(0, value));
+      const grid = (value, span) =>
+        event.shiftKey ? value : Math.round((value * span) / GRID_STEP) * GRID_STEP / span;
+      const shape = shapeOf(this._area(drag.key) || {}).map((point) => ({
+        ...point,
+      }));
+      const here = shape[drag.index];
+      const next = shape[(drag.index + 1) % shape.length];
+      if (!here || !next) return;
+      const value =
+        drag.axis === "y"
+          ? inside(grid((y - drag.start.top) / height, height))
+          : inside(grid((x - drag.start.left) / width, width));
+      here[drag.axis] = value;
+      next[drag.axis] = value;
+      drag.value = { shape };
+      const fill = drag.element.parentElement &&
+        drag.element.parentElement.querySelector(".area-fill");
+      const polygon = `polygon(${shape
+        .map((point) => `${(point.x * 100).toFixed(2)}% ${(point.y * 100).toFixed(2)}%`)
+        .join(",")})`;
+      if (fill) fill.style.clipPath = polygon;
+      if (drag.axis === "y") {
+        drag.element.style.top = `${(value * 100).toFixed(2)}%`;
+      } else {
+        drag.element.style.left = `${(value * 100).toFixed(2)}%`;
+      }
+      return;
+    }
+
     if (drag.mode === "corner" && drag.start) {
       // The shape lives in box coordinates, so the pointer is asked
       // where it is *within this room* -- 0 at one wall, 1 at the
@@ -5219,6 +5290,10 @@ class SpatialHubPanel extends HTMLElement {
       drag.safe = { ...drag.value };
       this._showFlush(box);
     }
+    // Was aus dem Fach kommt, steht in einer Reihe und nicht im Plan --
+    // eine Prozentangabe wuerde es aus der Reihe werfen, statt es zu
+    // fuehren. Es bleibt liegen, bis es angekommen ist.
+    if (drag.fromTray) return;
     drag.element.style.left = `${inFrame(drag.value.x, frame)}%`;
     drag.element.style.top = `${inFrameY(drag.value.y, frame)}%`;
   }
@@ -5356,6 +5431,9 @@ class SpatialHubPanel extends HTMLElement {
 
   _storeDrag(drag) {
     if (!drag || !drag.value) return;
+    // Ein Geraet aus dem Fach bekommt seinen Platz vom Raum, in den es
+    // faellt -- nicht von der Stelle, an der der Finger losgelassen hat.
+    if (drag.fromTray) return;
     const round = (value) => Number(value.toFixed(4));
     if (drag.mode === "plot") {
       this._setLayout(
@@ -5391,7 +5469,7 @@ class SpatialHubPanel extends HTMLElement {
       );
       return;
     }
-    if (drag.mode === "corner") {
+    if (drag.mode === "corner" || drag.mode === "edge") {
       this._setLayout(
         "areas",
         drag.key,

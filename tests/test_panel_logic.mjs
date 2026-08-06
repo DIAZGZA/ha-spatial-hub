@@ -5127,3 +5127,92 @@ test("the tray is there to be dropped into, even when it is empty", () => {
   assert.match(sorting._trayHtml(), /aus\s+seinem Bereich/,
                "und es sagt, was Hineinziehen bedeutet");
 });
+
+test("a whole wall can be dragged, not only its corners", () => {
+  // Ein L-Raum hat eine Abschlusswand zwischen zwei Ecken. Sie zu
+  // verschieben hiess bisher, beide Ecken einzeln zu treffen -- und
+  // zwei Ecken treffen nie dieselbe Linie.
+  const l = {
+    id: "flur",
+    shape: [
+      { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 0.5 },
+      { x: 0.5, y: 0.5 }, { x: 0.5, y: 1 }, { x: 0, y: 1 },
+    ],
+  };
+  const html = cornerHandlesHtml(l);
+  assert.match(html, /class="wall-grip flat"/, "waagerechte Waende");
+  assert.match(html, /class="wall-grip upright"/, "senkrechte Waende");
+  assert.match(html, /data-edge-axis="y"/);
+  assert.match(html, /data-edge-axis="x"/);
+  // Jede der sechs Kanten ist achsenparallel, also hat jede einen Griff.
+  assert.equal((html.match(/data-edge-area="flur"/g) || []).length, 6);
+});
+
+test("a diagonal wall gets no grip it could not honour", () => {
+  const wedge = {
+    id: "spitz",
+    shape: [{ x: 0, y: 0 }, { x: 1, y: 0.4 }, { x: 0.3, y: 1 }],
+  };
+  const html = cornerHandlesHtml(wedge);
+  assert.equal(html.includes("wall-grip"), false,
+               "eine Schraege hat keine Richtung, in die sie ausweicht");
+});
+
+test("dragging a wall moves both its ends together", () => {
+  const view = panel(model(), { floor: "eg", edit: true });
+  const area = view._area("wohnzimmer");
+  const shape = [
+    { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 0.5 },
+    { x: 0.5, y: 0.5 }, { x: 0.5, y: 1 }, { x: 0, y: 1 },
+  ];
+  area.shape = shape.map((point) => ({ ...point }));
+  const box = { left: 0, right: 1, top: 0, bottom: 1 };
+  const style = {};
+  view._drag = {
+    mode: "edge", section: "areas", key: "wohnzimmer", index: 2, axis: "x",
+    start: box, frame: view._frame, box: { left: 0, top: 0, width: 100, height: 100 },
+    element: { style, parentElement: { querySelector: () => null } },
+  };
+  // Die rechte Wand des kurzen Schenkels nach links: beide Enden folgen.
+  view._onPointerMove({ clientX: 80, clientY: 20, shiftKey: false });
+  const moved = view._drag.value.shape;
+  assert.equal(moved[2].x, moved[3].x,
+               "die Wand bleibt eine Wand und wird keine Schraege");
+  assert.ok(moved[2].x < 1, "und sie ist wirklich gewandert");
+  // Die anschliessenden Waende passen sich an: ihre anderen Enden
+  // stehen still, also werden sie kuerzer.
+  assert.equal(moved[1].x, 1, "die Nachbarecke bleibt, wo sie war");
+  assert.equal(moved[4].x, 0.5, "und der Schenkel darunter auch");
+});
+
+test("a device dropped on nothing stays where it was", async () => {
+  // In der Sandwichansicht neben einen Raum gezogen hiess bisher "aus
+  // dem Bereich heraus": das Geraet landete unter "Ohne Etage" und war
+  // von dort nicht zurueckzuholen.
+  const view = panel(model(), { floor: "eg", edit: true });
+  view._render = () => {};
+  const calls = [];
+  view._hass.callWS = async (message) => { calls.push(message); return {}; };
+  const node = view._model.nodes[0];
+  node.entity_id = "light.x";
+  node.area_id = "wohnzimmer";
+  await view._moveIntoArea(node, -5, -5);
+  assert.deepEqual(calls, [], "danebengegriffen ist kein Befehl");
+});
+
+test("a device in the tray can be dragged back onto a floor", async () => {
+  // Der Weg hinein war gebaut, der Weg heraus nicht.
+  const view = panel(model(), { floor: "eg", edit: true });
+  view._editWhat = "icons";
+  view._render = () => {};
+  const node = view._model.nodes[0];
+  node.entity_id = "light.x";
+  node.area_id = null;
+  node.floor_id = null;
+  const calls = [];
+  view._hass.callWS = async (message) => { calls.push(message); return {}; };
+  const room = view._area("wohnzimmer");
+  await view._moveIntoArea(node, room.position.x, room.position.y);
+  assert.equal(calls.length, 1, "ein Befehl, und zwar der richtige");
+  assert.equal(calls[0].area_id, "wohnzimmer");
+});
