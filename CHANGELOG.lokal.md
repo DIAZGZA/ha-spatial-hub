@@ -606,3 +606,36 @@ auf einem Griff, Hinweistext).
 **Geprüft** 361 Node-Tests, 316 Python-Tests grün, zwei umgeschriebene bzw.
 neue: Antippen wählt aus und schreibt nichts, das Kreuz nimmt die richtige
 Öffnung weg.
+
+## 8672edd — Der Plan ist der Arbeitsplatz, nicht ein Bild darin
+
+**Gefunden** „Der Editor ist immer noch in Karten, er soll immer das
+gesamte Frame ausfüllen, keine Ränder, nirgendwo! Auch ein Vollbildmodus
+muss möglich sein, gerade auf dem Smartphone."
+
+**Ursache** Der Ausschnitt bekam das Seitenverhältnis der Zeichnung
+(`aspect-ratio:--frame-aspect`), `_sizeFrame` rechnete die knappere Achse
+durch, dazu `max-width:1280px`, `margin-inline:auto`, runde Ecken und
+Schatten. Das ist ein Rahmen um ein Bild — für einen Arbeitsplatz falsch:
+alles, was im Fenster daneben übrig blieb, blieb leer.
+
+**Behoben** Der Ausschnitt nimmt beide Achsen ganz (`main` und
+`.viewport` auf `flex:1 1 auto`, `_sizeFrame` setzt Breite und Höhe des
+verfügbaren Platzes). Eingepasst wird der Plan *darin* — das konnte
+`_fitToScreen` schon. Keine Kartenecken, kein Schatten, keine
+Seitenränder; was neben der Zeichnung übrig bleibt, bekommt dieselbe
+Fläche wie die Bühne. Dazu ein echter Vollbildmodus: Knopf neben dem Zoom,
+`requestFullscreen()` auf dem Panel selbst (nicht dem Dokument, damit die
+HA-Seitenleiste mit verschwindet), `fullscreenchange` hat das letzte Wort
+über Knopf und Symbol.
+
+**Geändert** `panel-styles.js` (`.viewport`, `.stage`, `main`,
+`.app.fullscreen`, flaches Fenster), `spatial-hub-panel.js`
+(`_sizeFrame`, `_fullscreen`, `_toggleFullscreen`, `_canFullscreen`,
+`_host`, `_onFullscreenChange`, Listener an/ab, Knopf, Shell-Klasse).
+
+**Geprüft** 365 Node-Tests, 316 Python-Tests grün. Drei alte Tests, die
+genau den Kartenrahmen festschrieben, sind auf den neuen Vertrag
+umgeschrieben; vier neue: kein Kartenrand mehr, Knopf vorhanden, Browser
+hat das letzte Wort, Vollbild ist randlos. Screenshot geprüft: der
+Grundriss steht von Kante zu Kante.
