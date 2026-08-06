@@ -580,3 +580,29 @@ Wänden, die jeden Klick abfangen würden.
 Setzen per Zeigen, Danebenzeigen setzt nichts, Breite hängt an der
 Wandlänge, Griff statt Grössengriffe, Ziehen bleibt auf der Wand, Tippen
 entfernt, Tür und Ecke schliessen einander aus.
+
+## b79b4b0 — Eine Tür verschwindet nicht unter dem Finger
+
+**Gefunden** „Wegnehmen: einmal drauftippen, ohne zu ziehen — ist doch doof,
+wenn dann muss eine Frage aufgehen, oder ein Entfernen-Symbol, das man
+bestätigen muss!"
+
+**Ursache** Stimmt: ein Antippen ist keine Entscheidung. Auf dem Telefon
+tippt man neben einen Griff von dreizehn Pixeln öfter als darauf — und
+dann war die Tür weg, ohne dass jemand das gesagt hätte.
+
+**Behoben** Zwei Schritte, der zweite sichtbar. Antippen wählt die Öffnung
+aus (roter Ring), erst das rote **×** an ihrer Ecke nimmt sie weg —
+dasselbe Kreuz, dieselbe Stelle und dieselbe Farbe wie beim Entfernen einer
+Ecke. Nochmal antippen wählt sie wieder ab. Auf dem Desktop erscheint das
+Kreuz auch beim Überfahren.
+
+**Geändert** `panel-markup.js` (`openingHandlesHtml` zeichnet Kreuz und
+Auswahl), `panel-styles.js` (`.opening-drop`, `.opening-grip.on`),
+`spatial-hub-panel.js` (`_openingPick`, Antippen wählt statt zu löschen,
+`data-opening-drop`-Handler, Kreuz startet kein Ziehen, Setzen feuert nicht
+auf einem Griff, Hinweistext).
+
+**Geprüft** 361 Node-Tests, 316 Python-Tests grün, zwei umgeschriebene bzw.
+neue: Antippen wählt aus und schreibt nichts, das Kreuz nimmt die richtige
+Öffnung weg.
