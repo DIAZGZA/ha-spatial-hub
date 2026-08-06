@@ -667,6 +667,25 @@ main { flex:0 1 auto; min-width:0; min-height:0;
    aus demselben Grund wie bei den Geraeten: herausgezoomt darf er mit
    dem Plan schrumpfen, statt als einziges Ding in Originalgroesse
    stehenzubleiben. */
+/* Eine Tuer oder ein Fenster auf dem Plan, zum Anfassen. Rund wie eine
+   Ecke, damit es als Griff zu erkennen ist, aber in seiner eigenen
+   Farbe: eine Tuer ist keine Ecke, und wer beide sieht, soll sie nicht
+   verwechseln. */
+.opening-grip { position:absolute; width:13px; height:13px;
+                margin:-6.5px 0 0 -6.5px; border-radius:50%; cursor:grab;
+                z-index:5; touch-action:none;
+                transform:scale(min(1, 1 / var(--camera-zoom,1)));
+                box-shadow:0 0 0 2px var(--card-background-color,#fff),
+                           0 1px 3px rgba(0,0,0,.35); }
+.opening-grip.door { background:#f0a30a; }
+.opening-grip.window { background:#3aa6d8; }
+.opening-grip::before { content:""; position:absolute; width:52px;
+                        height:52px; left:-19px; top:-19px;
+                        border-radius:50%; }
+.opening-grip:hover { transform:scale(calc(min(1, 1 / var(--camera-zoom,1)) * 1.2)); }
+/* Im Tuer- und Fenstermodus ist die Wand das Ziel: der Zeiger sagt es. */
+.stage.editing-rooms.setting-openings .area { cursor:copy; }
+
 /* Die ganze Wand als Griff -- zwischen ihren beiden Ecken, unter
    ihnen. Die Ecken behalten den Vortritt: wer genau auf eine Ecke
    zielt, meint die Ecke. Wer dazwischen greift, meint die Wand. */

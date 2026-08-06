@@ -59,7 +59,7 @@ const { SpatialHubPanel, HA_COLOURS, joinsOf, drawsTheWall } = await import(
 /** Die reinen Bausteine direkt, ohne Panel drumherum. Genau dafuer sind
  *  sie ausgelagert: eine Kurve zu pruefen soll kein Custom Element
  *  brauchen. */
-const { metresAcross, metresDeep, GRID_STEP, magnetTo, roomFits } =
+const { metresAcross, metresDeep, GRID_STEP, magnetTo, roomFits, boxOf } =
   await import(
   pathToFileURL(
     join(here, "..", "custom_components", "spatial_hub", "www",
@@ -5215,4 +5215,111 @@ test("a device in the tray can be dragged back onto a floor", async () => {
   await view._moveIntoArea(node, room.position.x, room.position.y);
   assert.equal(calls.length, 1, "ein Befehl, und zwar der richtige");
   assert.equal(calls[0].area_id, "wohnzimmer");
+});
+
+test("a door is set by pointing at a wall, not by filling in a form", () => {
+  // Das Formular lag ueber dem Plan und verdeckte genau die Stelle, um
+  // die es ging. Seite, Stelle und Breite als Zahlen einzutippen ist
+  // keine Aufgabe, die ein Kind loesen soll.
+  const view = panel(model(), { floor: "eg", edit: true });
+  view._opening = "door";
+  const area = view._area("wohnzimmer");
+  const box = boxOf(area);
+  // Genau auf die linke Wand, auf halber Hoehe.
+  const set = view._placeOpening(box.left, (box.top + box.bottom) / 2);
+  assert.equal(set, true, "die Wand wurde getroffen");
+  const [section, key, values] = view._written.at(-1);
+  assert.equal(section, "areas");
+  assert.equal(key, "wohnzimmer");
+  assert.equal(values.doors.length, 1);
+  assert.equal(values.doors[0].side, 3, "die linke Wand");
+  assert.ok(Math.abs(values.doors[0].at - 0.5) < 0.1, "auf halber Hoehe");
+  assert.ok(values.doors[0].width > 0 && values.doors[0].width < 0.8,
+            "und mit einer Breite, nach der niemand gefragt wurde");
+});
+
+test("pointing into the middle of a room sets nothing", () => {
+  const view = panel(model(), { floor: "eg", edit: true });
+  view._opening = "window";
+  const area = view._area("wohnzimmer");
+  assert.equal(view._placeOpening(area.position.x, area.position.y), false);
+  assert.deepEqual(view._written, [], "eine Tuer braucht eine Wand");
+});
+
+test("a door in a long wall is narrower than in a short one", () => {
+  // Ein fester Anteil waere im Flur ein Scheunentor und im Wohnzimmer
+  // eine Katzenklappe.
+  const view = panel(model(), { floor: "eg", edit: true });
+  const area = view._area("wohnzimmer");
+  const wide = { ...area, size: { width: 0.8, height: 0.4 } };
+  const narrow = { ...area, size: { width: 0.2, height: 0.4 } };
+  assert.ok(view._openingWidth(wide, 0, 0.95) <
+            view._openingWidth(narrow, 0, 0.95));
+});
+
+test("an existing door has a grip on the plan", () => {
+  const data = model();
+  data.areas[0].doors = [{ side: 0, at: 0.5, width: 0.2 }];
+  const view = panel(data, { floor: "eg", edit: true });
+  view._opening = "door";
+  const html = view._areaHandlesHtml(view._area("wohnzimmer"));
+  assert.match(html, /class="opening-grip door"/);
+  assert.match(html, /data-opening-index="0"/);
+  // Und nichts, was den Klick auf die Wand abfangen wuerde.
+  assert.equal(html.includes("data-resize-area"), false,
+               "acht Griffe ueber der Wand faengen jede Tuer ab");
+});
+
+test("dragging a door keeps it on its own wall", () => {
+  const data = model();
+  data.areas[0].doors = [{ side: 0, at: 0.5, width: 0.2 }];
+  const view = panel(data, { floor: "eg", edit: true });
+  view._opening = "door";
+  const area = view._area("wohnzimmer");
+  const style = {};
+  view._drag = {
+    mode: "opening", section: "areas", key: "wohnzimmer", index: 0,
+    kind: "door", start: boxOf(area), frame: view._frame,
+    box: { left: 0, top: 0, width: 100, height: 100 },
+    element: { style, parentElement: { querySelector: () => null } },
+  };
+  // Weit ueber das Wandende hinaus gezogen.
+  view._onPointerMove({ clientX: 100000, clientY: 0, shiftKey: false });
+  const moved = view._drag.value.list[0];
+  assert.equal(moved.side, 0, "sie geht nicht um die Ecke");
+  assert.ok(moved.at <= 0.9 + 1e-9,
+            "und haengt nicht halb neben der Wand");
+  assert.ok(moved.at > 0.5, "gewandert ist sie trotzdem");
+});
+
+test("tapping a door without dragging takes it away", () => {
+  const data = model();
+  data.areas[0].doors = [
+    { side: 0, at: 0.3, width: 0.2 },
+    { side: 1, at: 0.5, width: 0.2 },
+  ];
+  const view = panel(data, { floor: "eg", edit: true });
+  view._render = () => {};
+  view._flushRender = () => {};
+  view._drag = {
+    mode: "opening", section: "areas", key: "wohnzimmer", index: 0,
+    kind: "door",
+  };
+  view._dragged = false;
+  view._onPointerUp();
+  const [, , values] = view._written.at(-1);
+  assert.equal(values.doors.length, 1, "eine weg, eine bleibt");
+  assert.equal(values.doors[0].side, 1, "und zwar die richtige");
+});
+
+test("doors and corners never ask the same wall two questions", () => {
+  const view = panel(model(), { floor: "eg", edit: true });
+  view._render = () => {};
+  view._corners = true;
+  view._onClick({ composedPath: () => [element({ "data-toggle-opening": "door" })] });
+  assert.equal(view._opening, "door");
+  assert.equal(view._corners, false, "Ecken treten zurueck");
+  view._onClick({ composedPath: () => [element({ "data-toggle-corners": "1" })] });
+  assert.equal(view._corners, true);
+  assert.equal(view._opening, null, "und umgekehrt");
 });

@@ -100,6 +100,7 @@ import {
   roomLabelHtml,
   roomLabelAt,
   cornerHandlesHtml,
+  openingHandlesHtml,
   doorsHtml,
   sparklineHtml,
   escapeHtml,
@@ -266,6 +267,14 @@ class SpatialHubPanel extends HTMLElement {
     // Corner editing, off by default: most rooms really are rectangles,
     // and eight wall handles are the right answer until one is not.
     this._corners = false;
+    // Tueren und Fenster setzen: "door", "window" oder aus.
+    //
+    // Ein eigener Modus, weil eine Wand nur eine Frage auf einmal
+    // beantworten kann. Vorher wurden Oeffnungen in einem Formular
+    // eingetragen -- Seite, Stelle, Breite als Zahlen -- und das Formular
+    // lag ueber dem Plan, auf dem man haette sehen muessen, wohin die
+    // Tuer kommt. Hier klickt man auf die Wand, und dort ist sie.
+    this._opening = null;
     this._facets = null;
     // The camera. One per view, shared by the stacked and the single
     // floor: zooming in, switching tabs and finding the same magnification
@@ -1626,6 +1635,26 @@ class SpatialHubPanel extends HTMLElement {
                               }">
                         <ha-icon icon="mdi:vector-polygon"></ha-icon>
                       </button>
+                      <button class="icon-btn ${
+                        this._opening === "door" ? "on" : ""
+                      }" data-toggle-opening="door"
+                              title="${
+                                this._opening === "door"
+                                  ? "Türen fertig"
+                                  : "Türen setzen: auf eine Wand klicken"
+                              }">
+                        <ha-icon icon="mdi:door-open"></ha-icon>
+                      </button>
+                      <button class="icon-btn ${
+                        this._opening === "window" ? "on" : ""
+                      }" data-toggle-opening="window"
+                              title="${
+                                this._opening === "window"
+                                  ? "Fenster fertig"
+                                  : "Fenster setzen: auf eine Wand klicken"
+                              }">
+                        <ha-icon icon="mdi:window-closed-variant"></ha-icon>
+                      </button>
                       <button class="icon-btn ${this._plot ? "on" : ""}"
                               data-toggle-plot="1"
                               title="${
@@ -2355,6 +2384,8 @@ class SpatialHubPanel extends HTMLElement {
 
     const stage = `
       <div class="stage ${this._placing ? "placing" : ""} ${
+        this._opening ? "setting-openings" : ""
+      } ${
         this._edit ? `editing editing-${this._editWhat}` : ""
       } ${floor && floor.has_outdoor ? "with-apron" : ""}
         shape-${escapeHtml(this._theme.node_shape || "circle")}
@@ -2409,6 +2440,14 @@ class SpatialHubPanel extends HTMLElement {
       return `<p class="hint">Geräte-Modus: Punkte ziehen sortiert sie in
         ihre Räume. Die Wände bleiben, wo sie sind — für die gibt es oben
         <b>Räume</b>.</p>`;
+    }
+    if (this._opening) {
+      const what = this._opening === "door" ? "Tür" : "Fenster";
+      return `<p class="hint">${what}-Modus: auf eine Wand klicken setzt
+        ${this._opening === "door" ? "eine Tür" : "ein Fenster"} genau dort.
+        Ziehen verschiebt sie die Wand entlang, ein Klick darauf nimmt sie
+        wieder weg. Die Breite steht im Raum-Dialog, falls sie genau
+        stimmen soll.</p>`;
     }
     if (this._corners) {
       return `<p class="hint">Ecken-Modus: eine Ecke ziehen verschiebt sie,
@@ -2569,6 +2608,15 @@ class SpatialHubPanel extends HTMLElement {
     // handles and corner handles sit in the same places and would fight
     // over every pointer press, so the toolbar switch decides which
     // question is being answered: how big is this room, or what shape.
+    // Beim Tueren- und Fenstersetzen sind die Waende selbst das Ziel:
+    // acht Griffe darueber wuerden jeden Klick abfangen, der eine Tuer
+    // werden wollte. Zu sehen sind dann nur die Oeffnungen, die es
+    // schon gibt -- die will man verschieben oder wegnehmen.
+    if (this._opening) {
+      return openingHandlesHtml(
+        area, this._opening, this._openingsOf(area, this._opening),
+      );
+    }
     if (this._corners) return cornerHandlesHtml(area);
     return ["n", "s", "e", "w", "nw", "ne", "sw", "se"]
       .map(
@@ -3835,6 +3883,100 @@ class SpatialHubPanel extends HTMLElement {
     return this._setOpenings(area, "doors", change);
   }
 
+  /** Die Oeffnungen einer Art an einem Raum -- Tueren oder Fenster. */
+  _openingsOf(area, kind) {
+    const sides = shapeOf(area).length;
+    return kind === "door"
+      ? doorsOf(area, sides)
+      : windowsOfArea(area, sides);
+  }
+
+  /** Welche Wand liegt hier unter dem Zeiger, und an welcher Stelle?
+   *
+   *  Gefragt wird in Grundrisskoordinaten, geantwortet in dem, was eine
+   *  Oeffnung braucht: welcher Raum, welche Seite, und wie weit darauf
+   *  von ihrem Anfang -- dieselben drei Angaben, die vorher jemand als
+   *  Zahlen in ein Formular tippen musste, das dabei den Plan verdeckte.
+   *
+   *  Die naechste Wand innerhalb Greifweite gewinnt. Zwei Raeume teilen
+   *  sich eine Wand; welcher von beiden die Tuer bekommt, ist fuer die
+   *  Zeichnung einerlei -- die Luecke steht an derselben Stelle.
+   */
+  _wallNear(x, y, reach = GRID_STEP * 2) {
+    let best = null;
+    for (const area of this._visibleAreas) {
+      if (!area.position || !area.size) continue;
+      if (kindOf(area) !== AREA_KIND.INDOOR) continue;
+      const width = area.size.width || 0;
+      const height = area.size.height || 0;
+      const x0 = area.position.x - width / 2;
+      const y0 = area.position.y - height / 2;
+      const shape = shapeOf(area);
+      for (let side = 0; side < shape.length; side += 1) {
+        const here = shape[side];
+        const next = shape[(side + 1) % shape.length];
+        const ax = x0 + here.x * width;
+        const ay = y0 + here.y * height;
+        const bx = x0 + next.x * width;
+        const by = y0 + next.y * height;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const length = dx * dx + dy * dy;
+        if (!length) continue;
+        const at = Math.min(
+          1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / length),
+        );
+        const away = Math.hypot(ax + dx * at - x, ay + dy * at - y);
+        if (away > reach) continue;
+        if (!best || away < best.away) best = { area, side, at, away };
+      }
+    }
+    return best;
+  }
+
+  /** Eine Tuer oder ein Fenster dorthin, wo geklickt wurde.
+   *
+   *  Die Breite wird nicht gefragt, sondern angenommen: eine Tuer ist
+   *  knapp einen Meter breit, ein Fenster gut anderthalb. Wer es genauer
+   *  will, findet die Zahl im Raum-Dialog -- aber niemand muss sie
+   *  ausfuellen, um eine Tuer zu bekommen.
+   */
+  _placeOpening(x, y) {
+    const kind = this._opening;
+    const hit = this._wallNear(x, y);
+    if (!kind || !hit) return false;
+    const { area, side, at } = hit;
+    const width = this._openingWidth(area, side, kind === "door" ? 0.95 : 1.5);
+    const half = width / 2;
+    const key = kind === "door" ? "doors" : "windows";
+    this._setOpenings(area, key, (list) => [
+      ...list,
+      { side, at: Number(Math.min(1 - half, Math.max(half, at)).toFixed(4)),
+        width: Number(width.toFixed(4)) },
+    ]);
+    return true;
+  }
+
+  /** Wie breit eine Oeffnung von so vielen Metern auf dieser Wand ist.
+   *
+   *  Als Anteil der Wand, denn so wird sie gespeichert. Eine Tuer in
+   *  einer langen Wand ist ein kleiner Anteil, in einer kurzen ein
+   *  grosser -- und ein fester Anteil waere in einem Flur eine
+   *  Scheunentor und im Wohnzimmer eine Katzenklappe.
+   */
+  _openingWidth(area, side, metres) {
+    const floor = this._floor;
+    const shape = shapeOf(area);
+    const here = shape[side % shape.length];
+    const next = shape[(side + 1) % shape.length];
+    if (!here || !next || !floor) return 0.25;
+    const across = Math.abs(next.x - here.x) * ((area.size || {}).width || 0);
+    const deep = Math.abs(next.y - here.y) * ((area.size || {}).height || 0);
+    const long = Math.hypot(metresAcross(across, floor), metresDeep(deep, floor));
+    if (!(long > 0)) return 0.25;
+    return Math.min(0.8, Math.max(0.06, metres / long));
+  }
+
   /** Dieselbe Buchhaltung fuer Fenster: eine Liste, ganz geschrieben. */
   _setOpenings(area, key, change) {
     const sides = shapeOf(area).length;
@@ -4839,11 +4981,12 @@ class SpatialHubPanel extends HTMLElement {
     const plotGrip = find("data-plot-index");
     const cornerGrip = find("data-corner-area");
     const edgeGrip = find("data-edge-area");
+    const openingGrip = find("data-opening-area");
     const shapeGrip = find("data-shape-index");
     const grip = find("data-resize-area");
     const areaElement = find("data-area");
     const nodeElement = find("data-node");
-    const anyGrip = plotGrip || cornerGrip || edgeGrip || shapeGrip;
+    const anyGrip = plotGrip || cornerGrip || edgeGrip || openingGrip || shapeGrip;
     const draggable =
       this._edit && stage &&
       (anyGrip || grip || areaElement || nodeElement) &&
@@ -4887,6 +5030,15 @@ class SpatialHubPanel extends HTMLElement {
           key: shapeGrip.getAttribute("data-shape-owner"),
           index: Number(shapeGrip.getAttribute("data-shape-index")),
           element: shapeGrip,
+        }
+      : openingGrip
+      ? {
+          mode: "opening",
+          section: "areas",
+          key: openingGrip.getAttribute("data-opening-area"),
+          index: Number(openingGrip.getAttribute("data-opening-index")),
+          kind: openingGrip.getAttribute("data-opening-kind"),
+          element: openingGrip,
         }
       : edgeGrip
       ? {
@@ -4938,7 +5090,12 @@ class SpatialHubPanel extends HTMLElement {
       // the outline -- restoring a position here would put the shape
       // back and leave the room somewhere else.
       before:
-        target.mode === "corner" || target.mode === "edge"
+        target.mode === "opening"
+          ? {
+              [target.kind === "door" ? "doors" : "windows"]:
+                this._openingsOf(this._area(target.key) || {}, target.kind),
+            }
+          : target.mode === "corner" || target.mode === "edge"
           ? this._shapeBefore(this._area(target.key) || {})
           : target.mode === "plot"
           ? { plot: (this._floor || {}).plot || null }
@@ -4951,7 +5108,8 @@ class SpatialHubPanel extends HTMLElement {
       // pushed, which is a room that walks.
       lines:
         target.section === "areas" &&
-        target.mode !== "corner" && target.mode !== "edge"
+        target.mode !== "corner" && target.mode !== "edge" &&
+        target.mode !== "opening"
           ? this._wallLines(target.key)
           : null,
       box: stage.getBoundingClientRect(),
@@ -5118,6 +5276,44 @@ class SpatialHubPanel extends HTMLElement {
       }
       drag.element.style.left = `${inFrame(points[drag.index].x, frame).toFixed(2)}%`;
       drag.element.style.top = `${inFrameY(points[drag.index].y, frame).toFixed(2)}%`;
+      return;
+    }
+
+    // Eine Tuer die Wand entlang schieben. Sie bleibt auf ihrer Wand --
+    // eine Tuer, die beim Ziehen um die Ecke geht, waere ein Loch in
+    // zwei Waenden. Verschoben wird nur die Stelle darauf.
+    if (drag.mode === "opening" && drag.start) {
+      const area = this._area(drag.key);
+      const list = this._openingsOf(area || {}, drag.kind).map((one) => ({
+        ...one,
+      }));
+      const opening = list[drag.index];
+      if (!area || !opening) return;
+      const width = drag.start.right - drag.start.left || 1;
+      const height = drag.start.bottom - drag.start.top || 1;
+      const shape = shapeOf(area);
+      const here = shape[Number(opening.side) % shape.length];
+      const next = shape[(Number(opening.side) + 1) % shape.length];
+      if (!here || !next) return;
+      const ax = drag.start.left + here.x * width;
+      const ay = drag.start.top + here.y * height;
+      const dx = (next.x - here.x) * width;
+      const dy = (next.y - here.y) * height;
+      const length = dx * dx + dy * dy;
+      if (!length) return;
+      const half = Number(opening.width) / 2;
+      // Sie faellt nicht aus ihrer Wand heraus: eine Tuer, die halb
+      // neben der Wand haengt, ist keine halbe Tuer, sondern keine.
+      const at = Math.min(
+        1 - half,
+        Math.max(half, ((x - ax) * dx + (y - ay) * dy) / length),
+      );
+      opening.at = Number(at.toFixed(4));
+      drag.value = { list };
+      drag.element.style.left =
+        `${((here.x + (next.x - here.x) * at) * 100).toFixed(2)}%`;
+      drag.element.style.top =
+        `${((here.y + (next.y - here.y) * at) * 100).toFixed(2)}%`;
       return;
     }
 
@@ -5408,6 +5604,21 @@ class SpatialHubPanel extends HTMLElement {
     // A room that was pressed and not moved was asked a question: what is
     // this attached to. Pressing it again puts the marks away, so the
     // same gesture is both halves of it.
+    // Angefasst und nicht gezogen heisst: weg damit. Ein Kreuzchen an
+    // jeder Tuer waere ein zweites Ziel neben einem Ziel, das schon
+    // klein ist -- und "nochmal drauf" ist die Geste, die jeder kennt.
+    if (drag && drag.mode === "opening" && !this._dragged) {
+      const area = this._area(drag.key);
+      if (area) {
+        this._setOpenings(
+          area,
+          drag.kind === "door" ? "doors" : "windows",
+          (list) => list.filter((one, index) => index !== drag.index),
+        );
+      }
+      this._flushRender();
+      return;
+    }
     if (drag && drag.mode === "area" && !this._dragged) {
       this._joinArea = this._joinArea === drag.key ? null : drag.key;
       this._storeDrag(drag);
@@ -5467,6 +5678,17 @@ class SpatialHubPanel extends HTMLElement {
         },
         drag.before,
       );
+      return;
+    }
+    if (drag.mode === "opening") {
+      const area = this._area(drag.key);
+      if (area) {
+        this._setOpenings(
+          area,
+          drag.kind === "door" ? "doors" : "windows",
+          () => drag.value.list,
+        );
+      }
       return;
     }
     if (drag.mode === "corner" || drag.mode === "edge") {
@@ -5890,6 +6112,17 @@ class SpatialHubPanel extends HTMLElement {
 
     if (hit("data-toggle-corners")) {
       this._corners = !this._corners;
+      // Eine Wand kann nur eine Frage auf einmal beantworten.
+      if (this._corners) this._opening = null;
+      this._render();
+      return;
+    }
+
+    const openingMode = hit("data-toggle-opening");
+    if (openingMode) {
+      const what = openingMode.getAttribute("data-toggle-opening");
+      this._opening = this._opening === what ? null : what;
+      if (this._opening) this._corners = false;
       this._render();
       return;
     }
@@ -5904,7 +6137,7 @@ class SpatialHubPanel extends HTMLElement {
       this._editWhat = editWhat.getAttribute("data-edit-what");
       // Ecken sind Räume-Werkzeug. Wer zu den Geräten wechselt, will
       // keine Anfasser mehr sehen, auch nicht die von vorhin.
-      if (this._editWhat !== "rooms") this._corners = false;
+      if (this._editWhat !== "rooms") { this._corners = false; this._opening = null; }
       this._selected = null;
       this._render();
       return;
@@ -6208,6 +6441,7 @@ class SpatialHubPanel extends HTMLElement {
     if (hit("data-toggle-edit")) {
       this._edit = !this._edit;
       this._placing = null;
+      this._opening = null;
       this._selected = null;
       this._floorDialog = false;
       this._render();
@@ -6420,6 +6654,20 @@ class SpatialHubPanel extends HTMLElement {
       this._placing = null;
       this._render();
       return;
+    }
+
+    // Eine Tuer entsteht dort, wo hingezeigt wurde -- nicht in einem
+    // Formular ueber dem Plan, das genau die Stelle verdeckt, um die es
+    // geht. Vor der Auswahl, denn wer im Tuer-Modus auf eine Wand
+    // klickt, meint die Tuer und nicht den Raum dahinter.
+    if (this._opening && stage) {
+      const box = stage.getBoundingClientRect();
+      const frame = this._frame;
+      const x = frame.min +
+        ((event.clientX - box.left) / box.width) * frame.span;
+      const y = minY(frame) +
+        ((event.clientY - box.top) / box.height) * spanY(frame);
+      if (this._placeOpening(x, y)) return;
     }
 
     // Placement wins over selection: the user asked to put something down.

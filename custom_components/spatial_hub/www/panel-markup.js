@@ -388,6 +388,34 @@ const roomLabelAt = ({ project }, area) => {
   return labelSpot(corners, area);
 };
 
+/** Tueren und Fenster auf dem Plan, zum Anfassen.
+ *
+ *  Eine Oeffnung hat keine eigene Kennung -- ihre Stelle in der Liste
+ *  ist ihre Kennung. Der Griff sitzt in Kastenkoordinaten des Raumes,
+ *  genau wie eine Ecke: auf der Wand, an der die Oeffnung liegt, an der
+ *  Stelle, an der sie liegt. Ziehen verschiebt sie die Wand entlang,
+ *  klicken nimmt sie weg. Zahlen braucht dafuer niemand.
+ */
+const openingHandlesHtml = (area, kind, openings) => {
+  const id = escapeHtml(area.id);
+  const shape = shapeOf(area);
+  return openings
+    .map((opening, index) => {
+      const here = shape[Number(opening.side) % shape.length];
+      const next = shape[(Number(opening.side) + 1) % shape.length];
+      if (!here || !next) return "";
+      const at = Number(opening.at);
+      const x = here.x + (next.x - here.x) * at;
+      const y = here.y + (next.y - here.y) * at;
+      return `<span class="opening-grip ${kind}"
+          style="left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%"
+          data-opening-area="${id}" data-opening-kind="${kind}"
+          data-opening-index="${index}"
+          title="Ziehen verschiebt sie, klicken nimmt sie weg"></span>`;
+    })
+    .join("");
+};
+
 /** Die Ecken einer Raumkontur zum Anfassen: ziehen, entfernen, eine
  *  neue dazwischensetzen. */
 const cornerHandlesHtml = (area) => {
@@ -461,16 +489,20 @@ const OPENINGS = {
   door: {
     title: "Türen",
     one: "Tür",
-    note: `Eine Tür ist eine Lücke in der Wand — sie hört davor auf und
-           fängt dahinter wieder an. Angaben als Anteil der Wand, damit die
-           Tür bleibt, wo sie ist, wenn der Raum größer wird.`,
+    note: `Schneller geht es auf dem Plan: oben in der Werkzeugleiste auf
+           das Tür-Symbol, dann auf die Wand klicken — dort ist sie. Hier
+           stehen dieselben Türen als Zahlen, für den Fall, dass es genau
+           stimmen soll. Angaben als Anteil der Wand, damit die Tür bleibt,
+           wo sie ist, wenn der Raum größer wird.`,
     empty: "Noch keine Tür.",
   },
   window: {
     title: "Fenster",
     one: "Fenster",
-    note: `Ein Fenster ist eine Lücke mit Brüstung: die Mauer läuft
-           darunter weiter. Gemessen wie eine Tür, als Anteil der Wand.`,
+    note: `Schneller geht es auf dem Plan: oben in der Werkzeugleiste auf
+           das Fenster-Symbol, dann auf die Wand klicken. Hier stehen
+           dieselben Fenster als Zahlen, gemessen wie eine Tür, als Anteil
+           der Wand.`,
     empty: "Noch kein Fenster.",
   },
 };
@@ -599,6 +631,7 @@ export {
   roomLabelAt,
   roomPolygon,
   cornerHandlesHtml,
+  openingHandlesHtml,
   doorsHtml,
   sparklineHtml,
   escapeHtml,
