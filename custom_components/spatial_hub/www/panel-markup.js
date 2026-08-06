@@ -396,9 +396,10 @@ const roomLabelAt = ({ project }, area) => {
  *  Stelle, an der sie liegt. Ziehen verschiebt sie die Wand entlang,
  *  klicken nimmt sie weg. Zahlen braucht dafuer niemand.
  */
-const openingHandlesHtml = (area, kind, openings) => {
+const openingHandlesHtml = (area, kind, openings, picked = -1) => {
   const id = escapeHtml(area.id);
   const shape = shapeOf(area);
+  const word = kind === "door" ? "Tür" : "Fenster";
   return openings
     .map((opening, index) => {
       const here = shape[Number(opening.side) % shape.length];
@@ -407,11 +408,14 @@ const openingHandlesHtml = (area, kind, openings) => {
       const at = Number(opening.at);
       const x = here.x + (next.x - here.x) * at;
       const y = here.y + (next.y - here.y) * at;
-      return `<span class="opening-grip ${kind}"
+      return `<span class="opening-grip ${kind} ${picked === index ? "on" : ""}"
           style="left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%"
           data-opening-area="${id}" data-opening-kind="${kind}"
           data-opening-index="${index}"
-          title="Ziehen verschiebt sie, klicken nimmt sie weg"></span>`;
+          title="Ziehen verschiebt sie"
+          ><button class="opening-drop" data-opening-drop="${id}"
+                   data-opening-kind="${kind}" data-opening-index="${index}"
+                   title="${escapeHtml(word)} entfernen">×</button></span>`;
     })
     .join("");
 };

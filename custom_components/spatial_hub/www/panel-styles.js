@@ -679,9 +679,24 @@ main { flex:0 1 auto; min-width:0; min-height:0;
                            0 1px 3px rgba(0,0,0,.35); }
 .opening-grip.door { background:#f0a30a; }
 .opening-grip.window { background:#3aa6d8; }
+.opening-grip { display:flex; align-items:center; justify-content:center; }
 .opening-grip::before { content:""; position:absolute; width:52px;
                         height:52px; left:-19px; top:-19px;
                         border-radius:50%; }
+/* Wegnehmen wird gesagt, nicht getroffen. Einmal antippen waehlt die
+   Tuer aus -- danebengetippt hat dann nichts weiter zu bedeuten -- und
+   erst das Kreuz nimmt sie weg. */
+.opening-drop { position:absolute; top:-12px; right:-12px; width:17px;
+                height:17px; border:0; border-radius:50%; cursor:pointer;
+                padding:0; font:600 13px/1 system-ui,sans-serif;
+                background:var(--error-color,#db4437); color:#fff;
+                box-shadow:0 1px 4px rgba(0,0,0,.35);
+                opacity:0; pointer-events:none; transition:opacity .12s; }
+.opening-grip:hover .opening-drop,
+.opening-grip:focus-within .opening-drop,
+.opening-grip.on .opening-drop { opacity:1; pointer-events:auto; }
+.opening-grip.on { box-shadow:0 0 0 2px var(--card-background-color,#fff),
+                              0 0 0 4px var(--error-color,#db4437); }
 .opening-grip:hover { transform:scale(calc(min(1, 1 / var(--camera-zoom,1)) * 1.2)); }
 /* Im Tuer- und Fenstermodus ist die Wand das Ziel: der Zeiger sagt es. */
 .stage.editing-rooms.setting-openings .area { cursor:copy; }

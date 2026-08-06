@@ -275,6 +275,10 @@ class SpatialHubPanel extends HTMLElement {
     // lag ueber dem Plan, auf dem man haette sehen muessen, wohin die
     // Tuer kommt. Hier klickt man auf die Wand, und dort ist sie.
     this._opening = null;
+    // Welche Oeffnung gerade gemeint ist -- {area, kind, index} oder
+    // nichts. Ausgewaehlt zeigt sie ihr Kreuz; weggenommen wird sie erst
+    // dadurch. Antippen und weg waere zu schnell fuer eine Tuer.
+    this._openingPick = null;
     this._facets = null;
     // The camera. One per view, shared by the stacked and the single
     // floor: zooming in, switching tabs and finding the same magnification
@@ -2445,9 +2449,10 @@ class SpatialHubPanel extends HTMLElement {
       const what = this._opening === "door" ? "Tür" : "Fenster";
       return `<p class="hint">${what}-Modus: auf eine Wand klicken setzt
         ${this._opening === "door" ? "eine Tür" : "ein Fenster"} genau dort.
-        Ziehen verschiebt sie die Wand entlang, ein Klick darauf nimmt sie
-        wieder weg. Die Breite steht im Raum-Dialog, falls sie genau
-        stimmen soll.</p>`;
+        Ziehen verschiebt sie die Wand entlang. Antippen wählt sie aus,
+        dann nimmt das rote <b>×</b> sie weg — von allein verschwindet
+        nichts. Die Breite steht im Raum-Dialog, falls sie genau stimmen
+        soll.</p>`;
     }
     if (this._corners) {
       return `<p class="hint">Ecken-Modus: eine Ecke ziehen verschiebt sie,
@@ -2613,8 +2618,12 @@ class SpatialHubPanel extends HTMLElement {
     // werden wollte. Zu sehen sind dann nur die Oeffnungen, die es
     // schon gibt -- die will man verschieben oder wegnehmen.
     if (this._opening) {
+      const pick = this._openingPick;
       return openingHandlesHtml(
         area, this._opening, this._openingsOf(area, this._opening),
+        pick && pick.area === area.id && pick.kind === this._opening
+          ? pick.index
+          : -1,
       );
     }
     if (this._corners) return cornerHandlesHtml(area);
@@ -4999,6 +5008,10 @@ class SpatialHubPanel extends HTMLElement {
       // The × sits on top of its own corner. Dragging it would move the
       // corner first and delete it second, which is one gesture too many.
       !find("data-corner-drop") && !find("data-plot-drop") &&
+      // Das Kreuz sitzt auf seinem eigenen Griff. Zoege man es an,
+      // waere das Wegnehmen ein Verschieben mit anschliessendem
+      // Wegnehmen -- eine Geste zu viel.
+      !find("data-opening-drop") &&
       !find("data-corner-add") && !find("data-plot-add") &&
       !find("data-shape-drop") && !find("data-shape-add") &&
       // Two editing modes, two sets of things that move. Rooms hold still
@@ -5604,18 +5617,17 @@ class SpatialHubPanel extends HTMLElement {
     // A room that was pressed and not moved was asked a question: what is
     // this attached to. Pressing it again puts the marks away, so the
     // same gesture is both halves of it.
-    // Angefasst und nicht gezogen heisst: weg damit. Ein Kreuzchen an
-    // jeder Tuer waere ein zweites Ziel neben einem Ziel, das schon
-    // klein ist -- und "nochmal drauf" ist die Geste, die jeder kennt.
+    // Angefasst und nicht gezogen heisst: die hier ist gemeint. Nicht
+    // "weg damit" -- eine Tuer, die auf ein Antippen hin verschwindet,
+    // verschwindet auch, wenn man danebengetippt hat. Ausgewaehlt zeigt
+    // sie ihr Kreuz, und das Kreuz nimmt sie weg.
     if (drag && drag.mode === "opening" && !this._dragged) {
-      const area = this._area(drag.key);
-      if (area) {
-        this._setOpenings(
-          area,
-          drag.kind === "door" ? "doors" : "windows",
-          (list) => list.filter((one, index) => index !== drag.index),
-        );
-      }
+      const same = this._openingPick;
+      this._openingPick =
+        same && same.area === drag.key && same.kind === drag.kind &&
+        same.index === drag.index
+          ? null
+          : { area: drag.key, kind: drag.kind, index: drag.index };
       this._flushRender();
       return;
     }
@@ -6122,6 +6134,7 @@ class SpatialHubPanel extends HTMLElement {
     if (openingMode) {
       const what = openingMode.getAttribute("data-toggle-opening");
       this._opening = this._opening === what ? null : what;
+      this._openingPick = null;
       if (this._opening) this._corners = false;
       this._render();
       return;
@@ -6137,7 +6150,11 @@ class SpatialHubPanel extends HTMLElement {
       this._editWhat = editWhat.getAttribute("data-edit-what");
       // Ecken sind Räume-Werkzeug. Wer zu den Geräten wechselt, will
       // keine Anfasser mehr sehen, auch nicht die von vorhin.
-      if (this._editWhat !== "rooms") { this._corners = false; this._opening = null; }
+      if (this._editWhat !== "rooms") {
+        this._corners = false;
+        this._opening = null;
+        this._openingPick = null;
+      }
       this._selected = null;
       this._render();
       return;
@@ -6233,6 +6250,23 @@ class SpatialHubPanel extends HTMLElement {
       ) {
         this._deleteShape(id);
       }
+      this._render();
+      return;
+    }
+
+    const openingDrop = hit("data-opening-drop");
+    if (openingDrop) {
+      const area = this._area(openingDrop.getAttribute("data-opening-drop"));
+      const kind = openingDrop.getAttribute("data-opening-kind");
+      const index = Number(openingDrop.getAttribute("data-opening-index"));
+      if (area) {
+        this._setOpenings(
+          area,
+          kind === "door" ? "doors" : "windows",
+          (list) => list.filter((one, at) => at !== index),
+        );
+      }
+      this._openingPick = null;
       this._render();
       return;
     }
@@ -6442,6 +6476,7 @@ class SpatialHubPanel extends HTMLElement {
       this._edit = !this._edit;
       this._placing = null;
       this._opening = null;
+      this._openingPick = null;
       this._selected = null;
       this._floorDialog = false;
       this._render();
@@ -6660,7 +6695,8 @@ class SpatialHubPanel extends HTMLElement {
     // Formular ueber dem Plan, das genau die Stelle verdeckt, um die es
     // geht. Vor der Auswahl, denn wer im Tuer-Modus auf eine Wand
     // klickt, meint die Tuer und nicht den Raum dahinter.
-    if (this._opening && stage) {
+    if (this._opening && stage &&
+        !hit("data-opening-area") && !hit("data-opening-drop")) {
       const box = stage.getBoundingClientRect();
       const frame = this._frame;
       const x = frame.min +

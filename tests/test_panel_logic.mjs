@@ -5263,7 +5263,7 @@ test("an existing door has a grip on the plan", () => {
   const view = panel(data, { floor: "eg", edit: true });
   view._opening = "door";
   const html = view._areaHandlesHtml(view._area("wohnzimmer"));
-  assert.match(html, /class="opening-grip door"/);
+  assert.match(html, /class="opening-grip door\s*"/);
   assert.match(html, /data-opening-index="0"/);
   // Und nichts, was den Klick auf die Wand abfangen wuerde.
   assert.equal(html.includes("data-resize-area"), false,
@@ -5292,13 +5292,16 @@ test("dragging a door keeps it on its own wall", () => {
   assert.ok(moved.at > 0.5, "gewandert ist sie trotzdem");
 });
 
-test("tapping a door without dragging takes it away", () => {
+test("tapping a door selects it -- it does not vanish under the finger", () => {
+  // Eine Tuer, die auf ein Antippen hin verschwindet, verschwindet auch,
+  // wenn man danebengetippt hat.
   const data = model();
   data.areas[0].doors = [
     { side: 0, at: 0.3, width: 0.2 },
     { side: 1, at: 0.5, width: 0.2 },
   ];
   const view = panel(data, { floor: "eg", edit: true });
+  view._opening = "door";
   view._render = () => {};
   view._flushRender = () => {};
   view._drag = {
@@ -5307,9 +5310,37 @@ test("tapping a door without dragging takes it away", () => {
   };
   view._dragged = false;
   view._onPointerUp();
+  assert.deepEqual(view._written, [], "angetippt ist nicht weggenommen");
+  assert.deepEqual(view._openingPick,
+                   { area: "wohnzimmer", kind: "door", index: 0 });
+  // Und ausgewaehlt zeigt sie ihr Kreuz.
+  const html = view._areaHandlesHtml(view._area("wohnzimmer"));
+  assert.match(html, /class="opening-grip door on"/);
+  assert.match(html, /data-opening-drop="wohnzimmer"/);
+});
+
+test("the cross is what takes a door away", () => {
+  const data = model();
+  data.areas[0].doors = [
+    { side: 0, at: 0.3, width: 0.2 },
+    { side: 1, at: 0.5, width: 0.2 },
+  ];
+  const view = panel(data, { floor: "eg", edit: true });
+  view._opening = "door";
+  view._render = () => {};
+  view._onClick({
+    composedPath: () => [
+      element({
+        "data-opening-drop": "wohnzimmer",
+        "data-opening-kind": "door",
+        "data-opening-index": "0",
+      }),
+    ],
+  });
   const [, , values] = view._written.at(-1);
   assert.equal(values.doors.length, 1, "eine weg, eine bleibt");
   assert.equal(values.doors[0].side, 1, "und zwar die richtige");
+  assert.equal(view._openingPick, null);
 });
 
 test("doors and corners never ask the same wall two questions", () => {
