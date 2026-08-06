@@ -22,6 +22,16 @@ export const STYLES = `
  * genau die Leiste zurueck, die weg sollte. Fuer Browser ohne dvh steht
  * die alte Einheit als Rueckfall darueber. */
 .app.phone { height:100vh; height:100dvh; }
+/* Vollbild ueber den Browser: das Panel *ist* der Bildschirm. Was dann
+   noch Platz kostet -- Innenabstand, Karte, Schatten -- kostet ihn am
+   Haus, also gibt es das hier nicht. Die Legende bleibt erreichbar; sie
+   ist zugeklappt, bis jemand sie aufzieht. */
+.app.fullscreen { height:100vh; height:100dvh;
+                  background:var(--fp-surface, var(--card-background-color,#fff)); }
+.app.fullscreen .body { padding:0; gap:0; overflow:hidden; position:relative; }
+.app.fullscreen main { flex:1 1 auto; }
+.app.fullscreen .viewport { min-height:0; border-radius:0; }
+.app.fullscreen .hint, .app.fullscreen .note { display:none; }
 /* Vollbild heisst randlos: kein Innenabstand, keine Karte, keine
  * Schatten. Was hier noch Platz kostet, kostet ihn am Haus. */
 .app.phone .body { padding:0; gap:0; overflow:hidden; position:relative; }
@@ -31,7 +41,7 @@ export const STYLES = `
  * Banner stand *neben* dem Grundriss und quetschte ihn auf hundert
  * Pixel, ein Streifen Haus am rechten Rand eines Telefons. */
 .app.phone .viewport { max-height:none; min-height:0; height:auto; width:100%;
-                       max-width:none; aspect-ratio:auto; margin-inline:0;
+                       max-width:none; margin-inline:0;
                        flex:1 1 auto; border-radius:0; }
 .app.phone .stage, .app.phone .stack { border-radius:0; box-shadow:none; }
 /* Die Kopfzeile ist im Vollbild nicht schmaler, sondern weg -- und mit
@@ -133,7 +143,9 @@ header { display:flex; flex-direction:column; gap:6px; padding:8px 12px;
 /* Immer eine Spalte. Banner, Grundriss und Hinweise stehen
    untereinander -- nebeneinander waren sie nur, solange niemand ein
    Banner sah. */
-main { flex:0 1 auto; min-width:0; min-height:0;
+/* Der Grundriss nimmt, was nach Kopfzeile und Hinweisen uebrig ist --
+   und nicht nur so viel, wie er von sich aus braucht. */
+main { flex:1 1 auto; min-width:0; min-height:0;
        display:flex; flex-direction:column; }
 /* Eingeklappt: erst das Haus, dann die Erklärung dazu. */
 .legend-head { display:flex; align-items:center; gap:12px; }
@@ -225,10 +237,21 @@ main { flex:0 1 auto; min-width:0; min-height:0;
  * Browser rechnet die Breite selbst zurueck -- genau das, was ein SVG
  * mit "preserveAspectRatio=meet" tut, nur fuer eine HTML-Buehne. Damit
  * passt derselbe Plan in jeden Rahmen: Telefon, 16:9, 9:16. */
-.viewport { overflow:hidden; touch-action:none; border-radius:12px;
-            aspect-ratio:var(--frame-aspect, 1.6);
-            width:min(1280px, 100%); max-width:100%;
-            min-height:180px; margin-inline:auto; }
+/* Nachtrag: das Seitenverhaeltnis war ein Rahmen, kein Ausschnitt.
+   Die Zeichnung bekam ihre Form -- und alles, was im Fenster daneben
+   uebrig blieb, blieb leer: der Plan stand als Karte in der Mitte, mit
+   Rand ringsherum. Gemeldet als "der Editor ist immer noch in Karten,
+   er soll das gesamte Frame ausfuellen, keine Raender, nirgendwo".
+   Jetzt nimmt der Ausschnitt, was da ist, und der Plan wird darin
+   eingepasst -- was uebrig bleibt, ist Raster und nicht Nichts. */
+.viewport { overflow:hidden; touch-action:none; border-radius:0;
+            width:100%; max-width:none; flex:1 1 auto;
+            min-height:180px; margin-inline:0;
+            /* Dieselbe Flaeche wie die Buehne. Eine Zeichnung hat eine
+               Form und ein Fenster eine andere; was daneben uebrig
+               bleibt, soll wie derselbe Tisch aussehen und nicht wie
+               ein Rand um eine Karte. */
+            background:var(--fp-surface, var(--card-background-color,#fff)); }
 /* Ein flaches Fenster -- ein Telefon im Querformat, ein halbhohes Panel.
    Dort ist Hoehe das Knappe und Breite das, was im Ueberfluss da ist:
    der Plan bekam sein Seitenverhaeltnis aus der Breite und wurde zu
@@ -237,7 +260,7 @@ main { flex:0 1 auto; min-width:0; min-height:0;
    lassen -- und alles, was daneben Hoehe kostet, kleiner machen. */
 @media (max-height: 640px) {
   .body { padding:8px; gap:8px; }
-  .viewport { height:100%; width:auto; max-width:100%; min-height:0; }
+  .viewport { height:auto; width:100%; max-width:none; min-height:0; }
   main { flex:1 1 auto; min-height:0; }
   .hint, .note { font-size:12px; margin:2px 0; }
   /* Die Legende und das Ablagefach rollen, statt den Plan nach oben zu
@@ -569,8 +592,8 @@ main { flex:0 1 auto; min-width:0; min-height:0;
 
 .stage { position:relative; width:100%;
          background:var(--fp-surface, var(--card-background-color,#fff));
-         border-radius:12px; background-size:cover; background-position:center;
-         box-shadow:var(--ha-card-box-shadow,0 1px 3px rgba(0,0,0,.12)); overflow:hidden; }
+         border-radius:0; background-size:cover; background-position:center;
+         box-shadow:none; overflow:hidden; }
 .stage.placing { cursor:crosshair; outline:2px dashed var(--primary-color,#03a9f4); }
 .edges { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .edge { pointer-events:stroke; cursor:pointer;

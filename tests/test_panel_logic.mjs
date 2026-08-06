@@ -2864,12 +2864,14 @@ test("the legend follows the plan instead of sinking to the bottom", () => {
   // told to take all the leftover height and the plan sat at its top.
   const style = styleSheet();
 
-  // "flex:0 ..." ist der Punkt: der Plan waechst nicht in freien Platz
-  // hinein. Schrumpfen darf er inzwischen ("0 1 auto"), damit ein flacher
-  // Rahmen ihn kuerzt statt ihn unten abzuschneiden -- die Luecke zur
-  // Legende entsteht nur beim Wachsen.
-  assert.match(style, /\nmain \{[^}]*flex:0 [01] auto/,
-               "the plan takes the height it needs and no more");
+  // Inzwischen andersherum: der Plan *soll* in den freien Platz hinein
+  // wachsen -- er ist der Arbeitsplatz und nicht ein Bild darin. Die
+  // Luecke zur Legende entsteht damit gar nicht erst, weil nichts mehr
+  // uebrig bleibt, das dazwischen leer stehen koennte.
+  assert.match(style, /\nmain \{[^}]*flex:1 1 auto/,
+               "the plan takes the whole frame");
+  assert.match(style, /\.viewport \{[^}]*flex:1 1 auto/,
+               "und der Ausschnitt darin auch");
 });
 
 test("the frame is measured, not guessed", () => {
@@ -2879,8 +2881,13 @@ test("the frame is measured, not guessed", () => {
   // davor. Die Hoehe des Ausschnitts kommt deshalb aus "_sizeFrame".
   assert.doesNotMatch(style, /\.viewport \{[^}]*100vh/,
                       "the plan is not sized against the browser window");
-  assert.match(style, /\.viewport \{[^}]*aspect-ratio:var\(--frame-aspect/,
-               "the frame takes the shape of the drawing");
+  // Und der Rahmen nimmt *nicht* mehr die Form der Zeichnung an: das
+  // war ein Rahmen um eine Karte, mit leerem Rand ringsherum. Die Form
+  // hat die Buehne darin; der Ausschnitt hat den Platz.
+  assert.doesNotMatch(style, /\.viewport \{[^}]*aspect-ratio:var\(--frame-aspect/,
+                      "no letterbox around the plan");
+  assert.match(style, /\.viewport \{[^}]*width:100%/,
+               "the frame is as wide as there is room");
   // Eine feste Mindestbreite war auf einem Telefon im Hochformat breiter
   // als der Bildschirm: der Grundriss ragte heraus, bevor ihn jemand
   // angefasst hatte.
@@ -4950,11 +4957,13 @@ test("a flat window fills its height with the plan, not with black", () => {
   const short = style.slice(style.indexOf("@media (max-height: 640px)"));
   assert.ok(short, "kein Fall fuer ein flaches Fenster");
 
-  assert.match(short, /\.viewport \{[^}]*height:100%/,
-               "die Hoehe fuellen und die Breite folgen lassen");
-  assert.match(short, /\.viewport \{[^}]*width:auto/);
+  // Der Ausschnitt fuellt inzwischen ohnehin beide Achsen; was im
+  // flachen Fenster bleibt, ist alles daneben kleiner zu machen.
+  assert.match(short, /\.viewport \{[^}]*width:100%/);
   assert.match(short, /main \{[^}]*min-height:0/,
                "sonst gibt der Kasten die Hoehe nicht her");
+  assert.match(short, /\.legend\.open \{[^}]*overflow-y:auto/,
+               "die Legende rollt, statt den Plan nach oben zu schieben");
 });
 
 // ── Die Kopfzeile ──────────────────────────────────────────
@@ -5353,4 +5362,46 @@ test("doors and corners never ask the same wall two questions", () => {
   view._onClick({ composedPath: () => [element({ "data-toggle-corners": "1" })] });
   assert.equal(view._corners, true);
   assert.equal(view._opening, null, "und umgekehrt");
+});
+
+test("the plan fills its frame instead of sitting in it as a card", () => {
+  // "Der Editor ist immer noch in Karten, er soll das gesamte Frame
+  // ausfuellen, keine Raender, nirgendwo."
+  const style = styleSheet();
+  assert.doesNotMatch(style, /\.viewport \{[^}]*border-radius:12px/,
+                      "keine Kartenecken um den Arbeitsplatz");
+  assert.doesNotMatch(style, /\.viewport \{[^}]*margin-inline:auto/,
+                      "und keine Raender links und rechts");
+  assert.doesNotMatch(style, /\.stage \{[^}]*box-shadow:var\(--ha-card-box-shadow/,
+                      "die Buehne ist keine Karte");
+  // Was neben der Zeichnung uebrig bleibt, sieht aus wie derselbe Tisch.
+  assert.match(style, /\.viewport \{[^}]*background:var\(--fp-surface/);
+});
+
+test("there is a way to give the plan the whole screen", () => {
+  const view = panel(model(), { floor: "eg" });
+  assert.match(view._headerHtml(), /data-fullscreen="1"/,
+               "der Knopf steht in der obersten Leiste");
+  assert.match(view._headerHtml(), /mdi:fullscreen"/);
+});
+
+test("what the browser says about fullscreen is what the button shows", () => {
+  // Vollbild endet auch mit Escape und von selbst. Ein Knopf, der dann
+  // noch "Vollbild verlassen" anbietet, luegt.
+  const view = panel(model(), { floor: "eg" });
+  view._render = () => {};
+  view._onFrameResize = () => {};
+  view._fullscreen = true;
+  assert.match(view._headerHtml(), /mdi:fullscreen-exit/);
+  assert.match(view._shellClasses(), /\bfullscreen\b/);
+  view._onFullscreenChange();
+  assert.equal(view._fullscreen, false, "das Dokument hat das letzte Wort");
+  assert.doesNotMatch(view._shellClasses(), /\bfullscreen\b/);
+});
+
+test("fullscreen is borderless, or it is not fullscreen", () => {
+  const style = styleSheet();
+  const full = style.slice(style.indexOf(".app.fullscreen"));
+  assert.match(full, /\.app\.fullscreen \.body \{[^}]*padding:0/);
+  assert.match(full, /\.app\.fullscreen \.viewport \{[^}]*border-radius:0/);
 });

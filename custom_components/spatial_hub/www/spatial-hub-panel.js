@@ -279,6 +279,10 @@ class SpatialHubPanel extends HTMLElement {
     // nichts. Ausgewaehlt zeigt sie ihr Kreuz; weggenommen wird sie erst
     // dadurch. Antippen und weg waere zu schnell fuer eine Tuer.
     this._openingPick = null;
+    // Vollbild: der Grundriss bekommt den Bildschirm, samt Seitenleiste
+    // von Home Assistant. Auf dem Telefon ist das der Unterschied
+    // zwischen "man sieht das Haus" und "man sieht einen Ausschnitt".
+    this._fullscreen = false;
     this._facets = null;
     // The camera. One per view, shared by the stacked and the single
     // floor: zooming in, switching tabs and finding the same magnification
@@ -335,6 +339,10 @@ class SpatialHubPanel extends HTMLElement {
       this._frameObserver = new ResizeObserver(() => this._onFrameResize());
       this._frameObserver.observe(this);
     }
+    if (typeof document !== "undefined" && document.addEventListener) {
+      this._onFullscreen = () => this._onFullscreenChange();
+      document.addEventListener("fullscreenchange", this._onFullscreen);
+    }
     if (this._hass && !this._unsubscribe) this._connect();
   }
 
@@ -342,6 +350,10 @@ class SpatialHubPanel extends HTMLElement {
     if (this._frameObserver) {
       this._frameObserver.disconnect();
       this._frameObserver = null;
+    }
+    if (this._onFullscreen && typeof document !== "undefined") {
+      document.removeEventListener("fullscreenchange", this._onFullscreen);
+      this._onFullscreen = null;
     }
     if (this._onResize && typeof window !== "undefined") {
       window.removeEventListener("resize", this._onResize);
@@ -1105,6 +1117,7 @@ class SpatialHubPanel extends HTMLElement {
       "app",
       phone ? "phone" : "",
       phone && !this._bars ? "bare" : "",
+      this._fullscreen ? "fullscreen" : "",
       this._legendOpen ? "legend-open" : "",
     ]
       .filter(Boolean)
@@ -1330,17 +1343,66 @@ class SpatialHubPanel extends HTMLElement {
     // den anderen -- Banner, Hinweise, Legende, samt Abstaenden.
     const used = Math.max(0, body.scrollHeight - viewport.offsetHeight);
     const room = body.clientHeight - used;
-    const aspect =
-      Number(viewport.style.getPropertyValue("--frame-aspect")) || 1.6;
-    // "meet", von Hand: die knappere der beiden Achsen entscheidet, die
-    // andere folgt aus dem Seitenverhaeltnis. Nur "max-height" reichte
-    // nicht -- CSS rechnet aus einer gedeckelten Hoehe keine schmalere
-    // Breite zurueck, also stand das Haus in einem viel zu weiten Rahmen
-    // und liess links und rechts je einen leeren Streifen stehen.
-    const width = Math.min(main.clientWidth, FRAME_MAX, room * aspect);
-    const height = Math.max(FRAME_MIN, width / aspect);
-    viewport.style.width = `${Math.round(height * aspect)}px`;
-    viewport.style.height = `${Math.round(height)}px`;
+    // Der Ausschnitt nimmt, was da ist -- beide Achsen ganz.
+    //
+    // Vorher bekam er das Seitenverhaeltnis der Zeichnung und rechnete
+    // die knappere Achse durch: "meet", von Hand. Das ist richtig fuer
+    // ein Bild und falsch fuer einen Arbeitsplatz. Was neben der
+    // Zeichnung uebrig blieb, blieb leer, und der Editor stand als
+    // Karte in der Mitte des Fensters. Eingepasst wird jetzt der Plan
+    // *im* Ausschnitt, nicht der Ausschnitt um den Plan: was uebrig
+    // bleibt, ist Raster, auf dem man weiterbauen kann.
+    viewport.style.width = `${Math.round(main.clientWidth)}px`;
+    viewport.style.height = `${Math.round(Math.max(FRAME_MIN, room))}px`;
+  }
+
+  /** Den ganzen Schirm nehmen, und ihn wieder hergeben.
+   *
+   *  Ueber das Element selbst, nicht ueber das Dokument: im Vollbild
+   *  soll der Grundriss zu sehen sein und nicht die Seitenleiste von
+   *  Home Assistant darum herum. Wo der Browser das nicht anbietet --
+   *  iOS auf dem Telefon tut es bis heute nicht -- bleibt es beim
+   *  randlosen Modus, den die Leiste schon kann; ein Knopf, der dort
+   *  nichts tut, waere schlimmer als keiner, deshalb ist er dort weg.
+   */
+  get _canFullscreen() {
+    const host = this._host;
+    return !!(host && typeof host.requestFullscreen === "function" &&
+              typeof document !== "undefined" &&
+              document.fullscreenEnabled !== false);
+  }
+
+  /** Das Element, das gross wird: das Panel selbst. */
+  get _host() {
+    if (typeof this.shadowRoot !== "undefined" && this.shadowRoot) return this;
+    return this._root && this._root.host ? this._root.host : this;
+  }
+
+  _toggleFullscreen() {
+    if (typeof document === "undefined") return;
+    if (document.fullscreenElement) {
+      if (document.exitFullscreen) document.exitFullscreen();
+      return;
+    }
+    const host = this._host;
+    if (host && host.requestFullscreen) {
+      const asked = host.requestFullscreen();
+      if (asked && asked.catch) asked.catch(() => {});
+    }
+  }
+
+  /** Was der Browser sagt, gilt -- nicht, was der Knopf gedrueckt hat.
+   *
+   *  Vollbild endet auch mit Escape, mit der Zuruecktaste und von selbst,
+   *  wenn der Browser es fuer noetig haelt. Ein Knopf, der dann noch
+   *  "Vollbild verlassen" anbietet, luegt.
+   */
+  _onFullscreenChange() {
+    const now = typeof document !== "undefined" && !!document.fullscreenElement;
+    if (now === this._fullscreen) return;
+    this._fullscreen = now;
+    this._render();
+    this._onFrameResize();
   }
 
   /** Ein anderer Rahmen ist ein anderer Bildschirm.
@@ -1593,6 +1655,17 @@ class SpatialHubPanel extends HTMLElement {
           </button>
           <button class="icon-btn" data-zoom="fit" title="Alles zeigen">
             <ha-icon icon="mdi:fit-to-screen-outline"></ha-icon>
+          </button>
+          <button class="icon-btn ${this._fullscreen ? "on" : ""}"
+                  data-fullscreen="1"
+                  title="${
+                    this._fullscreen
+                      ? "Vollbild verlassen"
+                      : "Vollbild — der Grundriss bekommt den ganzen Schirm"
+                  }">
+            <ha-icon icon="${
+              this._fullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen"
+            }"></ha-icon>
           </button>
         </div>
         <div class="spacer"></div>
@@ -6119,6 +6192,11 @@ class SpatialHubPanel extends HTMLElement {
       const how = zoom.getAttribute("data-zoom");
       if (how === "fit") this._fitToScreen();
       else this._zoomBy(how === "in" ? ZOOM.step : 1 / ZOOM.step);
+      return;
+    }
+
+    if (hit("data-fullscreen")) {
+      this._toggleFullscreen();
       return;
     }
 
