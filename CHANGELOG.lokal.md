@@ -547,3 +547,36 @@ Aufnahme, Bewegung und Ablage; `fromTray`; `_moveIntoArea`).
 Wandgriffe an einem L, keine Griffe an einer Schräge, beide Enden wandern
 gemeinsam, Fallenlassen ins Leere schreibt nichts, Gerät aus dem Fach
 findet seinen Raum.
+
+## 95d7ea9 — Eine Tür setzt man an die Wand, nicht in ein Formular
+
+**Gefunden** „Das mit der Tür ist absoluter Murks, der Dialog verdeckt die
+Karte und man sieht nicht, wo die Tür gesetzt wird." Dasselbe für Fenster.
+
+**Ursache** Eine Öffnung hat drei Angaben — welche Wand, wo darauf, wie
+breit — und alle drei waren Zahlen in einem Dialog, der über dem Plan lag.
+Über genau der Stelle, um die es ging. Man musste sich die Wand merken, sie
+in Zahlen übersetzen, wegklicken und nachsehen, ob es stimmte.
+
+**Behoben** Zwei neue Werkzeuge in der Bearbeiten-Leiste (Tür, Fenster).
+Ist eines an, setzt ein Klick auf eine Wand die Öffnung genau dort. Die
+Breite wird nicht gefragt, sondern angenommen — Tür 0,95 m, Fenster 1,5 m —
+und als Anteil *dieser* Wand gerechnet, damit sie im Flur kein Scheunentor
+ist. Bestehende Öffnungen bekommen einen Griff auf dem Plan: ziehen
+verschiebt sie die Wand entlang (sie geht nicht um die Ecke und hängt nicht
+halb daneben), ein Klick darauf nimmt sie weg. Der Dialog bleibt als
+zweiter, genauer Weg und sagt jetzt oben, dass es auf dem Plan schneller
+geht.
+
+**Geändert** `panel-markup.js` (`openingHandlesHtml`, Hinweistexte),
+`panel-styles.js` (`.opening-grip`, Zeiger im Öffnungsmodus),
+`spatial-hub-panel.js` (`_opening`-Modus, `_wallNear`, `_placeOpening`,
+`_openingWidth`, `_openingsOf`, Drag-Modus `opening`, Klick-zum-Entfernen,
+Werkzeugknöpfe, Hinweiszeile). Tür- und Ecken-Modus schliessen einander
+aus, und im Öffnungsmodus liegen keine acht Grössengriffe mehr über den
+Wänden, die jeden Klick abfangen würden.
+
+**Geprüft** 360 Node-Tests, 316 Python-Tests grün, darunter sieben neue:
+Setzen per Zeigen, Danebenzeigen setzt nichts, Breite hängt an der
+Wandlänge, Griff statt Grössengriffe, Ziehen bleibt auf der Wand, Tippen
+entfernt, Tür und Ecke schliessen einander aus.
