@@ -512,3 +512,38 @@ Geschrieben wird über denselben Befehl wie Menü und Ziehen
 `panel-styles.js`, Tests
 
 **Geprüft:** 348 Node-Tests grün, 316 Python-Tests grün.
+
+## b5432ad — Eine Wand ist eine Strecke, kein Paar Ecken
+
+**Gefunden** Drei Meldungen aus dem Test: (1) bei einem L-Raum liess sich
+die Abschlusswand nicht verschieben, man kam immer nur an einzelne Ecken;
+(2) Geräte im Fach „Ohne Etage" liessen sich nicht wieder herausziehen;
+(3) in der virtuellen Ebene wanderte ein gezogenes Icon direkt aus dem
+Plan nach „Ohne Etage" und war von dort nicht zurückzuholen.
+
+**Ursache** (1) Es gab nur Eckgriffe. Zwei Ecken nacheinander treffen nie
+dieselbe Linie — aus dem rechten Winkel wurde eine Schräge, und die
+anschliessenden Wände passten sich nicht an. (2) Das Ablagefach steht
+unter dem Plan im Dokument, nicht auf der Bühne; der Zug fand keine
+Bühne und damit kein Ziel. (3) `_moveIntoArea` deutete „kein Raum unter
+dem Zeiger" als „aus dem Bereich heraus" — in der Sandwichansicht trifft
+man neben einem Raum leicht ins Leere.
+
+**Behoben** (1) Neuer Wandgriff zwischen je zwei Ecken (`data-edge-area`,
+Modus `edge`): beide Enden wandern gemeinsam quer zur Wand, die
+anschliessenden Wände werden länger oder kürzer. Nur für achsenparallele
+Wände; eine Schräge bekommt keinen Griff, den sie nicht einhalten kann.
+(2) Beim Zug aus dem Fach wird die Bühne gesucht statt getroffen; wer
+keine Etage hat, landet auf der gerade sichtbaren. Position und Layout
+werden dabei nicht geschrieben — den Platz gibt der Raum. (3) Auf nichts
+fallen lassen tut nichts mehr. Aus einem Bereich heraus geht weiterhin
+über das Ablagefach und über das Menü — beides gesagt, nicht danebengefasst.
+
+**Geändert** `panel-markup.js` (`cornerHandlesHtml` zeichnet Wandgriffe),
+`panel-styles.js` (`.wall-grip`), `spatial-hub-panel.js` (Modus `edge` in
+Aufnahme, Bewegung und Ablage; `fromTray`; `_moveIntoArea`).
+
+**Geprüft** 353 Node-Tests, 316 Python-Tests grün, darunter fünf neue:
+Wandgriffe an einem L, keine Griffe an einer Schräge, beide Enden wandern
+gemeinsam, Fallenlassen ins Leere schreibt nichts, Gerät aus dem Fach
+findet seinen Raum.
