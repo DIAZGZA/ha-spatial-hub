@@ -642,7 +642,12 @@ Grundriss steht von Kante zu Kante.
 
 ---
 
-## (Hash folgt) — Wer nicht weiß, wo er ist, darf sagen, wonach er nah ist
+> Die folgenden zwölf Einträge sind ohne Git entstanden, in einer zweiten
+> Arbeitskopie. Es gibt nur ihren Endstand, keine Zwischenstände — sie sind
+> deshalb zusammen als ein Commit (`266836f`) in die Historie gekommen und tragen
+> alle diesen einen Hash.
+
+## 266836f — Wer nicht weiß, wo er ist, darf sagen, wonach er nah ist
 
 **Gefunden** „kannst du bitte das bluetooth teil so bauen, das es die
 Entfernungen auf der Karte in die Berechnung der Signalstärke einbaut, um
@@ -704,7 +709,7 @@ Instanz. Der Renderer ist unverändert — der Hub liefert eine gewöhnliche
 
 ---
 
-## (Hash folgt) — Einpassen ist keine Zoomstufe, die man verbieten darf
+## 266836f — Einpassen ist keine Zoomstufe, die man verbieten darf
 
 **Gefunden** „in der Sandwichansicht wird der Browser so groß, dass es
 nicht ins Bild passt — nur im Haus-Modus, bei den anderen haben wir das
@@ -749,7 +754,7 @@ zentriert steht.
 
 ---
 
-## (Hash folgt) — Die Seite gehört dem Nutzer, nicht der Reiterleiste
+## 266836f — Die Seite gehört dem Nutzer, nicht der Reiterleiste
 
 **Gefunden** „wenn die Legende ausgeklappt ist, geht das Bild random an
 den Anfang hoch, ohne dass man was anklicken kann; fällt aber nur im Haus
@@ -791,7 +796,7 @@ und im gesamten Renderer steht kein `scrollIntoView({ block: …` mehr.
 
 ---
 
-## (Hash folgt) — Die Wolken kleben ans Dach, statt darüber zu schweben
+## 266836f — Die Wolken kleben ans Dach, statt darüber zu schweben
 
 **Gefunden** „da ist viel zu viel Abstand zu den Wolken, die Wolken
 sollten direkt über dem obersten Geschoss sein." Dazu die ältere
@@ -861,7 +866,7 @@ Home Assistant selbst.
 
 ---
 
-## (Hash folgt) — Ein Spalt zwischen den Etagen, keine leere Etage
+## 266836f — Ein Spalt zwischen den Etagen, keine leere Etage
 
 **Gefunden** Nachgefasst zum Eintrag darüber: „die Etagen viel näher
 zusammen, es sollten zwischen den Etagen maximal 30 Pixel Luft sein! Die
@@ -936,7 +941,7 @@ Am Testhaus: Bildhöhe 1075 statt 1154 im Eintrag darüber und 1630 vorher.
 
 ---
 
-## (Hash folgt) — „Ohne Etage" ist kein Stockwerk
+## 266836f — „Ohne Etage" ist kein Stockwerk
 
 **Gefunden** Letzter offener Punkt der Liste: „‚ohne Ebene' sollte kein
 Stockwerk sein, dass wir ein Zimmer angezeigt wird!"
@@ -981,7 +986,7 @@ Ablage landen und in der Einzelansicht *nicht*.
 
 ---
 
-## (Hash folgt) — Ein Bild rechnet den Rahmen einmal aus, nicht 1191-mal
+## 266836f — Ein Bild rechnet den Rahmen einmal aus, nicht 1191-mal
 
 **Gefunden** Beim Durchsehen nach totem Code und Optimierungspotenzial,
 nicht durch eine Beschwerde. Gemessen an einem Haus mit drei Stockwerken,
@@ -1043,7 +1048,7 @@ hinzu, das hier fehlt.
 
 ---
 
-## (Hash folgt) — Der Rahmen misst den Körper, aber der Körper hat keine Höhe
+## 266836f — Der Rahmen misst den Körper, aber der Körper hat keine Höhe
 
 **Gefunden** „Die 3D-Ansicht: der Frame, in dem der Renderer läuft, ist
 einfach viel zu groß, er skaliert immer falsch! Nur die Breite passt, aber
@@ -1106,7 +1111,7 @@ damit auch dann sicher, wenn die Ursache eine andere ist.
 
 ---
 
-## (Hash folgt) — Verbindungen, die man lesen kann
+## 266836f — Verbindungen, die man lesen kann
 
 **Gefunden** „Die Verbindungslinien sehen absolut unbrauchbar aus! Das
 ‚Gebogen‘ der Linien funktioniert nicht richtig."
@@ -1175,7 +1180,7 @@ Deckel, und die Wölbung senkrecht auf dem Schirm bei einer Bühne von 2:1.
 
 ---
 
-## (Hash folgt) — „Service (lokal)“: ein Ding im Raum, das keiner ist
+## 266836f — „Service (lokal)“: ein Ding im Raum, das keiner ist
 
 **Gefunden** „Unter Bereiche: Raum, Garten/Außenbereich und Virtuell — wir
 brauchen Virtuell Cloud und Service Lokal! Das WLAN oder ein 3D-Drucker
@@ -1243,7 +1248,7 @@ laufende Instanz.
 
 ---
 
-## (Hash folgt) — Eine Sekunde verweilen, und das Gerät sagt, was es misst
+## 266836f — Eine Sekunde verweilen, und das Gerät sagt, was es misst
 
 **Gefunden** „Wichtig wäre mir, wenn man mit der Maus über ein Icon
 hovert und dort 1 Sekunde verweilt, dass man die Hauptentität angezeigt
@@ -1297,7 +1302,7 @@ Sekunde nicht zurück, und auf dem Telefon passiert gar nichts.
 
 ---
 
-## (Hash folgt) — Strichstärke 1…15, und eine Legende, die die Linien erklärt
+## 266836f — Strichstärke 1…15, und eine Legende, die die Linien erklärt
 
 **Gefunden** „Man muss auch die Verbindungsliniendicke von 1 Pixel bis 15
 Pixel einstellen können, und in der Legende sollte auch irgendwas stehen,
