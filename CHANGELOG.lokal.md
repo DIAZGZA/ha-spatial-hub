@@ -1366,3 +1366,55 @@ als Messwert verspricht, muss aus `_reading_of` auch herauskommen.
 
 **Geprüft** 389 Node-Tests, 317 Python-Tests grün — beide Arbeitskopien
 zusammen, zum ersten Mal vollständig.
+
+## 5326dd2 — Vier Lücken zwischen dem, was dasteht, und dem, was gilt
+
+**Gefunden** Zwei externe Reviews, ein eigener Nachgang. Alle vier Punkte
+sind derselbe Fehler in vier Kleidern: irgendwo steht eine Aussage, und
+irgendwo anders steht, was wirklich der Fall ist.
+
+**1 — Testabhängigkeiten.** Sie standen im CI-Workflow und nirgends sonst.
+Die CI lief, ein fremder Entwickler bekam `ModuleNotFoundError: voluptuous`
+— zwei Leser sind daran gescheitert, bevor sie zur ersten Zeile Code kamen.
+Neu: `requirements_test.txt`, die CI liest sie statt einer eigenen Liste,
+und die README nennt beide Zeilen (`pip install -r requirements_test.txt`,
+dann `pytest`).
+
+**2 — Die Unabhängigkeitsregel war eine Absprache.** „Der Hub kennt keine
+Integration" stand in README, Spezifikation und einem halben Dutzend
+Kommentaren — geprüft hat es nie jemand. Neu: `tests/test_independence.py`,
+auf **Code** statt auf Text. Ein Kommentar, der Powerline nennt, um die
+Regel zu erklären, ist die Regel; ein `if provider == "powerline"` ist ihr
+Bruch. Python über den Syntaxbaum (Kommentare und Docstrings raus,
+Bezeichner und Zeichenketten rein), JavaScript über einen Scanner, der
+Kommentare entfernt und Zeichenketten behält — `"zigbee"` als Literal ist
+genau die Form eines Verstosses. Beide Bereiche sind heute sauber.
+Dazu ein Wächter-Test, der prüft, dass die Prüfung etwas fängt — und der
+schlug beim ersten Lauf sofort zu: `\b` hält den Unterstrich für ein
+Wortzeichen, `zigbee_nodes` wäre durchgerutscht. Grenze sind jetzt
+Buchstaben.
+
+**3 — `STORAGE_VERSION = 1` war richtig und sah aus wie ein Versäumnis.**
+Alles seit dem ersten Tag war additiv; ein alter Eintrag ohne `doors` ist
+ein gültiger neuer ohne Türen. Das steht jetzt dort, wo die Zahl steht,
+samt `STORAGE_MINOR_VERSION` für genau diesen Unterschied. Neu:
+`storage.async_migrate`, am `Store` eingehängt und geprüft — heute ein
+Durchreichen, aber vorhanden, bevor der erste echte Bruch kommt. Eine
+Datei aus einer *neueren* Fassung bleibt unangetastet stehen: wer
+zurückrollt, soll seine Anordnung nicht verlieren. Der `Store`-Stub in
+`conftest.py` folgt jetzt der echten Signatur.
+
+**4 — Die Roadmap führte zwei erledigte Punkte als offen.** „Die Räume
+füllen das Haus nicht" (erledigt in `e90f0bc`) und „Die Raumnamen laufen
+ineinander" (erledigt in `c3c9462`). Genau der Vorwurf, den dieses Projekt
+einem Review gemacht hat — Dokument und Zustand auseinander —, nur bei uns.
+Korrigiert, mit der Beschreibung, wie es behoben wurde. Offen bleibt ein
+Punkt, und der ist wirklich offen.
+
+**Geändert** `requirements_test.txt` (neu), `.github/workflows/tests.yml`,
+`README.md`, `tests/test_independence.py` (neu), `tests/test_storage.py`
+(neu), `tests/conftest.py`, `custom_components/spatial_hub/const.py`,
+`custom_components/spatial_hub/storage.py`, `ROADMAP.md`.
+
+**Geprüft** 389 Node-Tests, 324 Python-Tests grün (vorher 317 — sieben neue:
+fünf Unabhängigkeit, zwei Migration).
