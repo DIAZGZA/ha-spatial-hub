@@ -65,11 +65,18 @@ SDK_VERSION = 5
 # Copied, like everything else in this file. Compare against these rather
 # than against a literal: "outside" is the mistake this exists to prevent.
 class AreaKind(StrEnum):
-    """What an area is. Specification 1.0 § Area Type."""
+    """What an area is. Specification § Area Type."""
 
     INDOOR = "indoor"
     OUTDOOR = "outdoor"
+    # Cloud, Internet, VPN: real enough to show, nowhere in the building.
     VIRTUAL = "virtual"
+    # A thing in the house that owns its own space: the 3D printer, the
+    # home server, the access point. It stands *in* a room and is not one,
+    # so it may overlap the room it stands in -- which is exactly what a
+    # room may never do, and exactly why this is not a fourth flavour of
+    # INDOOR.
+    SERVICE = "service"
 
 
 class NodeState(StrEnum):

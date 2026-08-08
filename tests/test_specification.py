@@ -144,12 +144,50 @@ def test_the_node_fields_the_specification_lists_all_exist():
     """A provider following the document must not hit an unknown field."""
     from custom_components.spatial_hub.models import Node
 
-    documented = set(
-        re.findall(r"^\| `(\w+)` \|", SPEC.read_text().split("## § Node", 1)[1]
-                   .split("## § Edge", 1)[0], re.M)
-    )
+    # Nur die Tabelle des Geraetes selbst. Darunter steht inzwischen eine
+    # zweite -- was eine *Entitaet* eines Geraetes meldet -- und deren
+    # Felder gehoeren nicht an den Knoten, sondern in seine `entities`.
+    # Beide in einen Topf zu werfen verlangte von `Node` ein `unit`, das
+    # dort nie hingehoert hat.
+    section = SPEC.read_text().split("## § Node", 1)[1].split("## § Edge", 1)[0]
+    section = section.split("### Was ein Gerät gerade sagt", 1)[0]
+    documented = set(re.findall(r"^\| `(\w+)` \|", section, re.M))
     fields = set(Node.from_dict({"id": "x"}).as_dict())
     assert documented <= fields, f"documented but absent: {documented - fields}"
+
+
+def test_the_readings_the_specification_lists_are_the_ones_the_hub_sends():
+    """Die zweite Tabelle ist ein Versprechen an denselben Renderer.
+
+    Ungeprueft war sie das schwaechere von beidem: ein Feld, das im
+    Dokument steht und nirgends entsteht, ist eine Zeile, gegen die
+    jemand vergeblich programmiert.
+    """
+    from custom_components.spatial_hub.discovery import _reading_of
+
+    section = SPEC.read_text().split("### Was ein Gerät gerade sagt", 1)[1]
+    section = section.split("##", 1)[0]
+    documented = set(re.findall(r"^\| `(\w+)`", section, re.M))
+    documented |= {
+        word
+        for row in re.findall(r"^\| ((?:`\w+`, )+`\w+`) \|", section, re.M)
+        for word in re.findall(r"`(\w+)`", row)
+    }
+
+    class _Entry:
+        unit_of_measurement = "bar"
+        device_class = "pressure"
+
+    sent = set(
+        _reading_of(
+            _Entry(),
+            {"current_temperature": 21.0, "temperature": 22.5},
+        )
+    )
+    # Eine `climate`-Entitaet traegt keine Einheit, ein Drucksensor keine
+    # Solltemperatur: gefragt ist, dass jedes dokumentierte Feld von
+    # *irgendeiner* Entitaet entstehen kann, nicht von jeder.
+    assert documented <= sent, f"documented but never sent: {documented - sent}"
 
 
 def test_every_stored_area_field_is_documented(spec):
