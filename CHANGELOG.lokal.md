@@ -1418,3 +1418,48 @@ Punkt, und der ist wirklich offen.
 
 **Geprüft** 389 Node-Tests, 324 Python-Tests grün (vorher 317 — sieben neue:
 fünf Unabhängigkeit, zwei Migration).
+
+## 82677b2 — Was ein Fremder findet, der das Kit einfach benutzt
+
+**Gefunden** Ein externes Review, das nicht gelesen, sondern ausprobiert
+hat: Installer laufen lassen, Provider gebaut, Conformance-Kit gefüttert.
+Drei echte Fehler, alle drei nur so zu finden.
+
+**1 — Das Conformance-Kit widersprach der Spezifikation.** `device_id` und
+`anchors` stehen im Dokument, der SDK-Baustein bietet sie an, der Prüfstand
+lehnte sie als „unknown keys" ab: ein regelkonformer Provider fiel durch
+genau die Prüfung, die ihm Sicherheit geben soll. Umgekehrt liess er
+`layer_id` durch — kennt weder die Spezifikation noch das Node-Modell, liest
+niemand: wer es setzte, bestand und sah das Feld verschwinden.
+Behoben; dazu `test_the_conformance_kit_knows_every_field_the_specification_names`,
+das Dokument, Datenmodell und Prüfstand gegeneinander hält — inklusive der
+Forderung, dass der Hub jedes dokumentierte Feld auch trägt.
+
+**2 — Der Installer gab ein Schnipsel aus, das nicht läuft.** Es endete auf
+`coordinator=coordinator`; wer keinen hat, bekam beim ersten Einfügen einen
+`NameError`. Jetzt steht der Minimalfall dort, und die Coordinator-Zeile
+daneben als das, was sie ist.
+
+**3 — Teil-Capabilities schalteten Funktionen ab.** Der Kommentar im Shim
+versprach wörtlich, dass ein vergessenes Flag nichts abschaltet — der Code
+brach es, sobald überhaupt etwas angegeben wurde (`capabilities or {...}`
+statt `{**inferred, **stated}`). Wer `{"nodes": True, "edges": True}`
+schrieb, verlor Aktionen, Historie und Symbolsatz. Behoben, zwei Tests; mit
+der alten Fassung fällt der erste um — ausprobiert.
+
+**4 — Roadmap und README zählten verschieden.** Roadmap: zwei eigene
+Provider. README: acht. Acht stimmt, und das macht das Argument stärker
+statt schwächer — acht Adapter aus einer Feder beweisen, dass die API *uns*
+passt. Steht jetzt an beiden Stellen, samt aktueller Zeilenzahlen
+(Renderer ~11.600/6 Dateien, Hub ~4.400/13 Module).
+
+**5 — „Pictures are coming" ist weg**, die Bilder sind da
+(`docs/images/haus.png`, `etage.png`). Erzeugt aus dem echten Hub und dem
+echten Renderer, also veralten sie mit dem Code statt neben ihm.
+
+**Geändert** `sdk/spatial_hub_conformance.py`, `sdk/install.py`,
+`sdk/spatial_hub_provider.py`, `examples/*/spatial_hub_provider.py`,
+`tests/test_specification.py`, `tests/test_provider_shim.py`, `README.md`,
+`ROADMAP.md`, `docs/images/` (neu).
+
+**Geprüft** 389 Node-Tests, 328 Python-Tests grün (vorher 324 — vier neue).
