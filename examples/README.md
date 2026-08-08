@@ -55,3 +55,16 @@ Zwei Websocket-Aufrufe genügen: `spatial_hub/model` und
 
 Das ist der Beleg dafür, dass der Renderer austauschbar ist — eine
 Behauptung, die man nur mit einem zweiten Renderer belegen kann.
+
+[`chatgpt_renderer/`](chatgpt_renderer/) — **und der stärkere Beleg, weil
+er nicht von uns ist.** Geschrieben von einem externen Modell, das den Hub
+nicht kannte und nur das öffentliche Modell gelesen hat: ein
+Spatial Explorer mit Etagenreitern, Geräte-Inspektor und Live-Aktualisierung.
+Auch er kommt mit `spatial_hub/model` und `spatial_hub/subscribe` aus.
+
+Der Unterschied zwischen den beiden ist der Punkt. Der zweite Renderer ist
+unser Gegenbeweis in eigener Sache; dieser hier ist der von jemand anderem.
+Und er ist in genau die Falle gelaufen, vor der
+[RENDERER.md](../docs/RENDERER.md) unter § Koordinaten warnt — nachzulesen
+in seiner eigenen README, samt der beiden anderen Fehler, die erst beim
+Laufenlassen auftauchten.

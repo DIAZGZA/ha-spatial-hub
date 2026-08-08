@@ -1,0 +1,393 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spatial Hub — Explorer</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: Canvas;
+    --panel: color-mix(in srgb, Canvas 94%, CanvasText 6%);
+    --line: color-mix(in srgb, CanvasText 20%, transparent);
+    --muted: color-mix(in srgb, CanvasText 62%, transparent);
+    --accent: #03a9f4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font: 14px/1.45 system-ui, sans-serif;
+         background: var(--bg); color: CanvasText; }
+  button, input { font: inherit; }
+  button { border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+           color: inherit; padding: 7px 11px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  input { width: 100%; border: 1px solid var(--line); border-radius: 8px;
+          background: var(--bg); color: inherit; padding: 8px 10px; }
+  .toolbar { position: sticky; top: 0; z-index: 5; display: grid;
+             grid-template-columns: minmax(220px, 1fr) minmax(180px, 1fr) auto;
+             gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line);
+             background: color-mix(in srgb, Canvas 92%, transparent); backdrop-filter: blur(12px); }
+  .toolbar button { white-space: nowrap; }
+  .status { display: flex; gap: 10px; align-items: center; padding: 7px 12px;
+            color: var(--muted); border-bottom: 1px solid var(--line); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #9e9e9e; }
+  .dot.ok { background: #43a047; }
+  .dot.bad { background: #e53935; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 310px; min-height: calc(100vh - 86px); }
+  main { min-width: 0; padding: 14px; }
+  aside { border-left: 1px solid var(--line); background: var(--panel); padding: 16px; }
+  .title { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 12px; }
+  h1, h2, h3, p { margin-top: 0; }
+  h1 { font-size: 20px; margin-bottom: 2px; }
+  .muted { color: var(--muted); }
+  .floors { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .floors button.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .canvas-wrap { position: relative; overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+  svg { display: block; width: 100%; min-width: 700px; height: min(72vh, 720px); }
+  .area { stroke: currentColor; stroke-opacity: .22; }
+  .area.filled { fill: currentColor; fill-opacity: .06; }
+  .area.outline { fill: transparent; }
+  .shape { fill: none; stroke: currentColor; stroke-opacity: .2; }
+  .edge { fill: none; stroke-linecap: round; }
+  .node { cursor: pointer; }
+  /* Fund beim Ansehen: der Ring wurde nach dem Kern gezeichnet und hat
+     ihn zugedeckt -- jedes Geraet war ein weisser Kreis, egal welcher
+     Zustand. Die Legende zeigte Farben, der Plan nicht eine. */
+  .node-ring { fill: none; stroke: Canvas; stroke-width: 3; }
+  .node-core { stroke: none; }
+  .node-label { font-size: 13px; text-anchor: middle; pointer-events: none; paint-order: stroke;
+                stroke: Canvas; stroke-width: 4px; stroke-opacity: .85; }
+  .empty { min-height: 300px; display: grid; place-items: center; color: var(--muted); }
+  /* Fund beim Ansehen: `display:grid` schlaegt das `hidden`-Attribut, also
+     blieb "Connect to a Spatial Hub to begin" quer ueber dem fertigen
+     Plan stehen. */
+  .empty[hidden] { display: none; }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+  .stats b { color: inherit; }
+  .detail-empty { color: var(--muted); }
+  .detail-title { display: flex; gap: 10px; align-items: center; }
+  .detail-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  dl { margin: 16px 0; }
+  dt { margin-top: 10px; color: var(--muted); font-size: 12px; }
+  dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+  .pill { display: inline-block; padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; }
+  pre { max-height: 220px; overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 11px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; padding-top: 10px; color: var(--muted); }
+  .legend span { display: inline-flex; gap: 6px; align-items: center; }
+  .legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  @media (max-width: 800px) {
+    .toolbar { grid-template-columns: 1fr; }
+    .layout { grid-template-columns: 1fr; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+
+<header class="toolbar">
+  <input id="url" placeholder="Home Assistant URL, e.g. http://homeassistant.local:8123" autocomplete="url">
+  <input id="token" type="password" placeholder="Long-Lived Access Token" autocomplete="off">
+  <button id="connect">Connect</button>
+</header>
+<div class="status"><i id="status-dot" class="dot"></i><span id="status">Not connected.</span></div>
+
+<div class="layout">
+  <main>
+    <div class="title">
+      <div>
+        <h1>Spatial Explorer</h1>
+        <div id="subtitle" class="muted">Independent read-only renderer</div>
+      </div>
+      <div id="stats" class="stats"></div>
+    </div>
+    <nav id="floors" class="floors" aria-label="Floors"></nav>
+    <div id="canvas-wrap" class="canvas-wrap">
+      <div id="empty" class="empty">Connect to a Spatial Hub to begin.</div>
+      <svg id="scene" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid meet" hidden></svg>
+    </div>
+    <div id="legend" class="legend"></div>
+  </main>
+  <aside id="details" aria-live="polite">
+    <div class="detail-empty">Select a node to inspect it.</div>
+  </aside>
+</div>
+
+<script type="module">
+  // This is intentionally a standalone renderer. It uses only the public
+  // read-only model contract and never imports or references the hub UI.
+  const $ = (id) => document.getElementById(id);
+  const COMMAND_MODEL = "spatial_hub/model";
+  const COMMAND_SUBSCRIBE = "spatial_hub/subscribe";
+
+  const state = {
+    socket: null,
+    nextId: 0,
+    model: null,
+    floorId: null,
+    selectedId: null,
+    pending: new Map(),
+  };
+
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[c]);
+
+  function setStatus(text, kind = "") {
+    $("status").textContent = text;
+    $("status-dot").className = `dot ${kind}`;
+  }
+
+  function command(type) {
+    return new Promise((resolve, reject) => {
+      if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
+        reject(new Error("socket is not open"));
+        return;
+      }
+      const id = ++state.nextId;
+      state.pending.set(id, { resolve, reject });
+      state.socket.send(JSON.stringify({ id, type }));
+    });
+  }
+
+  function connect() {
+    const base = $("url").value.trim().replace(/\/+$/, "");
+    const token = $("token").value;
+    if (!base || !token) {
+      setStatus("URL and token are required.", "bad");
+      return;
+    }
+    if (state.socket) state.socket.close();
+    setStatus("Connecting…");
+    const ws = base.replace(/^http/, "ws") + "/api/websocket";
+    const socket = new WebSocket(ws);
+    state.socket = socket;
+
+    socket.addEventListener("message", async (event) => {
+      let message;
+      try { message = JSON.parse(event.data); }
+      catch { setStatus("Received invalid JSON.", "bad"); return; }
+
+      if (message.type === "auth_required") {
+        socket.send(JSON.stringify({ type: "auth", access_token: token }));
+        return;
+      }
+      if (message.type === "auth_invalid") {
+        setStatus("Authentication failed.", "bad");
+        return;
+      }
+      if (message.type === "auth_ok") {
+        setStatus("Connected.", "ok");
+        try {
+          await refresh();
+          await command(COMMAND_SUBSCRIBE);
+        } catch (error) {
+          setStatus(`Unable to load model: ${error.message}`, "bad");
+        }
+        return;
+      }
+      if (message.type === "event") {
+        refresh().catch((error) => setStatus(`Refresh failed: ${error.message}`, "bad"));
+        return;
+      }
+      if (typeof message.id === "number" && state.pending.has(message.id)) {
+        const pending = state.pending.get(message.id);
+        state.pending.delete(message.id);
+        if (message.success === false) pending.reject(new Error(message.error?.message || "request failed"));
+        else pending.resolve(message.result);
+      }
+    });
+
+    socket.addEventListener("error", () => setStatus("WebSocket error.", "bad"));
+    socket.addEventListener("close", () => setStatus("Disconnected."));
+  }
+
+  async function refresh() {
+    const model = await command(COMMAND_MODEL);
+    if (!model || !Array.isArray(model.floors)) throw new Error("model is missing floors");
+    state.model = model;
+    const valid = model.floors.some((floor) => floor.id === state.floorId);
+    if (!valid) state.floorId = model.floors[0]?.id ?? null;
+    if (state.selectedId && !model.nodes.some((node) => node.id === state.selectedId)) {
+      state.selectedId = null;
+    }
+    render();
+  }
+
+  function colour(theme, group, value) {
+    const direct = theme?.[group]?.[value];
+    if (direct) return direct;
+    const fallback = theme?.fallback?.[group]?.[value];
+    if (fallback) return fallback;
+    return theme?.fallback?.[group]?.unknown || "#9e9e9e";
+  }
+
+  function floorById(model, id) {
+    return model.floors.find((floor) => floor.id === id);
+  }
+
+  // Der Ausschnitt, den diese Etage wirklich braucht.
+  //
+  // Fund beim Ansehen -- und der interessanteste von dreien: die
+  // Koordinaten wurden auf 0…1 begrenzt. Das Haus liegt dort, aber
+  // Aussenbereiche liegen absichtlich *ausserhalb*: die Terrasse hatte
+  // ein negatives y, verschwand oberhalb der Zeichenflaeche, und das
+  // Terrassenlicht wurde an die Oberkante geklemmt, wo es mitten im
+  // Esszimmer sass. Genau davor warnt `docs/RENDERER.md` unter
+  // § Koordinaten -- geschrieben, nachdem dieser Renderer schon fertig
+  // war, und das ist der beste Beleg dafuer, dass der Satz dort
+  // gebraucht wird.
+  //
+  // Statt zu klemmen wird gemessen: was auf dieser Etage liegt,
+  // bestimmt den Ausschnitt.
+  function frameOf(model, floorId) {
+    const xs = [0, 1], ys = [0, 1];
+    for (const area of model.areas || []) {
+      if (area.floor_id !== floorId || !area.position) continue;
+      const w = Number(area.size?.width || 0) / 2;
+      const h = Number(area.size?.height || 0) / 2;
+      xs.push(Number(area.position.x) - w, Number(area.position.x) + w);
+      ys.push(Number(area.position.y) - h, Number(area.position.y) + h);
+    }
+    for (const node of model.nodes || []) {
+      if (node.floor_id !== floorId || !node.position) continue;
+      xs.push(Number(node.position.x));
+      ys.push(Number(node.position.y));
+    }
+    for (const shape of model.shapes || []) {
+      if (shape.floor_id !== floorId) continue;
+      for (const point of shape.points || []) {
+        xs.push(Number(point.x));
+        ys.push(Number(point.y));
+      }
+    }
+    const clean = (list) => list.filter(Number.isFinite);
+    const pad = 0.04;
+    const minX = Math.min(...clean(xs)) - pad, maxX = Math.max(...clean(xs)) + pad;
+    const minY = Math.min(...clean(ys)) - pad, maxY = Math.max(...clean(ys)) + pad;
+    return { minX, minY, spanX: (maxX - minX) || 1, spanY: (maxY - minY) || 1 };
+  }
+
+  function place(frame, x, y) {
+    return {
+      x: ((Number(x) - frame.minX) / frame.spanX) * 1000,
+      y: ((Number(y) - frame.minY) / frame.spanY) * 700,
+    };
+  }
+
+  function position(node, frame) {
+    if (!node.position) return null;
+    const x = Number(node.position.x), y = Number(node.position.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return place(frame, x, y);
+  }
+
+  function visibleNodes(model, floorId, frame) {
+    const hidden = new Set((model.hidden?.nodes || []).map((item) => item.id));
+    return model.nodes.filter((node) =>
+      node.floor_id === floorId && !hidden.has(node.id) && position(node, frame));
+  }
+
+  function drawNode(node, theme, frame) {
+    const p = position(node, frame);
+    if (!p) return "";
+    const base = 9 * Number(theme.node_size || 1);
+    const colourValue = node.color || colour(theme, "state_colors", node.state);
+    const shape = theme.node_shape || "circle";
+    const label = theme.labels === "never" ? "" : `<text class="node-label" x="${p.x}" y="${p.y + base + 17}">${esc(node.label || node.id)}</text>`;
+    let body;
+    if (shape === "square") body = `<rect class="node-core" x="${p.x - base}" y="${p.y - base}" width="${base * 2}" height="${base * 2}" fill="${esc(colourValue)}" rx="2"/>`;
+    else if (shape === "rounded") body = `<rect class="node-core" x="${p.x - base}" y="${p.y - base}" width="${base * 2}" height="${base * 2}" fill="${esc(colourValue)}" rx="${base * .55}"/>`;
+    else body = `<circle class="node-core" cx="${p.x}" cy="${p.y}" r="${base}" fill="${esc(colourValue)}"/>`;
+    return `<g class="node" data-node="${esc(node.id)}" tabindex="0" role="button" aria-label="${esc(node.label || node.id)}"><circle class="node-ring" cx="${p.x}" cy="${p.y}" r="${base + 2}"/>${body}${label}</g>`;
+  }
+
+  function render() {
+    const model = state.model;
+    if (!model) return;
+    const theme = model.theme || {};
+    document.documentElement.style.setProperty("--accent", theme.accent || theme.fallback?.accent || "#03a9f4");
+    $("empty").hidden = true;
+    $("scene").hidden = false;
+
+    $("floors").innerHTML = model.floors.map((floor) =>
+      `<button class="${floor.id === state.floorId ? "active" : ""}" data-floor="${esc(floor.id)}">${esc(floor.name || floor.id)}</button>`
+    ).join("");
+    $("floors").querySelectorAll("button").forEach((button) => {
+      button.addEventListener("click", () => { state.floorId = button.dataset.floor; state.selectedId = null; render(); });
+    });
+
+    const floor = floorById(model, state.floorId);
+    const frame = frameOf(model, state.floorId);
+    const nodes = visibleNodes(model, state.floorId, frame);
+    const nodeIds = new Set(nodes.map((node) => node.id));
+    const edges = (model.edges || []).filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target));
+    const areas = (model.areas || []).filter((area) => area.floor_id === state.floorId && !((model.hidden?.areas || []).some((x) => x.id === area.id)));
+    const shapes = (model.shapes || []).filter((shape) => shape.floor_id === state.floorId);
+    const areaStyle = theme.room_style === "filled" ? "filled" : "outline";
+
+    const areaSvg = areas.map((area) => {
+      const w = Math.max(0, Number(area.size?.width || 0)) / frame.spanX * 1000;
+      const h = Math.max(0, Number(area.size?.height || 0)) / frame.spanY * 700;
+      const middle = place(frame, area.position?.x || 0, area.position?.y || 0);
+      const x = middle.x - w / 2;
+      const y = middle.y - h / 2;
+      return `<g><rect class="area ${areaStyle}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/><text class="node-label" x="${x + 8}" y="${y + 20}" text-anchor="start">${esc(area.name)}</text></g>`;
+    }).join("");
+
+    const shapeSvg = shapes.map((shape) => {
+      const points = (shape.points || []).map((p) => {
+        const at = place(frame, p.x, p.y);
+        return `${at.x},${at.y}`;
+      }).join(" ");
+      return points ? `<polyline class="shape" points="${esc(points)}"/>` : "";
+    }).join("");
+
+    const nodeAt = new Map(nodes.map((node) => [node.id, position(node, frame)]));
+    const edgeSvg = edges.map((edge) => {
+      const a = nodeAt.get(edge.source), b = nodeAt.get(edge.target);
+      if (!a || !b) return "";
+      const stroke = edge.color || colour(theme, "quality_colors", edge.quality);
+      const width = Math.max(1, Number(edge.width || theme.edge_width || 2));
+      const dash = edge.dashed ? ` stroke-dasharray="8 6"` : "";
+      return `<line class="edge" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${esc(stroke)}" stroke-width="${width}"${dash}/>`;
+    }).join("");
+
+    $("scene").innerHTML = `<rect x="0" y="0" width="1000" height="700" fill="${esc(theme.surface || "transparent")}"/>${areaSvg}${shapeSvg}${edgeSvg}${nodes.map((node) => drawNode(node, theme, frame)).join("")}`;
+    $("scene").querySelectorAll(".node").forEach((element) => {
+      const select = () => { state.selectedId = element.dataset.node; render(); };
+      element.addEventListener("click", select);
+      element.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(); } });
+    });
+
+    $("stats").innerHTML = `<span><b>${model.floors.length}</b> floors</span><span><b>${nodes.length}</b> nodes</span><span><b>${edges.length}</b> edges</span><span><b>${model.providers?.length || 0}</b> providers</span>`;
+    $("subtitle").textContent = `${esc(floor?.name || "No floor selected")} · read-only · model API ${esc(model.api_version ?? "?")}`;
+    renderLegend(theme);
+    renderDetails(model);
+  }
+
+  function renderLegend(theme) {
+    const words = Object.keys(theme.state_colors || {});
+    $("legend").innerHTML = words.map((word) => `<span><i style="background:${esc(colour(theme, "state_colors", word))}"></i>${esc(word)}</span>`).join("");
+  }
+
+  function renderDetails(model) {
+    const node = model.nodes.find((item) => item.id === state.selectedId);
+    if (!node) {
+      $("details").innerHTML = `<div class="detail-empty">Select a node to inspect it.</div>`;
+      return;
+    }
+    const stateColour = node.color || colour(model.theme || {}, "state_colors", node.state);
+    const floor = floorById(model, node.floor_id);
+    const area = (model.areas || []).find((item) => item.id === node.area_id);
+    $("details").innerHTML = `
+      <div class="detail-title"><i class="detail-dot" style="background:${esc(stateColour)}"></i><div><h2>${esc(node.label || node.id)}</h2><div class="muted">${esc(node.state || "unknown")}</div></div></div>
+      <dl>
+        <dt>ID</dt><dd>${esc(node.id)}</dd>
+        <dt>Floor</dt><dd>${esc(floor?.name || node.floor_id || "—")}</dd>
+        <dt>Area</dt><dd>${esc(area?.name || node.area_id || "—")}</dd>
+        <dt>Entity</dt><dd>${esc(node.entity_id || "—")}</dd>
+        <dt>Device</dt><dd>${esc(node.device_id || "—")}</dd>
+        <dt>Actions</dt><dd>${node.actions?.length ? node.actions.map((a) => `<span class="pill">${esc(a.label || a.id)}</span>`).join(" ") : "—"}</dd>
+        <dt>Position</dt><dd>${node.position ? `${Number(node.position.x).toFixed(3)}, ${Number(node.position.y).toFixed(3)}` : "—"}</dd>
+      </dl>
+      <h3>Metadata</h3>
+      <pre>${esc(JSON.stringify(node.metadata || {}, null, 2))}</pre>`;
+  }
+
+  $("connect").addEventListener("click", connect);
+</script>

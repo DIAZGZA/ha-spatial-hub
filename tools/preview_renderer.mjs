@@ -1,0 +1,99 @@
+/**
+ * Einen fremden Renderer ansehen, ohne Home Assistant zu starten.
+ *
+ * Ein Beispiel, das niemand laufen sieht, ist eine Behauptung. Hier
+ * bekommt es einen gefaelschten WebSocket vorgesetzt, der sich wie Home
+ * Assistant verhaelt -- `auth_required`, `auth_ok`, dann das Modell aus
+ * `tools/demo_house.py` -- und danach wird abfotografiert, was dabei
+ * herauskommt.
+ *
+ * Gefaelscht ist dabei nur die Leitung. Das Modell ist echt: es kommt
+ * durch den echten Hub, mit denselben Feldern, die eine Installation
+ * liefert. Was hier falsch aussieht, sieht dort auch falsch aus.
+ *
+ *     python3 tools/demo_house.py > /tmp/m.json
+ *     node tools/preview_renderer.mjs examples/chatgpt_renderer/index.html \
+ *          /tmp/m.json bild.png
+ */
+import { chromium } from "playwright";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const [page_path, model_path, out, floor] = process.argv.slice(2);
+if (!page_path || !model_path || !out) {
+  console.error("usage: preview_renderer.mjs <index.html> <model.json> <out.png>");
+  process.exit(2);
+}
+
+const model = JSON.parse(readFileSync(model_path, "utf8"));
+
+// Derselbe Weg wie in `shots.mjs`: der Browser liegt hier, und ihn
+// herunterladen zu wollen ist in einer abgeschotteten Umgebung genau
+// der Fehlschlag, den niemand debuggen will.
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROMIUM_PATH
+    || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome",
+});
+const page = await browser.newPage({ viewportSize: { width: 1440, height: 960 } });
+
+// Der gefaelschte Socket wird *vor* dem Dokument eingesetzt, sonst haette
+// der Renderer den echten schon in der Hand.
+await page.addInitScript((payload) => {
+  class FakeSocket {
+    static OPEN = 1;
+    constructor() {
+      this.readyState = 1;
+      this.listeners = {};
+      // Home Assistant meldet sich zuerst, nicht der Client.
+      setTimeout(() => this.emit({ type: "auth_required" }), 10);
+    }
+    addEventListener(kind, fn) { (this.listeners[kind] ||= []).push(fn); }
+    emit(message) {
+      for (const fn of this.listeners.message || []) {
+        fn({ data: JSON.stringify(message) });
+      }
+    }
+    send(raw) {
+      const message = JSON.parse(raw);
+      if (message.type === "auth") {
+        setTimeout(() => this.emit({ type: "auth_ok" }), 5);
+        return;
+      }
+      // Jede andere Anfrage bekommt dieselbe Antwortform wie echt.
+      const result = message.type === "spatial_hub/model" ? payload : null;
+      setTimeout(
+        () => this.emit({ id: message.id, type: "result", success: true, result }),
+        5,
+      );
+    }
+    close() { this.readyState = 3; }
+  }
+  window.WebSocket = FakeSocket;
+}, model);
+
+page.on("pageerror", (e) => console.error(`[pageerror] ${e.message}`));
+await page.goto(pathToFileURL(page_path).href);
+await page.fill("#url", "http://demo.local:8123");
+await page.fill("#token", "demo-token");
+await page.click("#connect");
+// Gewartet wird darauf, dass wirklich etwas gezeichnet ist -- nicht
+// darauf, dass ein Element "sichtbar" heisst. Eine Buehne, die unter dem
+// Falz steht, ist gezeichnet und trotzdem nicht im Bild.
+await page.waitForFunction(
+  () => document.getElementById("scene").childElementCount > 0,
+  null, { timeout: 8000 },
+);
+// Eine bestimmte Etage, falls genannt -- der Garten liegt nicht im Keller.
+if (floor) {
+  await page.click(`#floors button[data-floor="${floor}"]`);
+  await page.waitForTimeout(150);
+}
+// Ein Geraet auswaehlen, damit der Inspektor auf dem Bild etwas zeigt.
+const first = await page.$(".node");
+if (first) await first.click();
+await page.waitForTimeout(200);
+
+await page.screenshot({ path: out, fullPage: true });
+console.log(out);
+await browser.close();
