@@ -1505,3 +1505,46 @@ halten das Dokument jetzt an der Wirklichkeit fest.
 
 **Geprüft** 389 Node-Tests, 343 Python-Tests grün (vorher 328 — fünfzehn
 neue: elf SVG, drei Renderer-Vertrag, eine Registry-Zusage).
+
+## c25fe87 — Ein Renderer, der nicht von uns ist
+
+**Gefunden** ChatGPT hat einen eigenen Renderer gebaut — ohne den Hub zu
+kennen, nur aus dem öffentlichen Modell, ohne eine Zeile aus dem Panel. Zur
+Prüfung geliefert und zur Aufnahme vorgeschlagen.
+
+**Urteil: aufnehmen.** Struktur, Sicherheit und Umfang sind sauber:
+maskiert konsequent, speichert das Token nirgends, benutzt genau die zwei
+Befehle des Vertrags, filtert Ausgeblendetes, kennt keine Integration beim
+Namen, Knoten sind per Tastatur bedienbar. 380 Zeilen in einer Datei.
+
+**Sein Voll-Zip NICHT übernommen** — es stammt vom Stand mit 30
+Changelog-Einträgen, also ohne die Zusammenführung, die vier DX-Punkte, die
+Conformance-Reparaturen, `svg.py` und `RENDERER.md`. Nur die drei neuen
+Dateien wurden integriert.
+
+**Drei Fehler, die erst beim Laufenlassen auftauchten.** Er kam mit fünf
+eigenen Tests, alle grün; im ersten Bild standen trotzdem drei sichtbare
+Fehler. (1) Jedes Gerät war ein weisser Kreis — der helle Ring wurde nach
+dem farbigen Kern gezeichnet und deckte ihn zu. (2) „Connect to a Spatial
+Hub to begin" blieb über dem fertigen Plan stehen, weil `display:grid` das
+`hidden`-Attribut schlägt. (3) Die Koordinaten waren auf `0…1` geklemmt —
+die Terrasse verschwand oberhalb der Zeichenfläche, ihr Licht sass an der
+Oberkante mitten im Esszimmer.
+
+Der dritte ist der wichtigste, und nicht wegen des Fehlers: `RENDERER.md`
+warnt unter § Koordinaten wörtlich davor, und der Satz wurde geschrieben,
+*nachdem* dieser Renderer fertig war, ohne ihn zu kennen. Dass ein
+unabhängiger Entwickler genau dort hineingelaufen ist, belegt, dass der
+Vertrag gebraucht wird.
+
+**Behoben**, jede Stelle im Quelltext vermerkt; das Klemmen ersetzt durch
+einen gemessenen Ausschnitt (`frameOf`). Vier neue Tests halten die
+Reparaturen fest, einer davon prüft, dass die README ihre Lücken nennt.
+
+**Neu** `examples/chatgpt_renderer/` (index.html, README),
+`tests/test_chatgpt_renderer.py`, `tools/preview_renderer.mjs` (gefälschter
+Socket + echtes Demo-Modell → Bild), `docs/images/chatgpt_renderer.png`.
+`examples/README.md` unterscheidet jetzt beide Renderer-Beispiele.
+
+**Geprüft** 389 Node-Tests, 353 Python-Tests grün (vorher 343). Bild aus dem
+echten Demo-Modell erzeugt und angesehen.
