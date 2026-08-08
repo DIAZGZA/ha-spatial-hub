@@ -367,15 +367,26 @@ class SpatialHubProvider:
             "name": name,
             "icon": icon,
             "version": version,
-            # Not stated? Infer it from what was actually passed in, so
-            # nobody's feature is switched off by a forgotten flag.
-            "capabilities": capabilities or {
+            # Inferred from what was actually passed in, and then whatever
+            # you stated on top -- not instead of.
+            #
+            # It used to be "yours or mine, never both", and the comment
+            # here promised the opposite: nobody's feature switched off by
+            # a forgotten flag. A partial dict broke exactly that promise.
+            # Somebody who wrote {"nodes": True, "edges": True} to say
+            # "yes, both" silently lost their actions, their history and
+            # their icon set, because everything they had not mentioned
+            # fell back to the hub's off-by-default. The one thing that
+            # cannot happen to a flag you never touched is that it turns
+            # against you.
+            "capabilities": {
                 "nodes": True,
                 "edges": True,
                 "popup": True,
                 "history": history is not None,
                 "actions": action is not None,
                 "custom_icons": bool(icon_set),
+                **(capabilities or {}),
             },
             "layers": layers or [],
             "icon_set": icon_set or {},

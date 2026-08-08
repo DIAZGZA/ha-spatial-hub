@@ -57,13 +57,17 @@ Fremdes angefasst.**
 
 Zwei Zahlen, an denen das hängt:
 
-- Beide angebundenen Provider sind unsere eigenen. Powerline und
-  ESPEasy P2P, beide aus demselben Haus.
-- Der Renderer ist mit ~6.400 Zeilen größer als der gesamte Hub mit
-  ~3.700 auf fünfzehn Module. Immerhin liegt er nicht mehr in *einer*
-  Datei — Stylesheet und Geometrie sind heraus, die Klasse bleibt.
+- **Alle acht angebundenen Provider sind unsere eigenen.** Powerline,
+  ESPEasy P2P, Z-Wave, ESPHome, Zigbee, Bluetooth, Thread, Matter — die
+  Zahl ist gewachsen, das Haus ist dasselbe geblieben. Acht statt zwei
+  macht die Sache nicht besser, sondern die Frage dringender: acht
+  Adapter aus einer Feder beweisen, dass die API *uns* passt.
+- Der Renderer ist mit ~11.600 Zeilen auf sechs Dateien größer als der
+  gesamte Hub mit ~4.400 auf dreizehn Module. Immerhin liegt er nicht
+  mehr in *einer* Datei — Stylesheet, Geometrie, Zeichnung und
+  Wandgraph sind heraus, die Klasse bleibt.
 
-Zwei eigene Provider sind eine Integration. Fünf fremde sind eine
+Acht eigene Provider sind eine Integration. Fünf fremde sind eine
 Plattform. Solange nur wir selbst die API benutzen, ist sie womöglich
 unbemerkt auf unsere Denkweise zugeschnitten — **der erste fremde
 Entwickler ist der eigentliche Architekturtest**, und den hat es nie

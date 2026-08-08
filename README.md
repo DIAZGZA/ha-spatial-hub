@@ -54,14 +54,24 @@ A house of three storeys, fourteen areas and thirteen devices needs
 from a provider, the arrangement from the automatic placement. Anyone who
 wants it differently drags it there; anyone who doesn't has nothing to do.
 
-> **Pictures are coming.** The drawing is being rebuilt as a proper
-> architectural view — walls with real thickness, doors as gaps, rooms as
-> space rather than cards. Screenshots go back in when they show something
-> worth looking at. The generator is already here
-> ([`tools/demo_house.py`](tools/demo_house.py) drives a demo house through
-> the real hub, [`tools/shots.mjs`](tools/shots.mjs) lets the real renderer
-> draw it), so the pictures will show what the code does and go stale with
-> it instead of beside it.
+![The house, every storey at once](docs/images/haus.png)
+
+*Every storey at once — the only view in which a connection between two
+floors can be seen at all. The red dashes are a device that has gone
+offline, three rooms and one storey away from the adapter it hangs on.*
+
+![One storey, drawn as a floor plan](docs/images/etage.png)
+
+*One storey, drawn as a plan: masonry with real thickness, shared walls
+between neighbouring rooms, doors as gaps in the wall, the garden as a
+ring around the ground floor rather than a storey of its own.*
+
+Neither picture was taken by hand. Both are **generated**:
+[`tools/demo_house.py`](tools/demo_house.py) drives a demo house through
+the real hub, [`tools/shots.mjs`](tools/shots.mjs) lets the real renderer
+draw the result. So they show what the code does, and they go stale
+together with it rather than beside it — which is the only kind of
+screenshot worth putting in a README.
 
 ## Status
 
@@ -82,6 +92,13 @@ The hub draws your house from Home Assistant's own areas and floors, and
 for integrations without an adapter of their own it brings generic layers
 along. Anyone who wants more installs exactly the ones they need — **not
 all of them**.
+
+**All eight are ours.** That is the number to keep in mind while reading
+the list: eight adapters written by the same hand prove that the API fits
+*us*. It is not yet evidence that it fits anybody else, and until a
+provider arrives that we did not write, it cannot be. See
+[ROADMAP.md](ROADMAP.md) — that gap is the one open item we consider more
+important than any feature.
 
 | Integration | What it puts on the floor plan |
 |---|---|

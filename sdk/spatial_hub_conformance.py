@@ -52,13 +52,29 @@ _KNOWN_KEYS = {
     "capabilities", "layers", "icon_set", "panel_url", "data", "history",
     "action",
 }
+# Das Vokabular der Spezifikation, § Node und § Edge -- und nichts
+# darueber hinaus.
+#
+# Beides stand hier einmal aus dem Gedaechtnis, und beides war falsch:
+# `device_id` und `anchors` fehlten, obwohl die Spezifikation sie fuehrt
+# und der SDK-Baustein sie anbietet, also scheiterte ein voellig
+# regelkonformer Provider an genau der Pruefung, die ihm Sicherheit geben
+# soll. Und `layer_id` stand drin, obwohl es die Spezifikation nicht
+# kennt, das Node-Modell des Hubs nicht kennt und niemand es liest -- wer
+# es setzte, bestand die Pruefung und sah das Feld danach spurlos
+# verschwinden. Ein Pruefstand, der zu streng *und* zu lax ist, ist beides
+# an der falschen Stelle.
+#
+# Im Hub selbst haelt `tests/test_specification.py` die drei Fassungen --
+# Dokument, Datenmodell, Pruefstand -- gegeneinander, damit das nicht noch
+# einmal auseinanderlaufen kann.
 _NODE_KEYS = {
     "id", "label", "area_id", "floor_id", "position", "state", "icon",
-    "color", "entity_id", "actions", "metadata", "layer_id",
+    "color", "entity_id", "device_id", "actions", "anchors", "metadata",
 }
 _EDGE_KEYS = {
     "id", "source", "target", "label", "value", "quality", "color", "width",
-    "directed", "dashed", "animated", "actions", "metadata", "layer_id",
+    "directed", "dashed", "animated", "actions", "metadata",
 }
 
 

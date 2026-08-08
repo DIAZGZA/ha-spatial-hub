@@ -194,3 +194,51 @@ def test_switching_a_provider_off_stops_the_chatter(hass, hub):
     provider.async_unregister()
 
     assert coordinator.listeners == []
+
+
+def test_a_partial_capability_list_adds_to_the_inferred_one(hass):
+    """Was man nicht erwaehnt, bleibt so, wie es abgeleitet wurde.
+
+    Der Kommentar im Shim versprach das seit jeher -- "nobody's feature
+    is switched off by a forgotten flag" -- und der Code brach es, sobald
+    jemand *irgendetwas* angab: die Liste ersetzte die abgeleitete, statt
+    sie zu ergaenzen. Wer `{"nodes": True, "edges": True}` schrieb, um
+    "ja, beides" zu sagen, verlor damit stillschweigend seine Aktionen,
+    seine Historie und seinen Symbolsatz, weil alles Unerwaehnte auf die
+    Voreinstellung des Hubs fiel -- und die ist "aus".
+
+    Gefunden von jemandem, der die Bibliothek benutzt hat statt sie zu
+    lesen. Das eine Flag, das sich nicht gegen einen wenden darf, ist das,
+    das man nie angefasst hat.
+    """
+    shim.spatial_provider(
+        hass, FakeEntry(), name="Demo", data=lambda: [],
+        action=lambda node_id, action_id, payload: None,
+        icon_set={"lamp": "<svg/>"},
+        capabilities={"nodes": True, "edges": True},
+    )
+    found = hass.data[shim.DATA_PROVIDERS]["demo"]["capabilities"]
+
+    assert found["nodes"] is True
+    assert found["edges"] is True
+    # Und alles, was nicht dastand, kommt weiterhin aus dem, was
+    # tatsaechlich uebergeben wurde.
+    assert found["actions"] is True, "eine Aktion wurde uebergeben"
+    assert found["custom_icons"] is True, "ein Symbolsatz wurde uebergeben"
+    assert found["popup"] is True
+
+
+def test_what_you_state_still_wins_over_what_was_inferred(hass):
+    """Ergaenzen heisst nicht uebergehen.
+
+    Wer eine Aktion uebergibt und trotzdem `actions: False` schreibt,
+    meint das -- vielleicht ist sie noch nicht fertig. Die Ableitung ist
+    die Vorgabe, nicht das letzte Wort.
+    """
+    shim.spatial_provider(
+        hass, FakeEntry(), name="Demo", data=lambda: [],
+        action=lambda node_id, action_id, payload: None,
+        capabilities={"actions": False},
+    )
+    found = hass.data[shim.DATA_PROVIDERS]["demo"]["capabilities"]
+    assert found["actions"] is False

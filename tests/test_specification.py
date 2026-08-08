@@ -27,7 +27,8 @@ from custom_components.spatial_hub.const import (
 
 from conftest import renderer_source
 
-SPEC = Path(__file__).resolve().parents[1] / "docs" / "SPECIFICATION.md"
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = ROOT / "docs" / "SPECIFICATION.md"
 PANEL_JS = (
     Path(__file__).resolve().parents[1]
     / "custom_components" / "spatial_hub" / "www" / "spatial-hub-panel.js"
@@ -206,3 +207,90 @@ def test_every_stored_area_field_is_documented(spec):
     geometry = _AREA_KEYS - {"color", "hidden"}
     missing = {key for key in geometry if f"`{key}`" not in spec}
     assert not missing, f"stored but undocumented: {sorted(missing)}"
+
+
+def _documented_fields(section: str, until: str) -> set[str]:
+    """Die Feldnamen einer Tabelle im Dokument.
+
+    Zeilen wie ``| `source`, `target` |`` nennen zwei Felder auf einmal --
+    beide zaehlen. Und die Tabelle endet an der naechsten Ueberschrift:
+    darunter steht, was eine *Entitaet* meldet, und das sind nicht die
+    Felder des Knotens.
+    """
+    part = SPEC.read_text().split(section, 1)[1].split(until, 1)[0]
+    part = part.split("### ", 1)[0]
+    names: set[str] = set()
+    for row in re.findall(r"^\| ((?:`[a-z_]+`(?:, )?)+) \|", part, re.M):
+        names |= set(re.findall(r"`([a-z_]+)`", row))
+    return names
+
+
+def _kit_keys(name: str) -> set[str]:
+    source = (ROOT / "sdk" / "spatial_hub_conformance.py").read_text()
+    block = re.search(name + r" = \{(.*?)\}", source, re.S)
+    assert block, f"{name} nicht gefunden"
+    return set(re.findall(r'"([a-z_]+)"', block.group(1)))
+
+
+def test_the_conformance_kit_knows_every_field_the_specification_names():
+    """Drei Fassungen desselben Vokabulars, und keine darf abweichen.
+
+    Das Dokument sagt, was erlaubt ist. Das Datenmodell des Hubs liest
+    es. Der Pruefstand sagt einem fremden Entwickler, ob sein Provider
+    sich daran haelt. Laufen die auseinander, ist ausgerechnet die
+    Instanz kaputt, die Vertrauen stiften soll -- und genau das war der
+    Fall: `device_id` und `anchors` fuehrte das Dokument, der Pruefstand
+    lehnte sie ab, und ein regelkonformer Provider fiel durch. Umgekehrt
+    liess der Pruefstand `layer_id` durch, das niemand liest.
+
+    Gefunden hat das ein Aussenstehender, der das Kit einfach benutzt
+    hat. Das ist die guenstigste Art, so etwas zu erfahren, und dieser
+    Test ist der Preis dafuer, es nicht zweimal zu erfahren.
+    """
+    from custom_components.spatial_hub.models import Edge, Node
+
+    for label, section, until, keys, model in (
+        ("Node", "## § Node", "## § Edge", "_NODE_KEYS", Node),
+        ("Edge", "## § Edge", "## § Layer", "_EDGE_KEYS", Edge),
+    ):
+        documented = _documented_fields(section, until)
+        kit = _kit_keys(keys)
+        assert documented == kit, (
+            f"{label}: Dokument und Pruefstand uneins -- "
+            f"nur im Dokument {sorted(documented - kit)}, "
+            f"nur im Pruefstand {sorted(kit - documented)}"
+        )
+        # Und beides muss der Hub auch wirklich lesen: ein Feld, das
+        # dokumentiert und geprueft wird und danach verschwindet, ist die
+        # teuerste Form von gar nicht vorhanden.
+        carried = set(model.from_dict({"id": "x", "source": "a", "target": "b"}).as_dict())
+        assert documented <= carried, (
+            f"{label}: dokumentiert, aber vom Hub nicht getragen: "
+            f"{sorted(documented - carried)}"
+        )
+
+
+def test_a_provider_using_every_documented_field_passes_conformance():
+    """Der Gegenprobe-Weg: nicht Namen vergleichen, sondern es tun.
+
+    Ein Knoten mit Anker und Geraetekennung ist genau der Provider, der
+    vorher an der eigenen Pruefung gescheitert ist.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "_conformance", ROOT / "sdk" / "spatial_hub_conformance.py"
+    )
+    kit = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(kit)
+
+    node = {
+        "id": "tag-4c1f",
+        "label": "Schluesselanhaenger",
+        "device_id": "dev1",
+        "anchors": [{"id": "proxy-kueche", "weight": 0.8}],
+        "metadata": {"rssi": -61},
+    }
+    assert not sorted(set(node) - kit._NODE_KEYS), (
+        "ein Provider, der nur dokumentierte Felder setzt, muss bestehen"
+    )

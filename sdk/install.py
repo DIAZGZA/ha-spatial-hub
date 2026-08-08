@@ -91,11 +91,21 @@ NEXT_STEPS = """
         name="{domain}",
         icon="mdi:flash",
         data=lambda: ["light.kitchen"],   # your entity ids, or node() dicts
-        coordinator=coordinator,          # optional, but makes it live
     )
 
-That is the whole integration. It registers, withdraws when your entry is
-unloaded, and re-notifies the hub after every coordinator refresh.
+That is the whole integration. It registers and withdraws when your entry
+is unloaded. Paste it as it stands -- every argument above is one you
+already have.
+
+Have a DataUpdateCoordinator? Add one line, and the hub re-reads after
+every refresh instead of waiting to be told:
+
+        coordinator=coordinator,
+
+It is optional on purpose. An integration that polls on its own, or one
+that pushes, is not worse off -- it just calls notify() itself. The line
+used to stand in the snippet above, which handed anybody without a
+coordinator a NameError on their first paste.
 
 A bare entity id is a complete node -- Home Assistant already knows its
 name, area, icon and state, and the hub fills those in. Reach for node()
