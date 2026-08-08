@@ -12,8 +12,9 @@ not blank the user's floor plan.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Final
 
 from .const import (
     DEFAULT_LAYER_OPACITY,
@@ -62,6 +63,64 @@ class Position:
 
     def as_dict(self) -> dict[str, float]:
         return {"x": self.x, "y": self.y, "z": self.z}
+
+
+# A node may name at most this many anchors. Beyond a handful the extra
+# ones move the answer by less than the noise that produced them, and the
+# cap is what stops a misbehaving provider from handing the hub a list of
+# ten thousand to average on every refresh.
+MAX_ANCHORS: Final = 16
+
+
+@dataclass(slots=True)
+class Anchor:
+    """One thing a node says it is near, and how strongly.
+
+    This is the whole of the mechanism: a provider that cannot know a
+    position but *can* measure proximity says who it is near, and the hub
+    -- which is the only side that knows where anything was actually
+    placed -- turns that into a point.
+
+    ``weight`` is relative and unitless on purpose. A Bluetooth adapter
+    derives it from RSSI, a Zigbee one from LQI, a powerline one from link
+    rate; none of them has to agree with the others about what a "1" means,
+    because only the proportions within one node's own list are ever used.
+    Higher means nearer.
+    """
+
+    id: str
+    weight: float = 1.0
+
+    @classmethod
+    def from_dict(cls, data: Any) -> Anchor | None:
+        if not isinstance(data, dict):
+            return None
+        anchor_id = _str(data.get("id"))
+        if not anchor_id:
+            return None
+
+        # Absent and unreadable are not the same thing, and the difference
+        # matters more here than anywhere else in this file. Weights are
+        # *relative*: a provider handing over 0.004 and 0.001 has said
+        # "three times nearer". Quietly reading a broken weight as the
+        # default 1.0 would drop a value 250 times larger than either into
+        # that average and pin the node to whichever anchor was malformed.
+        # So a stated weight that cannot be read costs the anchor.
+        raw = data.get("weight")
+        if raw is None:
+            weight = 1.0
+        elif (weight := _float_or_none(raw)) is None:
+            return None
+
+        # Zero or negative is not "very far away", it is a bug -- and
+        # averaging with it would drag the answer somewhere nobody
+        # measured. Same for an infinity that arrived as a division.
+        if weight <= 0 or not math.isfinite(weight):
+            return None
+        return cls(id=anchor_id, weight=weight)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"id": self.id, "weight": self.weight}
 
 
 @dataclass(slots=True)
@@ -116,6 +175,11 @@ class Node:
     # state it itself. Renderers use it to open the device page.
     device_id: str | None = None
     actions: list[Action] = field(default_factory=list)
+    # "I do not know where I am, but I am near these, in this proportion."
+    # The hub turns that into a position using wherever those nodes
+    # actually sit -- which is where the *user* put them. See
+    # ``discovery.async_resolve_anchors``.
+    anchors: list[Anchor] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -140,6 +204,11 @@ class Node:
             entity_id=_str(data.get("entity_id")) or None,
             device_id=_str(data.get("device_id")) or None,
             actions=actions,
+            anchors=[
+                anchor
+                for raw in data.get("anchors") or []
+                if (anchor := Anchor.from_dict(raw)) is not None
+            ][:MAX_ANCHORS],
             metadata=dict(data.get("metadata") or {}),
         )
 
@@ -156,6 +225,7 @@ class Node:
             "entity_id": self.entity_id,
             "device_id": self.device_id,
             "actions": [action.as_dict() for action in self.actions],
+            "anchors": [anchor.as_dict() for anchor in self.anchors],
             "metadata": self.metadata,
         }
 

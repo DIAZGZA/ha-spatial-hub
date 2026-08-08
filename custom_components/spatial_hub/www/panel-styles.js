@@ -331,6 +331,17 @@ main { flex:1 1 auto; min-width:0; min-height:0;
                stroke:var(--fp-virtual-line, rgba(120,144,180,.7));
                stroke-width:1.5; vector-effect:non-scaling-stroke;
                stroke-dasharray:7 5; }
+/* Ein Einbau im Haus: gefüllt, mit durchgezogener Kante und einer zweiten
+   Linie knapp innen. Keine Schraffur — die gehört der Mauer, und ein
+   Serverschrank ist nicht gemauert. */
+.room.service { fill:var(--fp-service, rgba(120,110,190,.16));
+                stroke:var(--fp-service-line, rgba(120,110,190,.9));
+                stroke-width:2; vector-effect:non-scaling-stroke; }
+.service-inlay { fill:none; stroke:var(--fp-service-line, rgba(120,110,190,.55));
+                 stroke-width:1; vector-effect:non-scaling-stroke; }
+.service-body { fill:var(--fp-service, rgba(120,110,190,.26));
+                stroke:var(--fp-service-line, rgba(120,110,190,.7));
+                stroke-width:1; vector-effect:non-scaling-stroke; }
 /* Innenwaende. Vorher eine Andeutung, die auf einem hellen Hintergrund
    praktisch verschwand -- und damit war das Haus im Sandwich eine leere
    Platte mit Punkten darauf. Jetzt eine Wand: sichtbar, aber immer noch
@@ -917,6 +928,44 @@ select { font:inherit; padding:6px; border-radius:8px;
   stroke:var(--fp-virtual-line, rgba(120,144,180,.7));
   stroke-width:1.5; vector-effect:non-scaling-stroke; stroke-dasharray:7 5; }
 .area.virtual .area-name { top:30%; left:0; right:0; justify-content:center; }
+/* Ein Servicebereich steht *in* einem Raum und ist keiner. Deshalb keine
+   Wand und kein Bodenton, sondern ein Gehäuse: durchgezogener Rand, ein
+   deutlich anderer Farbton als der Raum darunter, und eine zweite Linie
+   knapp innen — genau das, was eine Bauzeichnung für einen Einbau tut.
+   Ein Raumrahmen würde sagen „hier hört der Raum auf", und das ist die
+   eine Aussage, die hier falsch wäre. */
+.area.service { border-style:solid; border-width:2px;
+                border-color:var(--fp-service-line, rgba(120,110,190,.85));
+                background:var(--fp-service, rgba(120,110,190,.14));
+                border-radius:3px;
+                box-shadow:inset 0 0 0 2px var(--card-background-color,#fff),
+                           inset 0 0 0 3px var(--fp-service-line, rgba(120,110,190,.45)); }
+.area.service .area-name { font-weight:600; }
+/* Das Kärtchen beim Verweilen. Fest im Fenster positioniert und nicht im
+   Grundriss: Es soll nicht mitzoomen, nicht mitscrollen und nicht hinter
+   der nächsten Etage verschwinden. Ohne Zeigerereignisse — ein Tooltip,
+   der den Zeiger abfängt, schließt sich in dem Moment wieder, in dem man
+   ihn erreicht. */
+.peek { position:fixed; z-index:60; pointer-events:none;
+        background:var(--card-background-color,#fff);
+        color:var(--primary-text-color,#212121);
+        border-radius:10px; padding:8px 10px; min-width:120px;
+        box-shadow:0 4px 18px rgba(0,0,0,.22);
+        font-size:13px; line-height:1.35; }
+.peek-head { font-weight:600; margin-bottom:4px; }
+.peek-rows { border-collapse:collapse; }
+.peek-rows th { text-align:left; font-weight:400; padding:1px 10px 1px 0;
+                color:var(--secondary-text-color,#727272);
+                white-space:nowrap; }
+.peek-rows td { text-align:right; font-variant-numeric:tabular-nums;
+                white-space:nowrap; }
+.peek-state { margin:4px 0 0; color:var(--secondary-text-color,#727272); }
+/* Die Zeile der Linien-Legende: das Muster links, der Satz rechts.
+   Dieselbe Zeichnung wie im Plan — eine Legende, die etwas anderes zeigt
+   als das Bild, ist schlimmer als keine. */
+.key-row { display:flex; align-items:center; gap:10px; margin:4px 0;
+           font-size:13px; }
+.key-line { width:60px; height:12px; flex:0 0 60px; overflow:visible; }
 /* Die Ablage steht bewusst außerhalb des Grundrisses: was hier liegt,
    hat noch keinen Platz im Haus, und einer im Raster wäre eine Behauptung. */
 /* Das Ablagefach als Ziel: waehrend ein Geraet darueber haengt, sagt es

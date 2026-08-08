@@ -287,6 +287,12 @@ class Provider:
             if kind == "edge":
                 item.source = f"{self.id}:{item.source}"
                 item.target = f"{self.id}:{item.target}"
+            # Anchors name the provider's own nodes, in the provider's own
+            # ids -- so they are namespaced with everything else. A provider
+            # cannot anchor to somebody else's node, which is deliberate:
+            # it has no way to know that node still exists next refresh.
+            for anchor in getattr(item, "anchors", ()):
+                anchor.id = f"{self.id}:{anchor.id}"
             layer_id = str(raw.get("layer_id") or "") or self.default_layer_id
             item.metadata = {**item.metadata, "layer_id": layer_id,
                              "provider_id": self.id}

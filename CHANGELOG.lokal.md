@@ -639,3 +639,698 @@ genau den Kartenrahmen festschrieben, sind auf den neuen Vertrag
 umgeschrieben; vier neue: kein Kartenrand mehr, Knopf vorhanden, Browser
 hat das letzte Wort, Vollbild ist randlos. Screenshot geprüft: der
 Grundriss steht von Kante zu Kante.
+
+---
+
+## (Hash folgt) — Wer nicht weiß, wo er ist, darf sagen, wonach er nah ist
+
+**Gefunden** „kannst du bitte das bluetooth teil so bauen, das es die
+Entfernungen auf der Karte in die Berechnung der Signalstärke einbaut, um
+den genauen Ort zu lokalisieren?"
+
+**Ursache** Der Provider-Vertrag ist einseitig, und das ist gut so: Ein
+Adapter erfährt nie, wohin der Nutzer einen Knoten gezogen hat. Genau das
+bräuchte er aber, um zwischen zwei Empfängern zu rechnen. Übrig blieben
+drei schlechte Wege — Koordinaten ein zweites Mal im Adapter pflegen, dem
+Adapter die Geometrie durchreichen, oder es lassen.
+
+**Behoben** Ein vierter: Der Knoten sagt die *Beziehung*, der Hub löst die
+*Geometrie* auf. Neues Feld `anchors` — eine Liste aus `{id, weight}` — und
+`discovery.async_resolve_anchors()` setzt den Knoten auf den gewichteten
+Schwerpunkt seiner Anker, dort wo sie tatsächlich liegen.
+
+Gewichte sind relativ und einheitenlos; verglichen wird nur innerhalb einer
+Liste. Damit nennt der Mechanismus weder ein Funkprotokoll noch eine
+Integration: Signalstärke, Linkqualität, Durchsatz und Hop-Zahl passen
+gleich gut hinein. Der Hub rechnet reine Geometrie und weiß nicht, dass es
+Funk war.
+
+Schwerpunkt und nicht Kreisschnitt: Bei drei verrauschten Radien schneiden
+sich die Kreise oft gar nicht, und eine Ausgleichsrechnung wirft die
+Antwort dann bei vier dB Änderung durchs halbe Haus.
+
+Drei Regeln, in dieser Reihenfolge: Eine Position vom Nutzer schlägt Anker
+immer. Anker lösen sich nur gegen Knoten auf, die selbst eine Position
+haben — ein geankerter Knoten ist kein gültiger Anker, damit sind Zyklen
+ausgeschlossen. Löst sich keiner auf, behält der Knoten seine Platzierung.
+
+**Geändert** `models.py` (`Anchor`, `MAX_ANCHORS = 16`, `Node.anchors` in
+`from_dict`/`as_dict`), `discovery.py` (`async_resolve_anchors`),
+`hub.py` (Aufruf nach `_apply_node_layout`, weil erst dort die
+Nutzeranordnung steht), `registry.py` (Anker-IDs werden mit-namespaced),
+`const.py` (`CURRENT_SDK_VERSION` 4 → 5), `sdk/spatial_hub_provider.py`
+(`node(anchors=…)`, neuer `anchor()`-Builder, `SDK_VERSION` 5) und
+`sdk/spatial_hub_conformance.py`. Specification 1.0 → **1.1** mit neuem
+Kapitel `§ Anchor`; `tests/test_specification.py` kennt das Kapitel.
+
+**Geprüft** Ende zu Ende gegen eine Nachbildung: Ein Tag bei −62 dBm
+(Empfänger @ 0.20/0.20) und −75 dBm (@ 0.80/0.60) landet auf
+(0.34, 0.29) — 77 % Richtung des lauteren, wie erwartet. Selbst gezogen
+gewinnt die Nutzerposition und die Anker schweigen. Gewicht 0, negativ,
+`inf`, unlesbar sowie leere ID werden verworfen; Kappung greift bei 16 von
+50. Die Prüfungen aus `test_specification.py` (elf Kapitel, Header-Versionen,
+Node-Felder, Außenrand) und `test_community.py`
+(`test_the_directory_stays_documentation`) sind mit ihrer eigenen Logik
+nachgestellt und grün — nach Abzug der Prosa steht keines der Wörter
+`rssi`, `lqi`, `dbm`, `bluetooth`, `zigbee`, `powerline`, `esphome`,
+`thread`, `matter` im Hub-Kern.
+
+**Nicht geprüft** Die Suite selbst lief nicht: In dieser Umgebung sind
+weder `pytest` noch `homeassistant` installiert. Node-Tests und die
+übrigen Python-Tests stehen aus, ebenso jede Prüfung gegen eine laufende
+Instanz. Der Renderer ist unverändert — der Hub liefert eine gewöhnliche
+`position`, das Panel zeichnet sie also schon; ein Unschärfe-Hof aus
+`metadata.anchor_spread` ist **nicht** gebaut.
+
+---
+
+## (Hash folgt) — Einpassen ist keine Zoomstufe, die man verbieten darf
+
+**Gefunden** „in der Sandwichansicht wird der Browser so groß, dass es
+nicht ins Bild passt — nur im Haus-Modus, bei den anderen haben wir das
+schon gefixt."
+
+**Ursache** `_fitToScreen` rechnet den nötigen Faktor aus und klemmte ihn
+dann auf `ZOOM.min = 0.4`. Das Haus ist hochkant: vier Etagen ergeben
+912 × 1630, also Seitenverhältnis 0,56. Nachgerechnet für echte
+Fenstergrößen brauchte es 0,24 bis 0,35 — und bekam 0,4. Auf 1280 × 620
+stand die Zeichnung damit anderthalbmal zu groß im Fenster.
+
+Auf dem Telefon fiel es nie auf: dort ist die Zeichnung schmal, das
+Einpassen landet bei 0,9 und lief nie gegen die Grenze. Die Einzeletage
+(Seitenverhältnis 1,6) ebenso wenig — deshalb war nur die Hausansicht
+betroffen.
+
+`ZOOM.min` soll den Nutzer davon abhalten, den Grundriss zu einem Punkt
+zu schrumpfen. Auf ein berechnetes Einpassen angewandt, misst dieselbe
+Zahl nicht mehr die Lesbarkeit, sondern erzwingt einen Ausschnitt.
+
+**Behoben** `_fitToScreen` klemmt nur noch nach oben und merkt sich das
+Ergebnis als `_fitZoom`. Neu ist `_zoomFloor` — die kleinere von
+`ZOOM.min` und dem eingepassten Wert —, und daran hängen sowohl `_zoomBy`
+als auch das Pinch-Zoom. Damit bleibt die Schutzgrenze überall dort
+stehen, wo sie bisher wirkte, und gibt genau dort nach, wo sie die
+angeforderte Ansicht verboten hat. Wer hineinzoomt, kommt auch wieder
+ganz heraus.
+
+**Geändert** `www/spatial-hub-panel.js`: `_fitToScreen`, `_zoomBy`,
+`_onTouchMove`, neuer Getter `_zoomFloor`.
+
+**Geprüft** Nachgerechnet für 1920×900, 1600×780, 1440×700, 1280×620,
+1100×560, 800×520 und 390×700: vorher passte die Hausansicht auf keiner
+Desktop-Größe, jetzt auf allen. Die Einzeletage ist an jeder Größe
+unverändert, weil ihr Einpassfaktor überall über 0,4 liegt; auf dem
+Telefon bleibt der Boden 0,4.
+
+**Nicht geprüft** Kein Syntaxlauf über die Datei — in dieser Umgebung ist
+keine JavaScript-Laufzeit installiert (weder Node noch Deno). Ebenso
+ungeprüft im Browser: dass das Fenster nach dem Einpassen auch wirklich
+zentriert steht.
+
+---
+
+## (Hash folgt) — Die Seite gehört dem Nutzer, nicht der Reiterleiste
+
+**Gefunden** „wenn die Legende ausgeklappt ist, geht das Bild random an
+den Anfang hoch, ohne dass man was anklicken kann; fällt aber nur im Haus
+auf, da man dort runterscrollen muss, um die Legende zu sehen."
+
+**Ursache** `_revealCurrentTab()` läuft bei jedem Render und rief
+`tab.scrollIntoView({ block: "nearest", inline: "nearest" })`. Das schiebt
+**jeden** scrollbaren Vorfahren, die Seite eingeschlossen — `block` ist
+genau die Achse, die dem Nutzer gehört.
+
+Gemeint war nie die Seite. Die Absicht steht im Docstring der Funktion:
+Die Reiterleiste ist eine scrollende Zeile, und der gewählte Reiter soll
+darin sichtbar bleiben. Das ist die *waagerechte* Achse, und `.tabs` ist
+mit `overflow-x:auto` selbst das scrollende Element.
+
+Warum es nur im Hausmodus auffiel: Dort ist die Zeichnung hoch und die
+Legende liegt unter der Falz. Man scrollt hinunter, irgendein Provider
+meldet neue Daten, es wird neu gezeichnet — und die Seite springt zurück.
+„Random" ist es, weil der Takt von den Providern kommt und nicht von einer
+Eingabe. Mit fünf frisch installierten Adaptern, die alle 30 bis 60
+Sekunden melden, entsprechend häufig.
+
+**Behoben** Die Leiste wird selbst geschoben: `strip.scrollLeft` wird auf
+die linke oder rechte Kante des Reiters gesetzt, und nur dann, wenn er
+wirklich außerhalb liegt. Kein `scrollIntoView` mehr, damit kein
+Vorfahre mehr mitscrollen kann.
+
+**Geändert** `www/spatial-hub-panel.js`: `_revealCurrentTab`.
+
+**Geprüft** 366 Node-Tests grün. Der alte Test schrieb
+`{block:"nearest", inline:"nearest"}` als Vertrag fest und ist auf den
+neuen umgeschrieben: rechts draußen schiebt die Leiste genau so weit, dass
+der Reiter hineinpasst, links draußen an seine linke Kante, und ein schon
+sichtbarer Reiter bewegt gar nichts. Dazu ein neuer Test, der den
+eigentlichen Fehler bewacht — `scrollIntoView` wird nicht mehr gerufen,
+und im gesamten Renderer steht kein `scrollIntoView({ block: …` mehr.
+
+**Nicht geprüft** Im Browser gegen eine laufende Instanz.
+
+---
+
+## (Hash folgt) — Die Wolken kleben ans Dach, statt darüber zu schweben
+
+**Gefunden** „da ist viel zu viel Abstand zu den Wolken, die Wolken
+sollten direkt über dem obersten Geschoss sein." Dazu die ältere
+Vorgabe: „Die Wolken sollten sehr flach sein, die Icons können dort ja
+nebeneinander sein. Das Haus sollte 65 % bekommen, Wolken 20."
+
+**Ursache** Zwei Abstände addierten sich, ohne dass einer davon davon
+wusste. Eine Wolkenebene bekam erstens einen ganzen Etagenplatz im
+Stapel (`index * gapOf(depth)`) und wurde zweitens aus diesem Platz
+heraus noch einmal nach oben gehoben (`planeLift` = eine halbe
+Etagentiefe plus 130 Einheiten). Zwischen Dachkante und Wolkenkante lagen
+damit rund 345 Einheiten Nichts — mehr als ein ganzes Stockwerk tief ist.
+
+Und sie war so tief wie ein Stockwerk. Eine Ebene, die dieselbe Fläche,
+dieselbe Flucht und dieselbe Tiefe hat wie ein Geschoss, *ist* im Bild
+ein Geschoss — nur ohne Wände.
+
+Beides ließ sich mit der alten Rechnung nicht beheben: `index * gap`
+setzt voraus, dass jede Ebene gleich tief ist und jeder Abstand gleich
+groß. Sobald eine Ebene flacher wird, müssen Abstände sich aufsummieren
+statt sich zu multiplizieren.
+
+**Behoben** Neu `rowsOf(floors, depth)` in `panel-geometry.js`: es legt
+jede Ebene einzeln ab und liefert `[{ top, depth }]` plus die Bildhöhe.
+Eine Wolkenebene ist `CLOUD_FLAT` = 0,26 einer Stockwerkstiefe tief, und
+über dem Dach steht `SKY_AIR` = eine halbe Stockwerkstiefe Luft — mehr
+als zwischen zwei Geschossen, damit sie nicht als Speicher gelesen wird,
+aber keine leere Etage mehr.
+
+Die 65 % sind eine **Untergrenze**, keine Zielgröße, und funktionieren
+wie `HOUSE_SHARE` in der Breite: Reicht der Anteil des Hauses nicht, wird
+nicht das Haus größer gezeichnet — es ist so tief, wie sein Grundriss es
+macht —, sondern alles andere rückt zusammen: Ränder, Luft und die
+Wolkenebenen. Ein Haus mit sechs Stockwerken liegt ohnehin bei 66,8 % und
+wird nicht angefasst.
+
+Dazu die Wolke selbst: Sie wurde in ihren Kasten *gezogen*
+(`preserveAspectRatio` gab es hier nie, die Matrix bildete 100×60 auf die
+Kastenkanten ab). Auf einer flachen Ebene wäre daraus ein Streifen von
+sieben zu eins geworden — ein Fleck, kein Zeichen. Jetzt behält sie ihr
+Verhältnis und steht mittig in dem, was ihr gehört; mehrere nebeneinander
+sind damit mehrere Wolken und nicht eine lange.
+
+**Geändert** `www/panel-geometry.js`: `planeLift` und `skyOf` entfallen,
+neu `rowsOf`, `CLOUD_FLAT`, `SKY_AIR`, `STACK_HOUSE_SHARE`;
+`projectOnto` und `stackHeight` rechnen darüber.
+`www/panel-markup.js`: die Wolkenmatrix passt sich ein, statt zu ziehen.
+`www/spatial-hub-panel.js`: `_planeLift` entfällt (war ohnehin ungenutzt).
+
+**Geprüft** 368 Node-Tests grün. Zwei alte Tests schrieben genau das
+fest, was gemeldet wurde — „nur der Himmel schwebt" (`planeLift > 0`) und
+„die Wolken schweben frei über dem Dach" (mehr als 300 Einheiten
+Abstand); beide sind auf den neuen Vertrag umgeschrieben und messen jetzt
+von Kante zu Kante statt von Mitte zu Mitte. Neu dazu: die Wolkenebene
+ist weniger als halb so tief wie ein Stockwerk, die Luft über dem Dach
+ist größer als zwischen zwei Geschossen und kleiner als ein Stockwerk,
+das Haus bekommt bei 1, 2, 3 und 6 Stockwerken mindestens 65 % der
+Bildhöhe, und die Wolkenmatrix ist in beiden Achsen gleich skaliert.
+
+Am Testhaus (Keller, EG, OG, virtuelle Ebene) nachgerechnet: Bildhöhe
+1154 statt vorher 1630, Haus 65,0 %, Wolkenebene samt Luft darunter
+14,0 % — unter der Obergrenze von 20 %.
+
+**Nicht geprüft** Im Browser gegen eine laufende Instanz. Das gerenderte
+HTML ist aus dem echten Panel erzeugt und angesehen worden, aber nicht in
+Home Assistant selbst.
+
+---
+
+## (Hash folgt) — Ein Spalt zwischen den Etagen, keine leere Etage
+
+**Gefunden** Nachgefasst zum Eintrag darüber: „die Etagen viel näher
+zusammen, es sollten zwischen den Etagen maximal 30 Pixel Luft sein! Die
+Wolken sollen nicht so winzig sein, aber halt flach bleiben — flache
+Wolken, die nicht 1/5 vom Bild einnehmen."
+
+**Ursache** Zwei Sachen, die der erste Durchgang nicht getroffen hat.
+
+Erstens stand der Etagenabstand als **Ganghöhe** in `STACK.gap` — 340,
+also Etagentiefe *plus* Zwischenraum in einer Zahl. Wer sie las, musste
+erst 250 abziehen, um zu wissen, wovon die Rede war, und die 90 Einheiten,
+die dabei herauskamen, hat nie jemand als Größe angesehen und beurteilt.
+Genau deshalb standen sie so lange auf dem Dreifachen dessen, was eine
+gesprengte Axonometrie zeigt.
+
+Zweitens war die Wolke **zu klein geraten, weil sie richtig eingepasst
+wurde**. Der Eintrag darüber hat sie streng verhältnistreu in ihren
+Kasten gelegt, damit sie auf der flachen Ebene kein Streifen wird. Auf
+einer Ebene von einem Viertel Stockwerkstiefe heißt verhältnistreu aber:
+so hoch wie der flache Kasten und nur ein Drittel so breit — die Wolke
+verliert sich in der Fläche, die ihr gehört. Eine richtige Regel, die den
+falschen Fall trifft.
+
+**Behoben** `STACK.gap` wird zu `STACK.air` = **30**: der Zwischenraum
+selbst, nicht seine Summe mit etwas anderem. `gapOf` entfällt damit.
+Über dem Dach steht `SKY_AIR` = das Doppelte davon — der Spalt im Stapel
+sagt „noch dasselbe Haus", und das soll über dem Dach nicht stehen.
+
+Die Wolkenebene wird von 0,26 auf **0,4** einer Stockwerkstiefe angehoben:
+deutlich flacher als ein Geschoss, aber wieder eine Fläche, auf der etwas
+liegen kann. Und die Wolke darf ihren Kasten wieder ausnutzen — bis zum
+`STRETCH` = 2,5-fachen ihres Vorlagenverhältnisses. Eine Grenze statt
+einer Regel: kein Streifen von sieben zu eins, aber auch kein Fleck in
+der Ecke.
+
+Dazu neu `STACK_SKY_SHARE` = 0,2 als **Obergrenze** für die Wolkenzone.
+Sie ist nötig, weil die 65 % des Hauses und das Fünftel der Wolken nicht
+dasselbe sagen: Ein Bungalow unter einer Wolkenebene erfüllt die 65 %
+mühelos, und die Wolke belegte trotzdem 21,1 % — es ist ja nichts sonst
+da, was Platz bräuchte. Die beiden Zusagen streiten nicht miteinander:
+Wolken schmaler zu machen hebt den Anteil des Hauses, die zweite kann die
+erste also nicht kaputtmachen.
+
+**Geändert** `www/panel-geometry.js`: `STACK.gap` → `STACK.air`, `gapOf`
+entfällt, `CLOUD_FLAT` 0,26 → 0,4, `SKY_AIR` 0,5 (Stockwerkstiefen) → 2
+(Etagenabstände), neu `STACK_SKY_SHARE`; `rowsOf` trennt Wolkenzone von
+Rand und hält beide Grenzen. `www/panel-markup.js`: die Wolkenmatrix
+begrenzt die Verzerrung, statt sie zu verbieten.
+
+**Geprüft** 369 Node-Tests grün. Der Test „many storeys get more drawing"
+verglich den Etagenschritt mit einer hingeschriebenen 300, obwohl ein
+Stockwerk 250 tief ist — er misst die Tiefe jetzt selbst und prüft
+zusätzlich die 30 als Obergrenze. Der Wolkentest fordert nicht mehr
+strenge Verhältnistreue, sondern beide Grenzen: höchstens 2,5-fach
+gezogen, aber mehr als 1,2-fach, sonst lässt sie ihren Kasten leer. Neu
+dazu, dass die Wolkenzone bei 1, 2, 3 und 6 Stockwerken unter einem
+Fünftel bleibt.
+
+Nachgerechnet über die Hausgrößen (je mit einer Wolkenebene):
+
+| Stockwerke | Bildhöhe | Haus | Wolkenzone | Luft zwischen Etagen |
+|---|---|---|---|---|
+| 1 | 379 | 65,9 % | 20,0 % | — |
+| 2 | 769 | 65,0 % | 19,0 % | 27,4 |
+| 3 | 1075 | 69,8 % | 14,9 % | 30,0 |
+| 4 | 1355 | 73,8 % | 11,8 % | 30,0 |
+| 6 | 1915 | 78,3 % | 8,4 % | 30,0 |
+
+Am Testhaus: Bildhöhe 1075 statt 1154 im Eintrag darüber und 1630 vorher.
+
+**Nicht geprüft** Im Browser gegen eine laufende Instanz.
+
+---
+
+## (Hash folgt) — „Ohne Etage" ist kein Stockwerk
+
+**Gefunden** Letzter offener Punkt der Liste: „‚ohne Ebene' sollte kein
+Stockwerk sein, dass wir ein Zimmer angezeigt wird!"
+
+**Ursache** Der Hub sammelt Bereiche ohne Etage auf einer eigenen Etage
+`_unassigned` und markiert sie (`unassigned: true`) — richtig so, das ist
+die einzige Stelle, an der sie überhaupt sichtbar werden. Der Renderer hat
+sie dann aber ans Ende des Stapels gestellt, und dort war sie eine Aussage
+über das Haus: ein Geschoss unter dem Keller, mit Bodenplatte, Außenwand
+und Etagennamen, in dem ein Zimmer liegt. „Ohne Etage" heißt aber, dass
+niemand weiß, wo der Raum hingehört — das ist keine Antwort auf die Frage,
+wie das Haus aussieht.
+
+**Behoben** `_stackFloors` lässt sie weg. Damit verschwinden auch ihre
+Geräte aus der Zeichnung — `_visibleNodes` zeigt im Haus nur, was auf
+einer gezeigten Etage steht.
+
+Und genau das wäre der schlimmere Fehler gewesen: weder auf dem Plan noch
+darunter, sondern weg. Deshalb neu `_homelessNodes` — „alles, was in
+*dieser* Ansicht keinen Platz hat". Zwei Sorten in einer Ablage: Geräte
+ganz ohne Etage, und im Haus zusätzlich Geräte auf einer Etage, die die
+Zeichnung nicht zeigt. In der Einzelansicht gilt nur die erste Sorte; dort
+*ist* die gezeigte Etage die Antwort, und was auf einer anderen steht, ist
+nicht heimatlos, sondern woanders.
+
+Verloren geht nichts: Die Etage behält ihren eigenen Reiter, in der
+Einzelansicht steht der Hinweis, wo man es geradezieht (in Home Assistant,
+nicht hier), und die Geräte stehen in der Ablage.
+
+**Geändert** `www/spatial-hub-panel.js`: `_stackFloors`, neu
+`_homelessNodes`, `_trayHtml` nimmt es. `docs/SPECIFICATION.md`: neuer
+normativer Satz im Kapitel *Sandwich*.
+
+**Geprüft** 372 Node-Tests grün. Der Test „the storey for roomless areas
+stays at the bottom of the stack" hielt genau das Gegenteil fest und ist
+ersetzt: die Etage ist nicht im Stapel, ihr Name steht nicht in der
+Zeichnung, und sie ist trotzdem noch in `_floors` — verschwunden wäre
+schlimmer als falsch einsortiert. Dazu neu, dass ihre Geräte in der
+Ablage landen und in der Einzelansicht *nicht*.
+
+**Nicht geprüft** Im Browser gegen eine laufende Instanz.
+
+---
+
+## (Hash folgt) — Ein Bild rechnet den Rahmen einmal aus, nicht 1191-mal
+
+**Gefunden** Beim Durchsehen nach totem Code und Optimierungspotenzial,
+nicht durch eine Beschwerde. Gemessen an einem Haus mit drei Stockwerken,
+18 Räumen, 60 Geräten und einer Wolkenebene.
+
+**Ursache** `_frame` und `_widestFloor` sind Getter, und `_widestFloor`
+ruft `frameOf` für **jede** Etage auf, was wiederum **jeden** Bereich
+liest. `_project` fragt beide — je Punkt. Gezählt je Bild:
+
+| Getter | Aufrufe | Zeit |
+|---|---|---|
+| `_widestFloor` | 1191 | 11,5 ms |
+| `_frame` | 795 | 11,1 ms |
+| `_stackDepth` | 396 | 9,4 ms |
+| `_nameGutter` | 396 | 1,2 ms |
+
+(Die Zeiten überlappen sich — `_frame` ruft `_widestFloor`, `_stackDepth`
+ruft beide.) Alle 1191 Aufrufe liefern dasselbe: Die Frage „wie weit
+reicht das Haus" hat während eines Bildes genau eine Antwort.
+
+Dazu kam eine Regression aus dem Eintrag über den Wolken: `projectOnto`
+rief seit `rowsOf` den ganzen Stapel je Punkt durch. Bei 395 Projektionen
+je Bild sind das nur 0,3 ms — gemessen, nicht geschätzt —, aber es ist
+Arbeit, die niemand braucht.
+
+**Behoben** Ein Platz, der genau so lange gilt, wie gezeichnet wird:
+`_drawing(make)` öffnet ihn, `_once(key, make)` benutzt ihn, `_stackHtml`
+und `_stageHtml` sind Hüllen um `_stackBody`/`_stageBody`.
+
+Bewusst **kein** Zwischenspeicher über die Zeit hinweg. Wer einen Garten
+nach hinten zieht, ändert genau die Zahl, die dort stünde — ein Wert, der
+ein Bild überlebt, wäre beim Ziehen einen Zug hinterher, und das ist ein
+schlimmerer Fehler als eine langsame Zeichnung. Nachgesehen, dass in
+`_stackBody` und `_stageBody` keine einzige Zuweisung an `this._…` steht:
+Zeichnen ändert nichts, also kann der Platz nicht veralten.
+
+`stackRows` in der Geometrie merkt sich zusätzlich den letzten Stapel —
+verglichen wird die Liste selbst und nicht ihr Inhalt, weil ein tiefer
+Vergleich je Punkt teurer wäre als die Rechnung.
+
+**Geändert** `www/spatial-hub-panel.js`: neu `_drawing`, `_once`,
+`_stackBody`, `_stageBody`; `_frame`, `_widestFloor`, `_stackFloors`,
+`_stackDepth`, `_nameGutter` gehen durch den Platz.
+`www/panel-geometry.js`: neu `stackRows` und `ONE_PLANE`.
+`www/panel-plan.js`: `otherEnd` entfernt — exportiert, nirgends benutzt,
+das einzige wirklich tote Stück im ganzen Frontend.
+
+**Geprüft** 372 Node-Tests grün. Neu zwei Tests, die beide Richtungen
+festhalten: `_stackHtml()` liefert Zeichen für Zeichen dasselbe wie
+`_stackBody()` (dieselbe Zeichnung ohne Platz), und ein Bereich, der
+zwischen zwei Abfragen verschoben wird, vergrößert den Rahmen sofort.
+
+**Zeit je Bild: 22,8 ms → 6,3 ms.** Ausgabe unverändert (152 884 Zeichen),
+`_widestFloor` von 1191 auf 2 Aufrufe.
+
+**Nicht geprüft** Im Browser gegen eine laufende Instanz. Die Messung
+läuft unter Node ohne DOM; im Browser kommt das Einhängen des Markups
+hinzu, das hier fehlt.
+
+---
+
+## (Hash folgt) — Der Rahmen misst den Körper, aber der Körper hat keine Höhe
+
+**Gefunden** „Die 3D-Ansicht: der Frame, in dem der Renderer läuft, ist
+einfach viel zu groß, er skaliert immer falsch! Nur die Breite passt, aber
+die Legende ist immer aus dem Bild, man muss runterscrollen — aber
+runterscrollen ist reinzoomen, alles für die Katz."
+
+**Ursache** `_sizeFrame` rechnet so:
+
+```
+used = body.scrollHeight - viewport.offsetHeight
+room = body.clientHeight - used
+```
+
+Das ist richtig — solange der Körper eine Höhe **hat**. Er hängt an einer
+Kette aus `height:100%` (`:host` → `.app` → `.body { flex:1 }`). Steht
+darüber irgendwo ein Behälter ohne feste Höhe, löst sich die Kette auf:
+Der Körper ist dann so hoch wie sein Inhalt, `scrollHeight` gleich
+`clientHeight` — und `room` ergibt genau die Höhe, die der Ausschnitt
+schon hatte. Ein **Festpunkt**: Die Zahl bestätigt sich selbst und wird
+nie kleiner.
+
+Der Ausschnitt ist dann so hoch, wie die Zeichnung breit ist, mal ihrem
+Seitenverhältnis — bei der Hausansicht rund 0,95. Auf einem 1400 Pixel
+breiten Panel sind das 1330 Pixel Höhe. Deshalb passte genau die Breite
+und sonst nichts, und deshalb stand die Legende unter dem Fensterrand.
+
+Dass Runterscrollen zoomt, ist kein zweiter Fehler, sondern die Folge:
+Das Rad zoomt über dem Plan (und nur dort — das ist richtig so), aber wenn
+der Plan höher ist als das Fenster, ist „über dem Plan" überall.
+
+**Behoben** Eine zweite Messung, die nicht davon abhängt, dass ein
+Vorfahr eine Höhe hat: `_roomOnScreen` nimmt `window.innerHeight`, zieht
+die Oberkante des Ausschnitts ab (die hängt nicht von seiner eigenen Höhe
+ab) und dazu alles, was darunter stehen bleiben muss — gemessen als
+Unterkante des Körpers minus Unterkante des Ausschnitts, also Hinweise,
+Ablage und Legende samt Abständen. Es gilt der kleinere der beiden Werte.
+
+Dazu als **Deckel** statt als Vorschlag: `max-height` neben `height`. Der
+Ausschnitt steht mit `flex:1 1 auto` in einer Spalte, die selbst wächst —
+eine gesetzte Höhe ist dort nur der Ausgangswert, und freier Platz im
+Elter schiebt ihn wieder darüber hinaus.
+
+**Geändert** `www/spatial-hub-panel.js`: `_sizeFrame`, neu
+`_roomOnScreen`.
+
+**Geprüft** 373 Node-Tests grün. Neu ein Test mit beiden Fällen an
+denselben Zahlen: Bei aufgelöster Kette lieferte die alte Rechnung 1400
+Pixel in einem 800 Pixel hohen Fenster, jetzt sind es 580 — genug, dass
+die 120 Pixel Legende darunter noch hineinpassen. Im gesunden Fall sagen
+beide Messungen dieselben 580; das Fenster ist dort nur die zweite
+Meinung und ändert nichts.
+
+**Nicht geprüft** Im Browser gegen eine laufende Instanz — und das ist
+hier mehr als die übliche Einschränkung. Die Ursache ist aus dem
+Quelltext hergeleitet und passt Punkt für Punkt auf das Gemeldete, aber
+welcher Behälter in Home Assistant die Höhenkette aufgibt, ist nicht
+nachgesehen. Die Änderung kann den Ausschnitt nur verkleinern, nie
+vergrößern, und ist im gesunden Fall nachweislich wirkungslos — sie ist
+damit auch dann sicher, wenn die Ursache eine andere ist.
+
+---
+
+## (Hash folgt) — Verbindungen, die man lesen kann
+
+**Gefunden** „Die Verbindungslinien sehen absolut unbrauchbar aus! Das
+‚Gebogen‘ der Linien funktioniert nicht richtig."
+
+**Ursache** Vier Fehler auf einmal, und einer davon stand als Versprechen
+im Kommentar der Funktion.
+
+1. **Die Linie lag unter dem Knoten.** Sie lief von Mitte zu Mitte, und
+   ein Punkt hat einen Radius — Anfang und Ende verschwanden darunter, die
+   Pfeilspitze einer gerichteten Kante gleich mit.
+2. **Die Woelbung war ein fester Anteil der Länge** (0,14). Quer durch den
+   Grundriss holte eine Kante damit weit aus und lief durch drei fremde
+   Zimmer; eine kurze blieb fast gerade. Genau verkehrt herum.
+3. **Zwei Kanten desselben Paares bogen sich gleich** und lagen exakt
+   übereinander. Der Kommentar dort sagte wörtlich „damit zwei Kanten
+   zwischen demselben Paar unterscheidbar bleiben“ — das war nicht wahr.
+4. **Die Normale wurde in Rahmenkoordinaten gebildet.** Ist die Bühne
+   breiter als hoch — der Normalfall, das Haus ist 1,6 zu 1 —, steht die
+   Wölbung nicht senkrecht auf der Linie, sondern schief.
+
+Dazu in der **Hausansicht**: Dort gab es die Einstellung überhaupt nicht.
+Jede Verbindung war eine Gerade, auch die zwischen zwei Stockwerken — und
+gerade die schneidet quer durch alles, was dazwischen liegt. Gerichtete
+Kanten hatten dort keine Pfeilspitze (der Marker stand nur in der flachen
+Bühne), und eine ausgewählte Kante sah aus wie jede andere.
+
+**Behoben** Neu `edgePath` und `lanesOf` in `panel-geometry.js` — rein,
+ohne Panel, prüfbar.
+
+`edgePath` rechnet durchgehend in dem Raum, in dem beide Achsen gleich
+lang sind (`squash`), und rechnet erst das Ergebnis zurück. Damit stimmen
+Senkrechte, Länge und Abstand vom Knoten — alle drei sind Aussagen über
+das Bild und nicht über die Koordinaten. Die Enden werden entlang der
+**Tangente** zurückgenommen, nicht geradeaus: Bei einer stark gebogenen
+Kante hinge das Ende sonst neben dem Knoten. Die Wölbung ist gedeckelt
+(120 Einheiten), also für kurze Kanten eine Andeutung und für lange keine
+Ausfahrt.
+
+`lanesOf` gibt jeder Kante eine Spur: eine allein bekommt 0, zwei bekommen
+−½ und +½, drei bekommen −1, 0, +1. Das Vorzeichen richtet sich nach einer
+festen Reihenfolge des Paares und nicht nach Quelle und Ziel —
+gegenläufige Kanten zeigen in entgegengesetzte Richtungen, ihre Normalen
+also auch, und ohne den Wechsel lägen A→B und B→A wieder aufeinander.
+
+Die Hausansicht benutzt dasselbe, kennt jetzt die Einstellung, bekommt die
+Pfeilspitze (`ARROW_MARKER`, einmal für beide Ansichten) und zeigt eine
+ausgewählte Kante als solche. Eine Verbindung **zwischen** zwei
+Stockwerken ist immer gebogen, auch wenn „gerade“ eingestellt ist: Der
+Bogen läuft an den Etagen vorbei statt hindurch, und das ist die einzige
+Linie, bei der die Einstellung mit der Lesbarkeit kollidiert.
+
+**Geändert** `www/panel-geometry.js`: neu `EDGE`, `lanesOf`, `edgePath`.
+`www/spatial-hub-panel.js`: `_edgeHtml` und die Kanten der Hausansicht
+gehen darüber, neu `_stageSquash` und `ARROW_MARKER`.
+
+**Geprüft** 376 Node-Tests grün. Zwei alte Tests schrieben genau das
+Gemeldete fest (Endpunkte in der Knotenmitte, `<line>` statt Pfad) und
+sind auf den neuen Vertrag umgeschrieben. Neu vier Tests: beide Enden
+gleich weit vom Knoten weg, drei Kanten desselben Paares auf drei Wegen
+und die beiden Bögen auf verschiedenen Seiten (gemessen im Bild, nicht
+relativ zur Kante — sonst dreht sich mit der Gegenrichtung auch die
+Seitenangabe), die Wölbung einer 4000 Einheiten langen Kante unter dem
+Deckel, und die Wölbung senkrecht auf dem Schirm bei einer Bühne von 2:1.
+
+**Nicht geprüft** Im Browser gegen eine laufende Instanz.
+
+---
+
+## (Hash folgt) — „Service (lokal)“: ein Ding im Raum, das keiner ist
+
+**Gefunden** „Unter Bereiche: Raum, Garten/Außenbereich und Virtuell — wir
+brauchen Virtuell Cloud und Service Lokal! Das WLAN oder ein 3D-Drucker
+kann ein Gerät sein, also eine Zusammenfassung eines Raumes, die dann als
+Gerät auf der Karte angezeigt wird. Wenn ich einen Raum habe, z. B.
+Ender3Pro, dann soll dieser Raum als Raum im Raum einzurichten sein. Wie
+auch ein Homeserver: Das ist ein so großer Bereich, der ist zwar in einem
+Raum, hat aber einen eigenen Raum."
+
+**Ursache** Der Katalog hatte drei Arten, und keine davon passte. Ein
+Heimserver ist kein `virtual` — die Cloud liegt nirgends im Haus, und er
+liegt an einer sehr bestimmten Stelle darin. Er ist aber auch kein
+`indoor`: Ein Raum ist ein Ort, an dem man ist, und alle Regeln, die
+daraus folgen, sind hier falsch. Vor allem diese — **zwei Zimmer dürfen
+sich nicht überlappen**. Der Drucker steht in der Werkstatt, überlappt sie
+also per Definition, und die Leitplanke im Editor hätte genau das
+verhindert.
+
+**Behoben** Vierte Art `service`. Was sie von `indoor` unterscheidet, ist
+nicht Kosmetik, sondern jede einzelne Regel:
+
+- Sie **darf** ihren Raum überlappen — das ist der Zweck. Nur aus dem Haus
+  darf sie nicht, sonst stünde der Drucker im Garten.
+- Sie bekommt **keine Mauer**, sondern ein Gehäuse: geschlossene Kontur,
+  eine zweite Linie knapp innen, und im Stapel etwas Höhe. Mauerwerk sagt
+  „hier hört der Raum auf“, und das ist bei einem Einbau die eine Aussage,
+  die nicht stimmt.
+- Sie wird **nach** dem Raum gezeichnet, in dem sie steht — in beiden
+  Ansichten und im Stapel auch gegen die Tiefensortierung. Sonst übermalt
+  der Raum sie mit seinem eigenen Boden.
+- Ohne eigene Position landet sie **nicht** auf dem Zimmerraster
+  (`_service_cell`): Der Hub weiß nicht, in welchem Raum sie steht, und
+  ein Rasterplatz wäre eine Behauptung, die den Zimmern Fläche wegnimmt.
+  Stattdessen ein kleiner Kasten in der Mitte — sichtbar als „noch nicht
+  eingeordnet“, und einen Zug von richtig.
+
+Die Zusammenfassung, um die es geht, fällt dabei von selbst ab:
+`_areaAt` nimmt schon immer den **kleinsten** Bereich, der einen Punkt
+enthält. Ein Gerät, das auf den Drucker gezogen wird, landet damit beim
+Drucker und nicht im Zimmer darum.
+
+Und die beiden Namen heißen jetzt, was sie sind: **Service (lokal)** und
+**Virtuell (Cloud)**.
+
+**Geändert** `const.py` (`AreaKind.SERVICE`, Aliasse), `hub.py`
+(`_resolve_area_kinds` lässt sie in Ruhe und markiert sie),
+`discovery.py` (`_service_cell`), `www/panel-geometry.js` (`AREA_KIND`,
+`roomFits`), `www/panel-markup.js` (Gehäuse statt Mauer),
+`www/panel-styles.js`, `www/spatial-hub-panel.js` (Auswahl, Kontextmenü,
+Zeichenreihenfolge), `docs/SPECIFICATION.md` § Area Type.
+
+**Geprüft** 381 Node-Tests grün, davon fünf neue: der Drucker darf in
+seine Werkstatt und nicht in den Garten, zwei Zimmer dürfen sich weiterhin
+nicht überlappen, er wird in beiden Ansichten nach dem Raum gezeichnet, er
+bekommt Gehäuse statt Mauer (und das Zimmer daneben weiterhin seine
+Mauer), ein Punkt auf ihm gehört ihm, und die Auswahl nennt beide Arten
+beim neuen Namen.
+
+**Nicht geprüft** Die Python-Tests — hier ist kein `pytest` und kein
+`homeassistant` installiert. Die Zusicherungen von
+`tests/test_specification.py` habe ich von Hand nachgerechnet: Alle vier
+Arten stehen im Kapitel, die Tabelle verspricht keine fünfte, und kein
+Alias verdeckt eine echte Art. Ebenso ungeprüft: im Browser gegen eine
+laufende Instanz.
+
+---
+
+## (Hash folgt) — Eine Sekunde verweilen, und das Gerät sagt, was es misst
+
+**Gefunden** „Wichtig wäre mir, wenn man mit der Maus über ein Icon
+hovert und dort 1 Sekunde verweilt, dass man die Hauptentität angezeigt
+bekommt — bei einem TPMS-Sensor Luftdruck und Temperatur, bei einem
+HK-Ventil die Raumtemperatur und die eingestellte Temperatur."
+
+**Ursache** Die Daten waren da (`entities` am Node), aber unbrauchbar:
+Jeder Eintrag trug nur `entity_id`, `name` und `state`. Ohne Einheit und
+Messgröße ist `"2.4"` eine Zahl und keine Angabe — daraus lässt sich weder
+`2,4 bar` machen noch entscheiden, ob dieser Wert oder der daneben der
+interessantere ist. Und bei einem Heizkörper steht im `state` ohnehin nur
+`heat`; die beiden Zahlen, um die es geht, stehen in den Attributen.
+
+**Behoben** Der Hub liefert je Entität zusätzlich `unit` und
+`device_class`, und bei `climate` die beiden Temperaturen als `current`
+und `target`. Das ist keine Kenntnis einer Integration: `climate` ist eine
+Domäne von Home Assistant, und jedes Ventil jedes Herstellers meldet es so.
+
+Die Auswahl trifft der Renderer, und zwar nach **`device_class`** und
+niemals nach einem Namen. `READING_RANK` ist eine Aussage darüber, wofür
+man ein Gerät ansieht: was es *misst*, bevor was es *über sich selbst*
+meldet. Niemand fährt mit der Maus über einen Reifendrucksensor, um die
+Batterie zu sehen. Ein Renderer, der auf `"tpms"` prüfte, wäre dieselbe
+Regelverletzung wie ein Hub, der eine Integration kennt — eine Ebene
+tiefer.
+
+Die Sekunde ist **Verweilen und nicht Überfahren**: Ein Tooltip, der beim
+Durchwischen aufgeht, ist ein Flackern. Ein Ruck von weniger als sechs
+Pixeln setzt die Sekunde *nicht* zurück, sonst geht sie bei zittriger Hand
+nie zu Ende. Auf dem Telefon gibt es das nicht — ein Finger, der eine
+Sekunde liegen bleibt, meint „gedrückt halten", und das ist vergeben.
+
+Das Kärtchen wird **eingehängt, nicht gerendert**. Ein `_render()` für
+einen Tooltip baut den ganzen Grundriss neu auf, während die Maus darauf
+steht: Der Knoten unter dem Zeiger wäre ein anderes Element, und das
+Kärtchen ginge im selben Moment wieder zu, in dem es aufgeht. Nach einem
+echten Render wird es wieder hereingesetzt, damit ein Provider, der im
+Hintergrund meldet, niemandem den Tooltip wegnimmt.
+
+**Geändert** `discovery.py` (`_reading_of`), `www/panel-markup.js`
+(`READING_RANK`, `readingsOf`, `readingText`, `hoverCardHtml`),
+`www/spatial-hub-panel.js` (`_onPeekMove`, `_openPeek`, `_closePeek`,
+`_renderPeek`, `_nodeUnder`), `www/panel-styles.js`,
+`docs/SPECIFICATION.md` § Node.
+
+**Geprüft** 389 Node-Tests grün, davon sechs neue: der Reifendrucksensor
+zeigt Druck vor Batterie und die Firmware gar nicht, das Ventil zeigt Soll
+und Ist statt `heat`, `23.500000000000004` wird zu `23,5 °C`, ein Gerät
+ohne Messwerte bekommt kein leeres Kärtchen, zwei Pixel Zittern setzen die
+Sekunde nicht zurück, und auf dem Telefon passiert gar nichts.
+
+---
+
+## (Hash folgt) — Strichstärke 1…15, und eine Legende, die die Linien erklärt
+
+**Gefunden** „Man muss auch die Verbindungsliniendicke von 1 Pixel bis 15
+Pixel einstellen können, und in der Legende sollte auch irgendwas stehen,
+wie die Linien was zu bedeuten haben."
+
+**Ursache** Die Stärke stand als `edge.width || 2` im Markup — eine
+Konstante mitten in einem Template, ohne Einstellung. Und die Legende
+erklärte Ebenen und Provider, also *wer* zeichnet. Was gezeichnet wird,
+stand nirgends: Eine Verbindung trägt vier Aussagen (Farbe, Strichart,
+Pfeil, Stärke), und keine davon ist selbsterklärend. Eine gestrichelte
+Linie hat schon jeder für „kaputt" gehalten; sie heißt „geschätzt".
+
+**Behoben** Neu `theme.edge_width`, 1 bis 15, mit Regler im Theme-Dialog.
+Untergrenze 1 und nicht 0 — dieselbe Überlegung wie bei `house_weight`:
+Eine gespeicherte Null löscht die Verbindungen aus dem Bild und lässt
+einen Plan zurück, der kaputt aussieht, mit dem Regler, der es getan hat,
+drei Dialoge entfernt. Geklemmt wird an drei Stellen (Websocket, Theme,
+Renderer), weil ein alter gespeicherter Wert keinen der drei Wege nimmt.
+Eine Kante, die ihre eigene `width` mitbringt, behält sie.
+
+Die Legende bekommt einen Abschnitt **Verbindungen** — gezeichnet mit
+demselben SVG wie im Plan und mit den Farben aus dem Theme, nicht mit
+hingeschriebenen. Eine Legende, die andere Farben zeigt als die Zeichnung,
+ist schlimmer als keine.
+
+**Geändert** `theme.py`, `websocket.py`, `www/panel-geometry.js`
+(`edgeWidth`), `www/spatial-hub-panel.js` (Regler, `_edgeLegendHtml`),
+`www/panel-styles.js`, `docs/SPECIFICATION.md` § Theme.
+
+**Geprüft** 389 Node-Tests grün, davon zwei neue: die Spanne hält 0 auf 1
+und 99 auf 15 und einen Text auf die Voreinstellung, eine Kante mit
+eigener Breite behält sie, der Regler steht mit `min=1 max=15` im Dialog,
+und die Legende nennt alle vier Aussagen mit den Farben des Themes.
+
+**Nicht geprüft** Beide Einträge: im Browser gegen eine laufende Instanz,
+und die Python-Tests — hier ist kein `pytest` installiert.

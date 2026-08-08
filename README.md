@@ -89,6 +89,10 @@ all of them**.
 | **[ha-espeasy-p2p](https://github.com/Chance-Konstruktion/ha-espeasy-p2p)** | ESPEasy P2P mesh: which unit reported last before it drops out |
 | **[ha-spatial-zwave](https://github.com/Chance-Konstruktion/ha-spatial-zwave)** | Z-Wave mesh: controller, every node in its room, edges by signal strength |
 | **[ha-spatial-esphome](https://github.com/Chance-Konstruktion/ha-spatial-esphome)** | ESPHome boards as *one* point per board instead of one per entity |
+| **[ha-spatial-zigbee](https://github.com/Chance-Konstruktion/ha-spatial-zigbee)** | Zigbee mesh from the neighbour tables: routers, end devices, edges by LQI |
+| **[ha-spatial-bluetooth](https://github.com/Chance-Konstruktion/ha-spatial-bluetooth)** | Which proxy hears which device, and how loudly — room-level localisation |
+| **[ha-spatial-thread](https://github.com/Chance-Konstruktion/ha-spatial-thread)** | Thread border routers and the networks they serve — two clusters means two networks |
+| **[ha-spatial-matter](https://github.com/Chance-Konstruktion/ha-spatial-matter)** | Matter nodes, and which bridge a dozen of them go dark with |
 
 Individual ESPHome entities are on the plan without an adapter too — that
 is what the generic layer is for, see

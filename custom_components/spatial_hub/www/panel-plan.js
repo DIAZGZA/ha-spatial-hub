@@ -77,10 +77,6 @@ const wallsAt = (plan, cornerId) =>
     (wall) => wall.from === cornerId || wall.to === cornerId,
   );
 
-/** Das andere Ende. */
-const otherEnd = (wall, cornerId) =>
-  wall.from === cornerId ? wall.to : wall.from;
-
 // ── Aus Kaesten wird ein Graph ────────────────────────────
 
 /** Der Grundriss einer Etage, aus ihren Raeumen gebaut.
@@ -443,7 +439,6 @@ export {
   addCorner,
   addWall,
   wallsAt,
-  otherEnd,
   planOf,
   planarize,
   facesOf,

@@ -35,6 +35,7 @@ import {
   metresDeep,
   metre,
   houseWeight,
+  edgeWidth,
   snapReach,
   frameOf,
   spanY,
@@ -42,6 +43,9 @@ import {
   yFrame,
   inFrame,
   inFrameY,
+  EDGE,
+  lanesOf,
+  edgePath,
   RECTANGLE,
   shapeOf,
   hasShape,
@@ -66,7 +70,6 @@ import {
   sideName,
   STAIR_WORDS,
   isStairs,
-  planeLift,
   depthOf,
   projectOnto,
   stackHeight,
@@ -103,6 +106,8 @@ import {
   openingHandlesHtml,
   doorsHtml,
   sparklineHtml,
+  readingsOf,
+  hoverCardHtml,
   escapeHtml,
 } from "./panel-markup.js";
 
@@ -144,6 +149,21 @@ const MASONRY_PATTERN = `<defs>
     <rect class="masonry-ground" x="0" y="0" width="7" height="7"/>
     <line class="masonry-line" x1="0" y1="0" x2="0" y2="7"/>
   </pattern>
+</defs>`;
+
+/** Die Pfeilspitze einer gerichteten Verbindung.
+ *
+ *  Einmal, fuer beide Ansichten. Sie stand nur in der flachen Buehne, und
+ *  damit war eine gerichtete Kante in der Hausansicht nicht als gerichtet
+ *  zu erkennen -- dieselben Daten, zwei Aussagen. Zwei SVG stehen nie
+ *  gleichzeitig im Dokument (entweder Etage oder Haus), also kollidiert
+ *  die Kennung nicht mit sich selbst.
+ */
+const ARROW_MARKER = `<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+          markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/>
+  </marker>
 </defs>`;
 
 // How far the camera may be pushed in either direction. Beyond this a plan
@@ -629,8 +649,48 @@ class SpatialHubPanel extends HTMLElement {
    *  Wer im Obergeschoss zeichnet, sieht dieselbe Flaeche wie unten und
    *  kann Raeume darin an der Aussenwand des Hauses ausrichten.
    */
+  /** Ein Zeichenvorgang, waehrenddessen sich nichts aendert.
+   *
+   *  `_frame` und `_widestFloor` lesen jedes Mal jeden Bereich jeder
+   *  Etage, und `_project` fragt beide -- je Punkt. An einem Haus mit
+   *  drei Stockwerken, achtzehn Raeumen und sechzig Geraeten gemessen:
+   *  1191 Aufrufe von `_widestFloor` je Bild und 795 von `_frame`,
+   *  zusammen der groesste Posten eines Bildes von 22 Millisekunden. Alle
+   *  liefern dasselbe -- die Frage "wie weit reicht das Haus" hat
+   *  waehrend eines Bildes genau eine Antwort.
+   *
+   *  Bewusst *kein* Zwischenspeicher ueber die Zeit hinweg. Wer einen
+   *  Garten nach hinten zieht, aendert genau die Zahl, die hier steht;
+   *  ein Wert, der ein Bild ueberlebt, waere beim Ziehen einen Zug
+   *  hinterher, und das ist ein schlimmerer Fehler als eine langsame
+   *  Zeichnung. Der Platz gilt nur, solange gezeichnet wird -- und
+   *  Zeichnen aendert nichts.
+   *
+   *  Verschachtelt gilt der aeussere Vorgang weiter: `_stageHtml` ruft
+   *  `_stackHtml`, und zwei Plaetze uebereinander waeren einer zu viel.
+   */
+  _drawing(make) {
+    const outer = this.__pass;
+    this.__pass = outer || new Map();
+    try {
+      return make();
+    } finally {
+      this.__pass = outer;
+    }
+  }
+
+  /** Einmal ausrechnen, solange ein Bild laeuft. Ausserhalb: jedes Mal
+   *  neu, denn dann weiss niemand, ob sich etwas geaendert hat. */
+  _once(key, make) {
+    const pass = this.__pass;
+    if (!pass) return make();
+    if (!pass.has(key)) pass.set(key, make());
+    return pass.get(key);
+  }
+
   get _frame() {
-    return frameOf(this._widestFloor || this._floor, this._model.areas);
+    return this._once("frame", () =>
+      frameOf(this._widestFloor || this._floor, this._model.areas));
   }
 
   /** In the stack every storey shares one window, or they would not line
@@ -643,20 +703,22 @@ class SpatialHubPanel extends HTMLElement {
    *  narrow apron, which crops the garden out of its own picture.
    */
   get _widestFloor() {
-    let widest = null;
-    let span = 0;
-    for (const floor of this._floors) {
-      const frame = frameOf(floor, this._model.areas);
-      // Die groessere der beiden Spannen entscheidet: ein Grundstueck,
-      // das nur nach hinten reicht, macht die Etage genauso "weit" wie
-      // eines, das nur nach rechts reicht.
-      const reach = Math.max(frame.span, spanY(frame));
-      if (reach > span) {
-        span = reach;
-        widest = floor;
+    return this._once("widest", () => {
+      let widest = null;
+      let span = 0;
+      for (const floor of this._floors) {
+        const frame = frameOf(floor, this._model.areas);
+        // Die groessere der beiden Spannen entscheidet: ein Grundstueck,
+        // das nur nach hinten reicht, macht die Etage genauso "weit" wie
+        // eines, das nur nach rechts reicht.
+        const reach = Math.max(frame.span, spanY(frame));
+        if (reach > span) {
+          span = reach;
+          widest = floor;
+        }
       }
-    }
-    return widest;
+      return widest;
+    });
   }
 
   /** Does this area appear in the stacked house view?
@@ -718,32 +780,36 @@ class SpatialHubPanel extends HTMLElement {
 
   /** Floors bottom-up in the model; drawn top-down, like a section.
    *
-   *  The storey for rooms with no floor is not a storey and must not be
-   *  reversed into the attic: it stays at the bottom, where "everything
-   *  else" belongs.
+   *  Ohne die Etage fuer alles, was auf keiner steht. Sie stand lange
+   *  unten im Stapel, und dort war sie eine Aussage ueber das Haus: ein
+   *  Geschoss unter dem Keller, mit Bodenplatte, Aussenwand und
+   *  Etagennamen, in dem ein Zimmer liegt. Genau das ist sie nicht --
+   *  „ohne Etage" heisst, dass niemand weiss, wo der Raum hingehoert, und
+   *  das ist keine Antwort auf die Frage, wie das Haus aussieht.
+   *
+   *  Verloren geht dabei nichts: Die Etage behaelt ihren eigenen Reiter,
+   *  ihre Geraete stehen in der Ablage unter der Zeichnung (siehe
+   *  `_homelessNodes`), und in der Einzelansicht sagt ein Hinweis, wo man
+   *  es geradezieht -- in Home Assistant und nicht hier.
    */
   get _stackFloors() {
-    // Die Einzelansicht ist ein Stapel aus einer Etage. Damit gilt jede
-    // Entscheidung, die `_oneStorey` schon trifft -- kein Etagenrand,
-    // keine Bodenplatte, der Name klein oben links -- ohne dass sie hier
-    // ein zweites Mal getroffen werden muesste.
-    if (this._solo) return [this._floor];
-    const floors = this._floors.filter((floor) => this._inSandwich(floor));
-    const real = floors.filter(
-      (floor) => !floor.unassigned && !floor.virtual,
-    ).reverse();
-    // Sky first, whatever order Home Assistant gave it. A cloud plane
-    // that inherits its position from a floor list ends up between two
-    // storeys, and the internet is not on the first floor.
-    return [
-      ...floors.filter((floor) => floor.virtual && !floor.unassigned),
-      ...real,
-      ...floors.filter((floor) => floor.unassigned),
-    ];
-  }
-
-  _planeLift(floorIndex) {
-    return planeLift(this._stackFloors[floorIndex], this._stackDepth);
+    return this._once("floors", () => {
+      // Die Einzelansicht ist ein Stapel aus einer Etage. Damit gilt jede
+      // Entscheidung, die `_oneStorey` schon trifft -- kein Etagenrand,
+      // keine Bodenplatte, der Name klein oben links -- ohne dass sie hier
+      // ein zweites Mal getroffen werden muesste.
+      if (this._solo) return [this._floor];
+      const floors = this._floors.filter(
+        (floor) => this._inSandwich(floor) && !floor.unassigned,
+      );
+      // Sky first, whatever order Home Assistant gave it. A cloud plane
+      // that inherits its position from a floor list ends up between two
+      // storeys, and the internet is not on the first floor.
+      return [
+        ...floors.filter((floor) => floor.virtual),
+        ...floors.filter((floor) => !floor.virtual).reverse(),
+      ];
+    });
   }
 
   /** Wie tief die Zeichnung ist. Aus dem Haus gerechnet, damit ein Zimmer,
@@ -756,11 +822,8 @@ class SpatialHubPanel extends HTMLElement {
     // Etagen, waere das Bild in x nach dem Haus und in y nach dem
     // Stockwerk bemessen -- und ein quadratisches Zimmer je nach Reiter
     // verschieden hoch.
-    return depthOf(
-      this._frame,
-      this._widestFloor || this._floor,
-      this._flat,
-    );
+    return this._once("depth", () =>
+      depthOf(this._frame, this._widestFloor || this._floor, this._flat));
   }
 
   /** Wo ein Punkt einer Etage im Bild landet. Die Rechnung steht in
@@ -831,13 +894,15 @@ class SpatialHubPanel extends HTMLElement {
     // einer Etage. Wer in einer wohnt, hat bisher ein Drittel des Bildes
     // an eine Spalte verloren, in der ein einziges Wort steht.
     if (this._oneStorey) return STACK.pad;
-    const longest = Math.max(
-      0,
-      ...this._stackFloors.map((floor) => String(floor.name || "").length),
-    );
-    // 30px Schriftgroesse, Grossbuchstaben, plus Sperrung -- und die 34,
-    // um die der Name von der Plattenkante wegrueckt.
-    return Math.max(STACK.margin, longest * 23 + 34 + STACK.pad);
+    return this._once("gutter", () => {
+      const longest = Math.max(
+        0,
+        ...this._stackFloors.map((floor) => String(floor.name || "").length),
+      );
+      // 30px Schriftgroesse, Grossbuchstaben, plus Sperrung -- und die 34,
+      // um die der Name von der Plattenkante wegrueckt.
+      return Math.max(STACK.margin, longest * 23 + 34 + STACK.pad);
+    });
   }
 
   /** Steht hier nur ein Stockwerk? Dann ist die Zeichnung ein Grundriss
@@ -938,6 +1003,32 @@ class SpatialHubPanel extends HTMLElement {
     );
   }
 
+  /** Alles, was in *dieser* Ansicht keinen Platz hat.
+   *
+   *  Zwei Sorten, und beide gehoeren in dieselbe Ablage: Geraete, die auf
+   *  keiner Etage stehen, und -- nur im Haus -- Geraete auf einer Etage,
+   *  die die Zeichnung nicht zeigt. Seit die Etage „ohne Etage" kein
+   *  Stockwerk mehr ist, waeren ihre Geraete sonst genau das, was die
+   *  Ablage verhindern soll: nicht auf dem Plan, nicht darunter, einfach
+   *  weg.
+   *
+   *  In der Einzelansicht bleibt es bei der ersten Sorte. Dort *ist* die
+   *  gezeigte Etage die Antwort, und was auf einer anderen steht, ist
+   *  nicht heimatlos, sondern woanders.
+   */
+  get _homelessNodes() {
+    const model = this._model;
+    if (!model) return [];
+    if (!this._stacked) return this._floorlessNodes;
+    const shown = new Set(this._stackFloors.map((floor) => floor.id));
+    const hidden = this._hiddenProviders;
+    return model.nodes.filter(
+      (node) =>
+        !hidden.has(this._providerOf(node.id)) &&
+        (!node.floor_id || !shown.has(node.floor_id)),
+    );
+  }
+
   get _visibleEdges() {
     const model = this._model;
     if (!model) return [];
@@ -1003,6 +1094,13 @@ class SpatialHubPanel extends HTMLElement {
     root.addEventListener("wheel", (event) => {
       if (this._inViewport(event)) this._onWheel(event);
     }, { passive: false });
+    // Verweilen, nicht ueberfahren. Ein Tooltip, der beim Durchwischen
+    // aufgeht, ist ein Flackern -- eine Sekunde Stillstand ist eine
+    // Absicht. `pointermove` und nicht `mouseenter`, weil die Knoten im
+    // Haus SVG-Gruppen sind und im Editor HTML-Kaesten: Ein Ereignis, das
+    // an der Wurzel haengt, gilt fuer beide.
+    root.addEventListener("pointermove", (event) => this._onPeekMove(event));
+    root.addEventListener("pointerleave", () => this._closePeek());
     root.addEventListener("touchstart", (event) => this._onTouchStart(event),
                           { passive: true });
     root.addEventListener("touchmove", (event) => this._onTouchMove(event),
@@ -1077,6 +1175,10 @@ class SpatialHubPanel extends HTMLElement {
       this._applyCamera();
     }
     this._revealCurrentTab();
+    // Das Kaertchen wieder herein: `innerHTML` hat es gerade entfernt, und
+    // ein Provider, der im Hintergrund meldet, soll niemandem den Tooltip
+    // unter dem Zeiger wegnehmen.
+    this._renderPeek();
   }
 
   /** Keep the storey you are on where you can see it.
@@ -1087,8 +1189,28 @@ class SpatialHubPanel extends HTMLElement {
    */
   _revealCurrentTab() {
     const tab = this._root.querySelector(".tab.on");
-    if (!tab || !tab.scrollIntoView) return;
-    tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!tab) return;
+    const strip = tab.parentElement;
+    if (!strip || strip.scrollWidth === undefined) return;
+
+    // Die Leiste selbst schieben, nicht `scrollIntoView` bitten.
+    //
+    // `scrollIntoView` scrollt *jeden* scrollbaren Vorfahren, die Seite
+    // eingeschlossen -- und das hier lief bei jedem Render. Im Hausmodus
+    // ist die Zeichnung hoch, die Legende liegt darunter: Man scrollte
+    // hinunter, die naechste Datenaktualisierung zeichnete neu, und die
+    // Seite sprang zurueck nach oben. Ohne Klick, ohne erkennbaren Anlass,
+    // und mit jedem zusaetzlichen Provider oefter -- jeder meldet in
+    // seinem eigenen Takt.
+    //
+    // Gemeint war immer nur die eine Achse, in der die Leiste ueberhaupt
+    // scrollt. Also genau die, und nichts sonst.
+    const left = tab.offsetLeft;
+    const right = left + tab.offsetWidth;
+    const view = strip.scrollLeft;
+    const width = strip.clientWidth;
+    if (left < view) strip.scrollLeft = left;
+    else if (right > view + width) strip.scrollLeft = right - width;
   }
 
   // ── Vollbild und das Legendenblatt ──────────────────────
@@ -1288,9 +1410,24 @@ class SpatialHubPanel extends HTMLElement {
   }
 
   /** Zoom about a point, so what is under the cursor stays under it. */
+  /** Wie weit herausgezoomt werden darf.
+   *
+   *  `ZOOM.min` haelt den Nutzer davon ab, den Grundriss zu einem Punkt zu
+   *  schrumpfen. Fuer eine Zeichnung, die schon eingepasst kleiner ist als
+   *  diese Grenze, waere dieselbe Zahl aber das Gegenteil: sie verboete
+   *  genau die Ansicht, um die gebeten wurde. Also gilt die kleinere von
+   *  beiden -- und das Haus bleibt erreichbar, wenn man einmal hineingezoomt
+   *  hat und wieder heraus will.
+   */
+  get _zoomFloor() {
+    return Math.min(ZOOM.min, this._fitZoom || ZOOM.min);
+  }
+
   _zoomBy(factor, anchor) {
     const view = this._view;
-    const next = Math.min(ZOOM.max, Math.max(ZOOM.min, view.zoom * factor));
+    const next = Math.min(
+      ZOOM.max, Math.max(this._zoomFloor, view.zoom * factor)
+    );
     const applied = next / view.zoom;
     if (applied === 1) return;
     // Ab hier gehoert die Kamera dem Nutzer: ein neuer Rahmen passt sie
@@ -1334,6 +1471,7 @@ class SpatialHubPanel extends HTMLElement {
     if (this._isPhone()) {
       viewport.style.width = "";
       viewport.style.height = "";
+      viewport.style.maxHeight = "";
       return;
     }
     const main = root.querySelector("main");
@@ -1343,6 +1481,8 @@ class SpatialHubPanel extends HTMLElement {
     // den anderen -- Banner, Hinweise, Legende, samt Abstaenden.
     const used = Math.max(0, body.scrollHeight - viewport.offsetHeight);
     const room = body.clientHeight - used;
+    // Und ein zweites Mass, das der Koerper nicht liefern kann.
+    const seen = this._roomOnScreen(viewport, body);
     // Der Ausschnitt nimmt, was da ist -- beide Achsen ganz.
     //
     // Vorher bekam er das Seitenverhaeltnis der Zeichnung und rechnete
@@ -1352,8 +1492,50 @@ class SpatialHubPanel extends HTMLElement {
     // Karte in der Mitte des Fensters. Eingepasst wird jetzt der Plan
     // *im* Ausschnitt, nicht der Ausschnitt um den Plan: was uebrig
     // bleibt, ist Raster, auf dem man weiterbauen kann.
+    const height = Math.round(
+      Math.max(FRAME_MIN, seen > 0 ? Math.min(room, seen) : room),
+    );
     viewport.style.width = `${Math.round(main.clientWidth)}px`;
-    viewport.style.height = `${Math.round(Math.max(FRAME_MIN, room))}px`;
+    viewport.style.height = `${height}px`;
+    // Und als Deckel, nicht nur als Vorschlag. Der Ausschnitt steht mit
+    // `flex:1 1 auto` in einer Spalte, die selbst waechst -- eine gesetzte
+    // Hoehe ist dort nur der Ausgangswert, und freier Platz im Elter
+    // schiebt ihn darueber hinaus. Genau der Weg, auf dem die Zeichnung
+    // sich wieder aus dem Fenster schieben wuerde.
+    viewport.style.maxHeight = `${height}px`;
+  }
+
+  /** Wie viel Bildschirm unter der Oberkante des Plans noch frei ist.
+   *
+   *  Die Rechnung darueber misst den Koerper, und das setzt voraus, dass
+   *  er eine Hoehe *hat*. Das Panel haengt an `height:100%` durch die
+   *  ganze Kette hinauf -- steht darueber irgendwo ein Behaelter ohne
+   *  feste Hoehe, loest sich die Kette auf: Der Koerper ist dann so hoch
+   *  wie sein Inhalt, `scrollHeight` und `clientHeight` sind gleich, und
+   *  `room` ergibt genau die Hoehe, die der Ausschnitt schon hat. Ein
+   *  Festpunkt -- die Zahl bestaetigt sich selbst und wird nie kleiner.
+   *
+   *  Der Ausschnitt ist dann so hoch, wie die Zeichnung breit ist mal
+   *  ihrem Seitenverhaeltnis: die Breite passt, die Hoehe nicht, und die
+   *  Legende steht unterhalb des Fensters. Herunterrollen hilft nicht,
+   *  weil das Rad ueber dem Plan zoomt -- genau so ist es gemeldet worden.
+   *
+   *  `window.innerHeight` gibt es dagegen immer, und die Oberkante des
+   *  Ausschnitts haengt nicht von seiner eigenen Hoehe ab. Was darunter
+   *  stehen bleiben muss, wird auch gemessen und nicht geschaetzt: die
+   *  Unterkante des Koerpers minus die des Ausschnitts ist alles, was
+   *  darunter liegt -- Hinweise, Ablage, Legende, samt Abstaenden.
+   */
+  _roomOnScreen(viewport, body) {
+    const frame = globalThis.window;
+    if (!frame || !frame.innerHeight) return 0;
+    if (typeof viewport.getBoundingClientRect !== "function") return 0;
+    const box = viewport.getBoundingClientRect();
+    const under =
+      body && typeof body.getBoundingClientRect === "function"
+        ? Math.max(0, body.getBoundingClientRect().bottom - box.bottom)
+        : 0;
+    return frame.innerHeight - box.top - under;
   }
 
   /** Den ganzen Schirm nehmen, und ihn wieder hergeben.
@@ -1445,7 +1627,16 @@ class SpatialHubPanel extends HTMLElement {
         viewport.clientHeight / canvas.offsetHeight,
       ) * FIT.fill;
       if (fits > 0) {
-        this._view.zoom = Math.min(ZOOM.max, Math.max(ZOOM.min, fits));
+        // Nicht an `ZOOM.min` geklemmt. Das Haus ist hochkant -- vier
+        // Etagen sind fast doppelt so hoch wie breit -- und brauchte auf
+        // jedem Desktop zwischen 0,24 und 0,35, bekam aber 0,4 und stand
+        // damit bis zu anderthalbmal zu gross im Fenster. Auf dem Telefon
+        // fiel es nie auf, weil die Zeichnung dort schmal gerechnet wird
+        // und ohnehin passte. Eine Untergrenze, die das Einpassen
+        // verhindert, misst nicht die Lesbarkeit, sondern erzwingt einen
+        // Ausschnitt.
+        this._fitZoom = Math.min(ZOOM.max, fits);
+        this._view.zoom = this._fitZoom;
       }
     }
     this._applyCamera();
@@ -1566,7 +1757,7 @@ class SpatialHubPanel extends HTMLElement {
       y: (event.touches[0].clientY + event.touches[1].clientY) / 2,
     };
     this._zoomBy(
-      Math.min(ZOOM.max, Math.max(ZOOM.min, target)) / this._view.zoom,
+      Math.min(ZOOM.max, Math.max(this._zoomFloor, target)) / this._view.zoom,
       midpoint,
     );
   }
@@ -1588,6 +1779,106 @@ class SpatialHubPanel extends HTMLElement {
   /** Editing where the devices sit. Rooms hold still, dots move. */
   get _editIcons() {
     return this._edit && this._editWhat === "icons";
+  }
+
+  /** Wie lange die Maus stillstehen muss, bis das Kaertchen aufgeht. */
+  static get PEEK_DWELL() {
+    return 1000;
+  }
+
+  /** Der Knoten unter dem Zeiger, oder nichts.
+   *
+   *  Ueber den Pfad des Ereignisses und nicht ueber Koordinaten: Was
+   *  getroffen wurde, weiss der Browser besser als jede Rechnung -- und
+   *  in beiden Ansichten auf dieselbe Weise, obwohl das eine SVG ist und
+   *  das andere HTML.
+   */
+  _nodeUnder(event) {
+    for (const element of event.composedPath() || []) {
+      const id = element && element.getAttribute
+        ? element.getAttribute("data-node")
+        : null;
+      if (id) return id;
+    }
+    return null;
+  }
+
+  _onPeekMove(event) {
+    // Auf dem Telefon gibt es kein Verweilen. Ein Finger, der eine Sekunde
+    // liegen bleibt, meint "gedrueckt halten", und das ist hier schon
+    // vergeben.
+    if (this._isPhone()) return;
+    // Waehrend gezogen oder geschoben wird: nichts. Wer etwas in der Hand
+    // hat, will kein Kaertchen unter dem Zeiger.
+    if (this._drag || this._pan) return this._closePeek();
+    const id = this._nodeUnder(event);
+    if (!id) return this._closePeek();
+    const spot = { x: event.clientX, y: event.clientY };
+    if (this._peek && this._peek.id === id) {
+      // Derselbe Knoten, aber bewegt: Erst ein Ruck von ein paar Pixeln
+      // ist eine neue Absicht. Ohne diese Schwelle setzt das Zittern
+      // einer Hand die Sekunde endlos zurueck.
+      if (Math.hypot(spot.x - this._peek.x, spot.y - this._peek.y) < 6) return;
+    }
+    this._closePeek();
+    this._peek = {
+      id,
+      ...spot,
+      timer: setTimeout(() => this._openPeek(id, spot), SpatialHubPanel.PEEK_DWELL),
+    };
+  }
+
+  _closePeek() {
+    if (this._peek && this._peek.timer) clearTimeout(this._peek.timer);
+    this._peek = null;
+    if (this._peekOpen) {
+      this._peekOpen = null;
+      this._renderPeek();
+    }
+  }
+
+  _openPeek(id, spot) {
+    const node = this._node(id);
+    if (!node) return;
+    const html = hoverCardHtml(node, readingsOf(node.entities));
+    if (!html) return;
+    this._peekOpen = { id, html, ...spot };
+    this._renderPeek();
+  }
+
+  /** Das Kaertchen selbst -- eingehaengt statt neu gezeichnet.
+   *
+   *  Ein `_render()` fuer einen Tooltip baut den ganzen Grundriss neu auf,
+   *  und zwar waehrend die Maus darauf steht: Der Knoten unter dem Zeiger
+   *  waere ein anderes Element, und das Kaertchen ginge im selben Moment
+   *  wieder zu, in dem es aufgeht.
+   */
+  _renderPeek() {
+    const root = this._root;
+    if (!root || typeof root.querySelector !== "function") return;
+    const had = root.querySelector(".peek");
+    if (had && had.remove) had.remove();
+    if (!this._peekOpen || typeof document === "undefined") return;
+    const card = document.createElement("div");
+    card.className = "peek";
+    card.innerHTML = this._peekOpen.html;
+    // Am Zeiger, aber nicht darunter: ein Kaertchen unter der Spitze
+    // verdeckt genau das Symbol, das man gerade ansieht.
+    card.style.left = `${Math.round(this._peekOpen.x + 14)}px`;
+    card.style.top = `${Math.round(this._peekOpen.y + 14)}px`;
+    root.append(card);
+    // Und wieder herein, falls es rechts oder unten hinausragt. Gemessen
+    // statt geraten -- wie breit es wird, haengt am laengsten Messwert.
+    if (typeof card.getBoundingClientRect === "function" &&
+        typeof window !== "undefined") {
+      const box = card.getBoundingClientRect();
+      if (window.innerWidth && box.right > window.innerWidth - 8) {
+        card.style.left = `${Math.round(this._peekOpen.x - box.width - 14)}px`;
+      }
+      if (window.innerHeight && box.bottom > window.innerHeight - 8) {
+        card.style.top = `${Math.round(this._peekOpen.y - box.height - 14)}px`;
+      }
+    }
   }
 
   _inViewport(event) {
@@ -1783,6 +2074,10 @@ class SpatialHubPanel extends HTMLElement {
   }
 
   _stackHtml() {
+    return this._drawing(() => this._stackBody());
+  }
+
+  _stackBody() {
     const floors = this._stackFloors;
     const index = new Map(floors.map((floor, at) => [floor.id, at]));
     const last = Math.max(0, floors.length - 1);
@@ -1857,9 +2152,16 @@ class SpatialHubPanel extends HTMLElement {
       // front draws it; the other simply leaves that wall out.
       const joins = joinsOf(onThisFloor);
       const byId = new Map(onThisFloor.map((area) => [area.id, area]));
-      const ordered = onThisFloor
-        .slice()
-        .sort((a, b) => a.position.y - b.position.y);
+      // Hinten nach vorn -- und Einbauten zuletzt, egal wo sie liegen.
+      // Ein Servicebereich steht *in* einem Raum; nach der Tiefe allein
+      // sortiert kaeme der Raum nach ihm dran und uebermalte ihn mit
+      // seinem eigenen Boden. Das ist keine Ausnahme von der Regel,
+      // sondern dieselbe: Was weiter vorn steht, wird spaeter gezeichnet,
+      // und ein Einbau steht immer vor dem Raum, in dem er steht.
+      const ordered = onThisFloor.slice().sort((a, b) => {
+        const inlay = (area) => (kindOf(area) === AREA_KIND.SERVICE ? 1 : 0);
+        return inlay(a) - inlay(b) || a.position.y - b.position.y;
+      });
       // Wand, Einbau und Name sind drei Lagen und nicht eine: die
       // Aussenwand des Hauses kommt nach den Raeumen, also muss alles,
       // was in ihr steckt oder auf ihr steht, noch spaeter kommen.
@@ -1991,20 +2293,46 @@ class SpatialHubPanel extends HTMLElement {
       </g>`;
     });
 
-    const edges = this._visibleEdges
-      .filter((edge) => spots.has(edge.source) && spots.has(edge.target))
+    const drawable = this._visibleEdges.filter(
+      (edge) => spots.has(edge.source) && spots.has(edge.target),
+    );
+    const lanes = lanesOf(drawable);
+    const edges = drawable
       .map((edge) => {
-        const from = spots.get(edge.source);
-        const to = spots.get(edge.target);
         const across = planeOf(this._node(edge.source)) !==
           planeOf(this._node(edge.target));
-        return `<line class="stack-edge ${across ? "across" : ""}"
+        // Die Hausansicht kannte die Einstellung nicht -- hier war jede
+        // Verbindung eine Gerade, auch die zwischen zwei Stockwerken. Und
+        // gerade die: Sie schneidet quer durch alles, was dazwischen
+        // liegt, und liest sich als Strich ueber der Zeichnung statt als
+        // Weg von hier nach dort. Ein Bogen laeuft daran vorbei, und das
+        // ist auch das, was eine gesprengte Zeichnung sonst tut.
+        const path = edgePath({
+          from: spots.get(edge.source),
+          to: spots.get(edge.target),
+          curved: across || this._theme.edge_style === "curved",
+          lane: lanes.get(edge.id) || 0,
+          // Hier sind die Koordinaten schon Bildpunkte, in beiden Achsen
+          // gleich lang -- nichts zurechtzurechnen.
+          squash: 1,
+          bow: across ? EDGE.bow * 1.5 : EDGE.bow,
+        });
+        if (!path) return "";
+        const selected =
+          this._selected && this._selected.kind === "edge" &&
+          this._selected.id === edge.id;
+        return `<path class="stack-edge ${across ? "across" : ""}
+            ${selected ? "on" : ""}" fill="none"
           style="--layer-opacity:${this._providerOpacity(edge.id)}"
-          x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}"
-          stroke="${this._qualityColour(edge.quality)}"
-          stroke-width="${across ? 5 : 3}"
+          d="${path.d}"
+          stroke="${edge.color || this._qualityColour(edge.quality)}"
+          stroke-width="${(edge.width || edgeWidth(this._theme)) *
+            (across ? 1.6 : 1)}"
           ${edge.dashed ? 'stroke-dasharray="10 7"' : ""}
-          data-edge="${escapeHtml(edge.id)}"/>`;
+          ${edge.directed ? 'marker-end="url(#arrow)"' : ""}
+          data-edge="${escapeHtml(edge.id)}"><title>${escapeHtml(
+            edge.label || edge.id,
+          )}</title></path>`;
       })
       .join("");
 
@@ -2042,6 +2370,7 @@ class SpatialHubPanel extends HTMLElement {
       `<div class="stack">
       <svg viewBox="0 0 ${width} ${height}" class="hatched">
         ${MASONRY_PATTERN}
+        ${ARROW_MARKER}
         ${plans.join("")}
         ${edges}
         ${nodes}
@@ -2389,6 +2718,10 @@ class SpatialHubPanel extends HTMLElement {
   }
 
   _stageHtml() {
+    return this._drawing(() => this._stageBody());
+  }
+
+  _stageBody() {
     const model = this._model;
     const areas = this._visibleAreas.filter((area) => area.position);
 
@@ -2479,13 +2812,13 @@ class SpatialHubPanel extends HTMLElement {
         ${this._shapesHtml()}
         ${this._areasHtml()}
         <svg class="edges" viewBox="0 0 1000 1000" preserveAspectRatio="none">
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
-                    markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/>
-            </marker>
-          </defs>
-          ${edges.map((edge) => this._edgeHtml(edge)).join("")}
+          ${ARROW_MARKER}
+          ${(() => {
+            const lanes = lanesOf(edges);
+            return edges
+              .map((edge) => this._edgeHtml(edge, lanes.get(edge.id) || 0))
+              .join("");
+          })()}
         </svg>
         ${this._nodesHtml()}
       </div>`;
@@ -2622,7 +2955,7 @@ class SpatialHubPanel extends HTMLElement {
    *  out of the way the moment it is empty.
    */
   _trayHtml() {
-    const waiting = this._floorlessNodes;
+    const waiting = this._homelessNodes;
     // Leer verschwindet es -- ausser beim Sortieren der Geraete. Dort ist
     // es das Ziel: ein Geraet hineinzuziehen nimmt es aus seinem Bereich,
     // und das ist der Weg auf eine andere Etage, den ein Kind findet --
@@ -3274,6 +3607,12 @@ class SpatialHubPanel extends HTMLElement {
     const frame = this._frame;
     return this._visibleAreas
       .filter((area) => area.position)
+      // Einbauten zuletzt. Sie liegen *in* einem Raum, und die Kaesten
+      // stehen hier in Speicherreihenfolge uebereinander -- kaeme der Raum
+      // danach, laege er darueber und der Drucker waere unsichtbar.
+      .sort((a, b) =>
+        (kindOf(a) === AREA_KIND.SERVICE ? 1 : 0) -
+        (kindOf(b) === AREA_KIND.SERVICE ? 1 : 0))
       .map((area) => {
         const size = area.size || { width: 0.3, height: 0.3 };
         // A niche is a clip on a fill inside the box, not on the box
@@ -3309,6 +3648,8 @@ class SpatialHubPanel extends HTMLElement {
         <div class="area ${
           kindOf(area) === AREA_KIND.OUTDOOR ? "outdoor" : ""
         } ${kindOf(area) === AREA_KIND.VIRTUAL ? "virtual" : ""} ${
+          kindOf(area) === AREA_KIND.SERVICE ? "service" : ""
+        } ${
           shaped ? "shaped" : ""
         }" data-area="${escapeHtml(area.id)}" style="
               left:${inFrame(area.position.x, frame)}%;
@@ -3388,7 +3729,18 @@ class SpatialHubPanel extends HTMLElement {
       .join("");
   }
 
-  _edgeHtml(edge) {
+  /** Wie hoch eine y-Einheit der Buehne im Verhaeltnis zu einer x-Einheit
+   *  ist. Die Kanten rechnen in Prozent beider Achsen; ohne diese Zahl
+   *  steht jede Woelbung schief, sobald die Buehne nicht quadratisch ist. */
+  get _stageSquash() {
+    const shape = this._widestFloor || this._floor;
+    const aspect = (shape && shape.aspect) || 1.6;
+    const frame = this._frame;
+    const wide = aspect * (frame.span / spanY(frame));
+    return wide > 0 ? 1 / wide : 1;
+  }
+
+  _edgeHtml(edge, lane = 0) {
     const colour = edge.color || this._qualityColour(edge.quality);
     const classes = [
       "edge",
@@ -3404,37 +3756,30 @@ class SpatialHubPanel extends HTMLElement {
     const shared = `class="${classes}" data-edge="${escapeHtml(edge.id)}"
         stroke="${escapeHtml(colour)}"
         style="--layer-opacity:${this._providerOpacity(edge.id)}"
-        stroke-width="${edge.width || 2}"
+        stroke-width="${edge.width || edgeWidth(this._theme)}"
         vector-effect="non-scaling-stroke"
         ${edge.dashed ? 'stroke-dasharray="6 5"' : ""}
         ${edge.directed ? 'marker-end="url(#arrow)"' : ""}`;
     const title = `<title>${escapeHtml(edge.label || edge.id)}</title>`;
     const frame = this._frame;
-    const [x1, y1] = [
-      inFrame(edge.from.x, frame) * 10,
-      inFrameY(edge.from.y, frame) * 10,
-    ];
-    const [x2, y2] = [
-      inFrame(edge.to.x, frame) * 10,
-      inFrameY(edge.to.y, frame) * 10,
-    ];
-
-    if (this._theme.edge_style === "curved") {
-      // Bow the line out perpendicular to itself, so two edges between the
-      // same pair stay distinguishable and a dense plan reads as a network
-      // rather than a hairball.
-      const [dx, dy] = [x2 - x1, y2 - y1];
-      const bow = 0.14;
-      const cx = (x1 + x2) / 2 - dy * bow;
-      const cy = (y1 + y2) / 2 + dx * bow;
-      return `<path ${shared} fill="none"
-        d="M ${x1} ${y1} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2} ${y2}"
-      >${title}</path>`;
-    }
-
-    return `<line ${shared}
-        x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
-      >${title}</line>`;
+    const path = edgePath({
+      from: {
+        x: inFrame(edge.from.x, frame) * 10,
+        y: inFrameY(edge.from.y, frame) * 10,
+      },
+      to: {
+        x: inFrame(edge.to.x, frame) * 10,
+        y: inFrameY(edge.to.y, frame) * 10,
+      },
+      curved: this._theme.edge_style === "curved",
+      lane,
+      squash: this._stageSquash,
+    });
+    // Zwei Geraete auf demselben Punkt haben keine Verbindung, die sich
+    // zeichnen liesse. Ein Pfad aus einem einzigen Punkt ist je nach
+    // Browser ein Fleck -- also lieber nichts.
+    if (!path) return "";
+    return `<path ${shared} fill="none" d="${path.d}">${title}</path>`;
   }
 
   /** The colour of a node's icon plate: its own, its provider's, its state. */
@@ -3776,11 +4121,57 @@ class SpatialHubPanel extends HTMLElement {
         <h3>Provider</h3>
         ${providers || '<p class="note">Keine Integration liefert Daten.</p>'}
       </div>
+      <div class="dock-col">${this._edgeLegendHtml()}</div>
       ${
         tray || this._hiddenTrayHtml()
           ? `<div class="dock-col">${tray}${this._hiddenTrayHtml()}</div>`
           : ""
       }`;
+  }
+
+  /** Was die Linien bedeuten.
+   *
+   *  Die Legende erklaerte bisher Ebenen und Provider -- also, *wer*
+   *  zeichnet. Was gezeichnet wird, stand nirgends: Eine Verbindung traegt
+   *  vier Aussagen (Farbe, Strichart, Pfeil, Staerke), und keine davon ist
+   *  selbsterklaerend. Eine gestrichelte Linie hat schon jeder fuer
+   *  "kaputt" gehalten; sie heisst "geschaetzt".
+   *
+   *  Gezeichnet mit demselben SVG wie im Plan und mit den Farben aus dem
+   *  Theme, nicht mit hingeschriebenen. Eine Legende, die andere Farben
+   *  zeigt als die Zeichnung, ist schlimmer als keine.
+   */
+  _edgeLegendHtml() {
+    const width = edgeWidth(this._theme);
+    const line = (extra, colour) =>
+      `<svg class="key-line" viewBox="0 0 60 12" aria-hidden="true">
+        ${ARROW_MARKER}
+        <path d="M 3 6 L 57 6" fill="none"
+              stroke="${escapeHtml(colour || this._qualityColour("good"))}"
+              stroke-width="${width}" stroke-linecap="round"
+              vector-effect="non-scaling-stroke" ${extra}/>
+      </svg>`;
+    const row = (svg, text) =>
+      `<div class="key-row">${svg}<span>${text}</span></div>`;
+    return `
+      <h3>Verbindungen</h3>
+      ${["good", "fair", "poor"]
+        .map((quality, index) =>
+          row(line("", this._qualityColour(quality)),
+              ["Gute Verbindung", "Brauchbar", "Schlecht"][index]))
+        .join("")}
+      ${row(line('stroke-dasharray="6 5"'),
+            "Gestrichelt: <b>geschätzt</b>, nicht gemessen")}
+      ${row(line('marker-end="url(#arrow)"'),
+            "Pfeil: die Richtung, in die es fließt")}
+      ${row(line('stroke-width="' + Math.min(15, width * 2.5) + '"'),
+            "Dicker: der Provider gibt eine eigene Stärke an")}
+      <p class="note">Zwei Linien zwischen denselben Geräten laufen
+      nebeneinander statt übereinander — sonst wäre eine davon unsichtbar.
+      Eine Verbindung <b>zwischen zwei Etagen</b> ist im Haus immer
+      gebogen: Sie läuft an den Stockwerken vorbei statt hindurch.</p>
+      <p class="note">Die Strichstärke steht im Theme (Zahnrad →
+      Darstellung), von 1 bis 15 Pixel.</p>`;
   }
 
   /** What an area *is*, and where it may appear. */
@@ -3855,7 +4246,8 @@ class SpatialHubPanel extends HTMLElement {
     const kinds = [
       [AREA_KIND.INDOOR, "Raum", "mdi:home-outline"],
       [AREA_KIND.OUTDOOR, "Garten / Außenbereich", "mdi:tree-outline"],
-      [AREA_KIND.VIRTUAL, "Virtuell (Cloud, Internet, VPN)", "mdi:cloud-outline"],
+      [AREA_KIND.SERVICE, "Service (lokal)", "mdi:server-outline"],
+      [AREA_KIND.VIRTUAL, "Virtuell (Cloud)", "mdi:cloud-outline"],
     ];
     return `
       <div class="scrim" data-close-area="1"></div>
@@ -3869,6 +4261,12 @@ class SpatialHubPanel extends HTMLElement {
         <p class="note">Ein Garten ist keine Etage. Außenbereiche legen sich
         als Ring um das Erdgeschoss — Vorgarten, Terrasse, Einfahrt und
         Garage passen alle darauf, ohne ein Stockwerk zu erfinden.</p>
+        <p class="note"><b>Service</b> ist für Dinge, die im Haus stehen und
+        trotzdem keine Zimmer sind: der 3D-Drucker, der Heimserver, der
+        Access Point. Sie dürfen <i>in</i> einem Raum liegen — genau dafür
+        sind sie da — und bekommen keine Mauern.
+        <b>Virtuell</b> ist das Gegenteil: Cloud, Internet, VPN. Das liegt
+        nirgends im Haus und deshalb über dem Dach.</p>
         <div class="chips">
           ${kinds
             .map(
@@ -4191,7 +4589,10 @@ class SpatialHubPanel extends HTMLElement {
       items.push({ id: "kind-outdoor", label: "Außenbereich",
                    icon: "mdi:tree-outline",
                    on: kind === AREA_KIND.OUTDOOR });
-      items.push({ id: "kind-virtual", label: "Virtuell",
+      items.push({ id: "kind-service", label: "Service (lokal)",
+                   icon: "mdi:server-outline",
+                   on: kind === AREA_KIND.SERVICE });
+      items.push({ id: "kind-virtual", label: "Virtuell (Cloud)",
                    icon: "mdi:cloud-outline",
                    on: kind === AREA_KIND.VIRTUAL });
       items.push({ separator: true });
@@ -4297,6 +4698,7 @@ class SpatialHubPanel extends HTMLElement {
         break;
       case "kind-indoor":
       case "kind-outdoor":
+      case "kind-service":
       case "kind-virtual":
         this._setAreaKind(area(), id.slice("kind-".length));
         return;
@@ -4615,6 +5017,16 @@ class SpatialHubPanel extends HTMLElement {
         ${choice("edge-style", "Verbindungen", [
           ["straight", "Gerade"], ["curved", "Gebogen"],
         ], theme.edge_style)}
+        <label class="field">
+          <span>Strichstärke <b data-edge-value>${edgeWidth(theme).toFixed(
+            0,
+          )} px</b></span>
+          <input type="range" min="1" max="15" step="1"
+                 value="${edgeWidth(theme)}" data-theme-edge-width="1">
+        </label>
+        <p class="note">Gilt für alle Verbindungen, die keine eigene Breite
+        mitbringen. Ein Provider, der etwas über die Stärke sagen will,
+        behält recht — hier steht, wie dick der Rest wird.</p>
         ${choice("room-style", "Räume", [
           ["outline", "Umriss"], ["filled", "Gefüllt"], ["none", "Aus"],
         ], theme.room_style)}
@@ -6012,6 +6424,13 @@ class SpatialHubPanel extends HTMLElement {
       return;
     }
 
+    if (attribute("data-theme-edge-width") !== null) {
+      const label = this._root.querySelector("[data-edge-value]");
+      if (label) label.textContent = `${Number(input.value).toFixed(0)} px`;
+      if (committed) this._setTheme({ edge_width: Number(input.value) });
+      return;
+    }
+
     const layerToggle = attribute("data-layer-toggle");
     if (layerToggle !== null && this._layerDialog) {
       this._layerDialog[layerToggle] = input.checked;
@@ -6123,6 +6542,7 @@ class SpatialHubPanel extends HTMLElement {
         node_size: theme.node_size,
         labels: theme.labels,
         edge_style: theme.edge_style,
+        edge_width: edgeWidth(theme),
         room_style: theme.room_style,
         house_weight: theme.house_weight,
         snap_reach: theme.snap_reach,

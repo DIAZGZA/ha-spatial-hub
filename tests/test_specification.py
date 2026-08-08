@@ -47,8 +47,8 @@ def test_the_specification_exists_and_says_what_it_is(spec):
 
 def test_every_chapter_the_specification_promises_is_there(spec):
     """The table of contents is the contract with the reader."""
-    for chapter in ("Node", "Edge", "Layer", "Position", "Popup", "Action",
-                    "Theme", "Icon", "Camera", "Area Type"):
+    for chapter in ("Node", "Edge", "Layer", "Position", "Anchor", "Popup",
+                    "Action", "Theme", "Icon", "Camera", "Area Type"):
         assert f"## § {chapter}" in spec, f"missing chapter: {chapter}"
 
 

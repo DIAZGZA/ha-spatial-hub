@@ -35,7 +35,7 @@ API_VERSION: Final = 1
 # provider that stamped an older one gets a note in diagnostics -- never a
 # warning in the log, and never a refusal. An old copy still works; the
 # point is that its author finds out a better one exists.
-CURRENT_SDK_VERSION: Final = 4
+CURRENT_SDK_VERSION: Final = 5
 
 # Floors arrived in Home Assistant long after areas, so most houses have
 # areas that belong to no floor at all. They still have to be somewhere:
@@ -66,6 +66,17 @@ class AreaKind(StrEnum):
     OUTDOOR = "outdoor"
     # Cloud, Internet, VPN: real enough to show, nowhere in the building.
     VIRTUAL = "virtual"
+    # A thing in the house that owns its own space: the 3D printer, the
+    # home server, the access point. It stands *in* a room and is not one.
+    #
+    # Deliberately not a fourth flavour of INDOOR. A room is somewhere you
+    # are, and the rules that follow from that -- it may not overlap its
+    # neighbours, it fills the storey, it has walls -- are exactly wrong
+    # here: the printer stands in the workshop, so it overlaps it by
+    # definition, and drawing masonry around it would say the workshop has
+    # a cupboard-sized room inside it. It is also not VIRTUAL: the cloud is
+    # nowhere in the building, and this is somewhere very specific in it.
+    SERVICE = "service"
 
     @classmethod
     def parse(cls, value: object, default: "AreaKind | None" = None) -> "AreaKind | None":
@@ -106,7 +117,11 @@ AREA_KIND_ALIASES: Final[dict[str, AreaKind]] = {
     "cloud": AreaKind.VIRTUAL,
     "internet": AreaKind.VIRTUAL,
     "remote": AreaKind.VIRTUAL,
-
+    "geraet": AreaKind.SERVICE,
+    "appliance": AreaKind.SERVICE,
+    "device": AreaKind.SERVICE,
+    "local": AreaKind.SERVICE,
+    "lokal": AreaKind.SERVICE,
 }
 
 # Kept as plain strings for the places that need a list of literals: the
@@ -114,6 +129,7 @@ AREA_KIND_ALIASES: Final[dict[str, AreaKind]] = {
 AREA_KIND_INDOOR: Final = AreaKind.INDOOR.value
 AREA_KIND_OUTDOOR: Final = AreaKind.OUTDOOR.value
 AREA_KIND_VIRTUAL: Final = AreaKind.VIRTUAL.value
+AREA_KIND_SERVICE: Final = AreaKind.SERVICE.value
 AREA_KINDS: Final = tuple(kind.value for kind in AreaKind)
 
 # How far outside the house the outdoor ring reaches, in floor coordinates.

@@ -32,7 +32,15 @@ const STACK = {
   // "margin" ist der Platz links neben dem Haus, in dem der Etagenname
   // steht -- aber nur die Untergrenze davon. Wie breit er wirklich sein
   // muss, haengt am laengsten Namen und steht in `_nameGutter`.
-  pad: 40, margin: 150, width: 620, top: 50, gap: 340,
+  pad: 40, margin: 150, width: 620, top: 50,
+  // Die Luft zwischen zwei Stockwerken. Vorher stand hier eine Ganghoehe
+  // von 340 -- Etagentiefe *plus* Zwischenraum in einer Zahl --, und wer
+  // sie las, musste erst 250 abziehen, um zu wissen, wovon die Rede ist.
+  // Der Zwischenraum selbst ist die Groesse, die man ansieht und
+  // beurteilt, also steht er hier und nicht seine Summe mit etwas
+  // anderem. Eine gesprengte Axonometrie zeigt einen Spalt und keine
+  // Etage Abstand: gerade so viel, dass man zwei Platten auseinanderhaelt.
+  air: 30,
   // Die Flucht: wie breit die Hinterkante im Verhaeltnis zur Vorderkante
   // ist. 1 waere gar keine (Wand parallel), 0.78 schon Weitwinkel. Beide
   // Zahlen sind an einer echten Zeichnung abgemessen und nicht geraten --
@@ -500,6 +508,22 @@ const houseWeight = (theme) => {
   return Math.min(1.6, Math.max(0.2, value));
 };
 
+/** Wie dick eine Verbindung gezeichnet wird, in Bildpunkten.
+ *
+ *  1 bis 15, und die Untergrenze ist keine Vorsicht, sondern dieselbe
+ *  Ueberlegung wie bei `houseWeight`: Eine gespeicherte Null loescht die
+ *  Verbindungen aus dem Bild und laesst einen Plan zurueck, der kaputt
+ *  aussieht -- mit dem Regler, der es getan hat, drei Dialoge entfernt.
+ *
+ *  Eine Kante darf ihre eigene Breite mitbringen (§ Edge). Die Zahl hier
+ *  ist die Voreinstellung fuer alle, die es nicht tun.
+ */
+const edgeWidth = (theme) => {
+  const value = Number((theme || {}).edge_width);
+  if (!Number.isFinite(value)) return 2;
+  return Math.min(15, Math.max(1, value));
+};
+
 /** How eagerly a dragged wall reaches for a neighbour, as a multiple of
  *  `SNAP_REACH`. 0.4 … 3, same clamp as the backend applies to what it
  *  stores -- a renderer trusts its own theme, but not a number that
@@ -618,9 +642,65 @@ const minY = (frame) => (frame.minY === undefined ? frame.min : frame.minY);
  *  einer Achse rechnet und nicht wissen muss, welche es ist. */
 const yFrame = (frame) => ({ min: minY(frame), span: spanY(frame) });
 
-const inFrame = (value, frame) => ((value - frame.min) / frame.span) * 100;
+/** Der Anteil, der dem Haus mindestens bleibt.
+ *
+ *  Nicht geraten, sondern die Schuerze rueckwaerts gerechnet: Ein Haus mit
+ *  dem normalen Vorfeld von 0,28 auf jeder Seite belegt genau diesen
+ *  Bruchteil des Rahmens. Damit heisst die Regel unten "das Haus bekommt
+ *  nie weniger Platz, als die uebliche Schuerze ihm gelassen haette" --
+ *  und ein Grundstueck, das darunter bleibt, wird ueberhaupt nicht
+ *  angefasst.
+ */
+const APRON = 0.28;
+const HOUSE_SHARE = 1 / (1 + 2 * APRON);
+
+/** Rahmenkoordinate -> 0..1, mit gestauchtem Vorfeld.
+ *
+ *  Linear, solange das Grundstueck sich benimmt. Sobald es das Haus
+ *  ueberstimmt, nicht mehr -- und das ist keine Kosmetik, sondern der
+ *  Unterschied zwischen einem Grundriss und einem Punkt.
+ *
+ *  Der Rahmen waechst mit dem, was der Nutzer gezeichnet hat: `frameOf`
+ *  faengt bei der Schuerze an und weitet sie per `widen` auf jeden
+ *  Bereich, der darueber hinausragt. Gedacht war das fuer einen Balkon,
+ *  der etwas uebersteht. Bei einem Garten, der dreissig Meter hinter ein
+ *  zwoelf Meter tiefes Haus reicht, bleiben vom Haus noch 26 Prozent der
+ *  Rahmentiefe; bei dreihundert Metern sind es 4. In der Hausansicht wird
+ *  diese Tiefe zusaetzlich in die Flaeche einer Etage gepresst -- aus dem
+ *  Haus werden dann neun Pixel, und die Zeichnung zeigt vor allem Wiese.
+ *
+ *  Also: innen linear und mit garantiertem Anteil, aussen gestaucht in
+ *  das, was uebrig bleibt. Vorn und hinten teilen sich den Rest in ihrem
+ *  eigenen Verhaeltnis, damit ein grosser Garten weiterhin groesser
+ *  aussieht als ein schmaler Streifen -- nur eben nicht mehr masstaeblich.
+ *
+ *  Was dabei verloren geht, ist der Massstab *ausserhalb* des Hauses. Das
+ *  ist zu verschmerzen: Ein Renderer darf ohne `metres` ohnehin keine
+ *  Masse anzeigen, und "hier ist Grundstueck" bleibt wahr. Was nicht zu
+ *  verschmerzen waere, ist ein Haus, das man nicht mehr sieht.
+ */
+const squeeze = (value, min, span) => {
+  const natural = (value - min) / span;
+  if (!(span > 0)) return natural;
+  const front = Math.max(0, -min);
+  const back = Math.max(0, min + span - 1);
+  // Kein Vorfeld, oder das Haus hat ohnehin genug Platz: nichts tun. Das
+  // ist der Normalfall und muss Pixel fuer Pixel bleiben, wie er war.
+  if (front + back <= 0 || 1 / span >= HOUSE_SHARE) return natural;
+
+  const outside = 1 - HOUSE_SHARE;
+  const frontShare = (front / (front + back)) * outside;
+  if (value < 0) return ((value - min) / front) * frontShare;
+  if (value > 1) {
+    return frontShare + HOUSE_SHARE +
+      ((value - 1) / back) * (outside - frontShare);
+  }
+  return frontShare + value * HOUSE_SHARE;
+};
+
+const inFrame = (value, frame) => squeeze(value, frame.min, frame.span) * 100;
 const inFrameY = (value, frame) =>
-  ((value - minY(frame)) / spanY(frame)) * 100;
+  squeeze(value, minY(frame), spanY(frame)) * 100;
 
 /** A room is a rectangle until somebody says otherwise.
  *
@@ -874,6 +954,11 @@ const AREA_KIND = Object.freeze({
   INDOOR: "indoor",
   OUTDOOR: "outdoor",
   VIRTUAL: "virtual",
+  // Ein Ding im Haus, das seinen eigenen Platz hat: der 3D-Drucker, der
+  // Heimserver, der Access Point. Es steht *in* einem Raum und ist keiner
+  // -- also darf es seinen Raum ueberlappen, bekommt keine Mauer und
+  // faellt nicht unter die Regeln, die fuer Zimmer gelten.
+  SERVICE: "service",
 });
 
 /** The kind of an area, or INDOOR when it says nothing recognisable. */
@@ -1064,20 +1149,6 @@ const deckingOf = ({ project, x0, y0, width, height }, spacing = 0.055) => {
 // Projektion, die man nur mit einem Custom Element in der Hand ausrechnen
 // kann, ist keine Geometrie mehr, sondern ein Nebeneffekt.
 
-/** How far above the storeys a plane floats.
- *
- *  Only the sky floats, and it has to clear the top storey by more than
- *  a storey's own depth, or a cloud plane reads as an attic with weather
- *  painted on the ceiling.
- */
-const planeLift = (floor, depth = STACK.depth) =>
-  (floor && floor.virtual ? depth * 0.5 + 130 : 0);
-
-/** Headroom for the sky, added to everything so the lift pushes the
- *  clouds up *within* the drawing instead of off the top of it. */
-const skyOf = (floors, depth = STACK.depth) =>
-  Math.max(0, ...(floors || []).map((floor) => planeLift(floor, depth)));
-
 /** Where a point on a given floor lands in the stacked drawing.
  *
  *  Coordinates outside 0..1 are not an error -- that is the garden -- so
@@ -1102,14 +1173,6 @@ const skyOf = (floors, depth = STACK.depth) =>
  *  Einheit x. Der Rahmen kann in beiden Achsen mehr zeigen als das Haus
  *  (Garten), deshalb stehen `span` und `spanY` mit darin.
  */
-/** Der Abstand zwischen zwei Etagen -- aus der Tiefe, nicht aus einer
- *  Konstante. Bei einem flachen, breiten Haus schwebten die Stockwerke
- *  sonst weit auseinander: die Luft dazwischen war fast doppelt so hoch
- *  wie eine Etage tief, und der Stapel las sich als drei Zeichnungen
- *  untereinander statt als ein Haus. Das Verhaeltnis ist das alte (340 zu
- *  250), damit ein Haus im Standardverhaeltnis aussieht wie bisher. */
-const gapOf = (depth) => depth * (STACK.gap / STACK.depth);
-
 /** Wie tief die Zeichnung wird.
  *
  *  Flach ist das Bild ein Grundriss: eine Einheit y ist genau so lang wie
@@ -1122,6 +1185,165 @@ const depthOf = (frame, floor, flat = false) =>
   ((STACK.width * spanY(frame)) / (frame.span * aspectOf(floor))) *
   (flat ? 1 : STACK.squash);
 
+/** Wie flach eine Wolkenebene liegt, gemessen an einem Stockwerk.
+ *
+ *  Eine Wolke ist kein Dachgeschoss. Sie lag bisher genauso tief wie ein
+ *  Stockwerk, und damit war sie eines: dieselbe Flaeche, dieselbe Flucht,
+ *  nur ohne Waende. Flach gelegt ist sie ein Brett ueber dem Dach, und die
+ *  Symbole darauf stehen nebeneinander statt hintereinander -- was auch
+ *  ehrlicher ist, denn zwischen zwei Cloud-Diensten gibt es kein Vorne
+ *  und Hinten.
+ *
+ *  Flach heisst aber nicht winzig. Bei einem Viertel Stockwerkstiefe war
+ *  die Ebene ein Strich, und die Wolken darauf so klein, dass man sie
+ *  suchen musste -- das ist keine flache Ebene mehr, das ist eine
+ *  weggelassene. Zwei Fuenftel: deutlich flacher als ein Geschoss, und
+ *  immer noch eine Flaeche, auf der etwas liegen kann.
+ */
+const CLOUD_FLAT = 0.4;
+
+/** Die Luft ueber dem Dach, bis die Wolken anfangen -- als Vielfaches der
+ *  Luft zwischen zwei Stockwerken.
+ *
+ *  Vorher schwebte die Wolkenebene eine halbe Stockwerkstiefe *plus* 130
+ *  Einheiten ueber ihrem Platz im Stapel, und der Platz selbst war schon
+ *  ein voller Etagenabstand. Zusammen lag zwischen Dach und Wolke mehr als
+ *  eine ganze Etage Nichts -- bei drei Stockwerken ein Viertel des Bildes,
+ *  in dem nichts steht.
+ *
+ *  Etwas mehr als zwischen zwei Geschossen bleibt es trotzdem: der Spalt
+ *  im Stapel sagt "noch dasselbe Haus", und genau das soll ueber dem Dach
+ *  nicht stehen. Das Doppelte reicht dafuer und ist immer noch weniger
+ *  als ein Fuenftel dessen, was vorher dort war.
+ */
+const SKY_AIR = 2;
+
+/** Der Anteil der Bildhoehe, der dem Haus mindestens gehoert.
+ *
+ *  Dieselbe Art Zusage wie `HOUSE_SHARE` in der Breite: keine Zielgroesse,
+ *  auf die etwas aufgeblasen wird, sondern eine Untergrenze. Ein Haus mit
+ *  sechs Stockwerken liegt ohnehin weit darueber und wird nicht angefasst;
+ *  eines mit einem einzigen Stockwerk unter einer Wolkenebene bekaeme sonst
+ *  weniger als die Haelfte des Bildes fuer das, was wirklich ein Haus ist.
+ */
+const STACK_HOUSE_SHARE = 0.65;
+
+/** Der Anteil der Bildhoehe, den die Wolken hoechstens belegen.
+ *
+ *  Die Gegenrichtung zur Zusage an das Haus, und noetig, weil die beiden
+ *  nicht dasselbe sagen. Ein Bungalow unter einer Wolkenebene erfuellt die
+ *  65 Prozent muehelos -- und die Wolke belegt trotzdem ein Fuenftel des
+ *  Bildes, weil zwischen ihr und dem einen Stockwerk nichts steht, was den
+ *  Rest fuellen wuerde. Eine Nebensache darf keinen Hauptplatz bekommen,
+ *  auch wenn die Hauptsache ihren schon hat.
+ */
+const STACK_SKY_SHARE = 0.2;
+
+/** Wo jede Ebene im Stapel liegt: `[{ top, depth }]`, von oben nach unten.
+ *
+ *  Frueher rechnete das jede Stelle selbst -- `index * gapOf(depth)` -- und
+ *  damit war jede Ebene gleich tief und jeder Abstand gleich gross. Sobald
+ *  eine Ebene flacher ist als die andere, stimmt diese Rechnung nicht mehr:
+ *  Abstaende muessen sich aufsummieren, nicht multiplizieren.
+ *
+ *  Am Ende die beiden Zusagen. Keine davon wird dadurch eingehalten, dass
+ *  das Haus groesser gezeichnet wird -- es ist so tief, wie sein Grundriss
+ *  es macht --, sondern dadurch, dass alles andere zusammenrueckt. Sie
+ *  streiten auch nicht miteinander: Wolken schmaler zu machen hebt den
+ *  Anteil des Hauses, also kann die zweite die erste nicht kaputtmachen.
+ *  Ist ohnehin genug Haus und wenig Wolke im Bild, passiert gar nichts.
+ */
+const rowsOf = (floors, depth = STACK.depth) => {
+  const list = Array.isArray(floors) ? floors : [];
+  const deep = Number.isFinite(depth) && depth > 0 ? depth : STACK.depth;
+  const isSky = (floor) => Boolean(floor && floor.virtual);
+  const plate = (floor) => (isSky(floor) ? deep * CLOUD_FLAT : deep);
+  const between = (a, b) =>
+    STACK.air * (isSky(a) || isSky(b) ? SKY_AIR : 1);
+  // Die Luft neben einer Wolkenebene gehoert zur Wolkenzone und nicht zum
+  // Haus: sie ist nur da, weil die Wolke da ist.
+  const skyward = (a, b) => isSky(a) || isSky(b);
+
+  let house = 0;
+  let sky = 0;
+  let rim = STACK.top + STACK.slab + STACK.pad;
+  list.forEach((floor, index) => {
+    if (isSky(floor)) sky += plate(floor);
+    else house += plate(floor);
+    if (index === 0) return;
+    const gap = between(list[index - 1], floor);
+    if (skyward(list[index - 1], floor)) sky += gap;
+    else rim += gap;
+  });
+
+  // Erst dem Haus seinen Anteil verschaffen, indem alles andere rueckt.
+  const wanted = house * (1 - STACK_HOUSE_SHARE) / STACK_HOUSE_SHARE;
+  const loose = rim + sky;
+  const squash = house > 0 && loose > wanted ? wanted / loose : 1;
+
+  // Dann den Wolken ihre Grenze. `room` ist, wie viel Wolke neben einer
+  // festen Hoehe `solid` noch in den Anteil passt -- aufgeloest, weil die
+  // Wolke die Bildhoehe, an der sie gemessen wird, selbst mitbestimmt.
+  const solid = house + rim * squash;
+  const cloudy = sky * squash;
+  const room = (STACK_SKY_SHARE / (1 - STACK_SKY_SHARE)) * solid;
+  const thin = cloudy > room ? room / cloudy : 1;
+
+  const tight = (value) => value * squash;
+  const wispy = (value) => value * squash * thin;
+
+  const rows = [];
+  let top = tight(STACK.top);
+  list.forEach((floor, index) => {
+    if (index > 0) {
+      const gap = between(list[index - 1], floor);
+      top += skyward(list[index - 1], floor) ? wispy(gap) : tight(gap);
+    }
+    const own = isSky(floor) ? wispy(plate(floor)) : plate(floor);
+    rows.push({ top, depth: own });
+    top += own;
+  });
+  return { rows, height: top + tight(STACK.slab + STACK.pad) };
+};
+
+/** Dasselbe, aber nicht noch einmal gerechnet.
+ *
+ *  `projectOnto` laeuft je *Punkt*, und eine Hausansicht besteht aus
+ *  Zehntausenden: jede Wandecke, jede Stufe, jede Fuge im Balkonbelag,
+ *  jeder Abtastpunkt eines Tuerbogens. Frueher war die Etagenlage eine
+ *  Multiplikation und das egal; seit die Ebenen verschieden tief sind,
+ *  muss der Stapel einmal durchgerechnet werden, und das je Punkt zu tun
+ *  hiesse, die Zeichnung so oft zu vermessen, wie sie Ecken hat.
+ *
+ *  Ein Platz reicht: Innerhalb eines Bildes fragt jeder Punkt nach
+ *  demselben Stapel. Verglichen wird die Liste selbst und nicht ihr
+ *  Inhalt -- der Renderer baut sie je Bild einmal, und zwei verschiedene
+ *  Listen mit gleichem Inhalt kosten hoechstens eine Rechnung zu viel,
+ *  waehrend ein tiefer Vergleich jeden Punkt kosten wuerde.
+ */
+/** Der Stapel, wenn niemand Etagen genannt hat: ein Stockwerk.
+ *
+ *  Eine Konstante und nicht `[{}]` an der Aufrufstelle: Der Platz unten
+ *  vergleicht die Liste selbst, und eine jedes Mal neu gebaute waere nie
+ *  dieselbe -- der Platz bliebe kalt, ausgerechnet im einfachsten Fall.
+ */
+const ONE_PLANE = Object.freeze([Object.freeze({})]);
+
+let lastRows = { floors: null, depth: 0, value: null };
+const stackRows = (floors, depth) => {
+  // Erst zurechtlegen, dann vergleichen. Sonst haetten `undefined`, `0`
+  // und `250` drei Plaetze fuer dasselbe Ergebnis -- und die beiden
+  // Aufrufer, die verschieden herankommen, wuerden sich gegenseitig
+  // hinauswerfen.
+  const deep = Number.isFinite(depth) && depth > 0 ? depth : STACK.depth;
+  if (lastRows.value && lastRows.floors === floors && lastRows.depth === deep) {
+    return lastRows.value;
+  }
+  const value = rowsOf(floors, deep);
+  lastRows = { floors, depth: deep, value };
+  return value;
+};
+
 /** Wo ein Punkt landet -- schraeg im Stapel, gerade auf einer Etage.
  *
  *  `flat` nimmt die Flucht heraus: die Hinterkante ist dann genauso breit
@@ -1131,15 +1353,19 @@ const depthOf = (frame, floor, flat = false) =>
  *  eine schiefe Zeichnung, in der kein Zimmer mehr rechtwinklig ist.
  */
 const projectOnto = ({ frame, gutter, floors, index, depth, flat }, x, y) => {
-  const nx = (x - frame.min) / frame.span;
-  const ny = (y - minY(frame)) / spanY(frame);
+  // Dieselbe Stauchung wie `inFrame`/`inFrameY`, und zwar zwingend: Raeume
+  // kommen von hier, Knoten und Kanten von dort. Zwei Abbildungen hiessen
+  // Punkte, die neben ihren Zimmern schweben.
+  const nx = squeeze(x, frame.min, frame.span);
+  const ny = squeeze(y, minY(frame), spanY(frame));
   const shrink = flat ? 1 : STACK.back + (1 - STACK.back) * ny;
   const deep = Number.isFinite(depth) && depth > 0 ? depth : STACK.depth;
+  const { rows } = stackRows(floors && floors.length ? floors : ONE_PLANE, deep);
+  const row = rows[index] || rows[rows.length - 1];
   return {
     x: gutter + STACK.stagger * index +
       STACK.width / 2 + (nx - 0.5) * STACK.width * shrink,
-    y: STACK.top + skyOf(floors, deep) + index * gapOf(deep) + ny * deep -
-      planeLift((floors || [])[index], deep),
+    y: row.top + ny * row.depth,
   };
 };
 
@@ -1152,14 +1378,148 @@ const projectOnto = ({ frame, gutter, floors, index, depth, flat }, x, y) => {
  *  grows with the house instead of the house shrinking into the picture.
  */
 const stackHeight = (floors, depth = STACK.depth) =>
-  STACK.top + skyOf(floors, depth) +
-  Math.max(0, (floors || []).length - 1) * gapOf(depth) +
-  depth + STACK.slab + STACK.pad;
+  stackRows(floors && floors.length ? floors : ONE_PLANE, depth).height;
 
 /** How wide the drawing has to be. Every storey is offset a little
  *  further right than the one above it, so the bottom one decides. */
 const stackWidth = (gutter, count) =>
   gutter + STACK.pad + STACK.width + Math.max(0, count - 1) * STACK.stagger;
+
+// ── Verbindungen ──────────────────────────────────────────
+//
+// Eine Kante lief bisher von Knotenmitte zu Knotenmitte, und "gebogen"
+// hiess: immer dieselbe Seite, immer derselbe Anteil der Laenge. Was
+// dabei herauskam, war dreierlei falsch auf einmal.
+//
+// Erstens lag die Linie *unter* den Knoten. Ein Punkt hat einen Radius,
+// und eine Linie, die in seiner Mitte anfaengt, verschwindet unter ihm --
+// die Pfeilspitze einer gerichteten Kante gleich mit. Zweitens war die
+// Woelbung ein fester Anteil der Laenge: quer durch den Grundriss holte
+// eine Kante damit weit aus und lief durch drei fremde Zimmer, waehrend
+// eine kurze fast gerade blieb. Drittens -- und das war ausgerechnet das,
+// was der Kommentar dort versprach -- bogen sich zwei Kanten desselben
+// Paares *gleich*: Sie lagen exakt uebereinander, und "damit zwei Kanten
+// zwischen demselben Paar unterscheidbar bleiben" war nicht wahr.
+//
+// Dazu ein Fehler, den man nur in einer nicht quadratischen Buehne sieht:
+// Die Normale wurde in Rahmenkoordinaten gebildet. Ist die Buehne breiter
+// als hoch, steht das Ergebnis nicht senkrecht auf der Linie, sondern
+// schief -- und je laenger die Kante, desto sichtbarer.
+
+const EDGE = {
+  // Wie weit vor dem Knoten die Linie aufhoert. Der Punkt hat Radius 11;
+  // ein paar Einheiten Luft dazu, damit die Linie den Rand beruehrt und
+  // nicht darin steckt.
+  gap: 15,
+  // Wie weit eine gebogene Linie ausholt -- ein Anteil ihrer Laenge, aber
+  // gedeckelt. Ohne Deckel ist die Woelbung fuer kurze Kanten richtig und
+  // fuer lange masslos; mit Deckel bleibt sie eine Andeutung.
+  bow: 0.16,
+  bowMax: 120,
+  // Wie weit zwei Kanten desselben Paares in der Mitte auseinanderliegen.
+  lane: 30,
+};
+
+/** Welche Spur jede Verbindung bekommt.
+ *
+ *  `id -> Spur`, wobei 0 die Mitte ist. Zwei Kanten zwischen denselben
+ *  Knoten bekommen -0,5 und +0,5, drei bekommen -1, 0, +1.
+ *
+ *  Das Vorzeichen richtet sich nach einer festen Reihenfolge des Paares
+ *  und nicht nach Quelle und Ziel. Gegenlaeufige Kanten zeigen in
+ *  entgegengesetzte Richtungen, ihre Normalen also auch -- ohne den
+ *  Wechsel laegen A->B und B->A auf derselben Seite und damit wieder
+ *  aufeinander.
+ */
+const lanesOf = (edges) => {
+  const groups = new Map();
+  for (const edge of edges || []) {
+    if (!edge) continue;
+    const a = String(edge.source);
+    const b = String(edge.target);
+    const key = a < b ? `${a} ${b}` : `${b} ${a}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(edge);
+  }
+  const lanes = new Map();
+  for (const [key, list] of groups) {
+    const first = key.split(" ")[0];
+    list.forEach((edge, index) => {
+      const lane = index - (list.length - 1) / 2;
+      lanes.set(edge.id, String(edge.source) === first ? lane : -lane);
+    });
+  }
+  return lanes;
+};
+
+/** Der Weg einer Verbindung, als SVG-Pfad.
+ *
+ *  `squash` ist, wie hoch eine y-Einheit im Verhaeltnis zu einer
+ *  x-Einheit auf dem Schirm ist. In der Hausansicht 1 -- dort sind die
+ *  Koordinaten schon Bildpunkte. Auf der flachen Buehne rechnet die
+ *  Zeichnung in Prozent beider Achsen, und die Buehne ist selten
+ *  quadratisch: Ohne diese Zahl steht die Woelbung schief.
+ *
+ *  Gerechnet wird durchgehend in dem Raum, in dem beide Achsen gleich
+ *  lang sind; erst das Ergebnis wird zurueckgerechnet. Damit stimmen
+ *  Senkrechte, Laenge und der Abstand vom Knoten -- alle drei sind
+ *  Aussagen ueber das Bild und nicht ueber die Koordinaten.
+ *
+ *  `null`, wenn nichts uebrig bleibt: Zwei Knoten aufeinander haben keine
+ *  Verbindung, die man zeichnen koennte, und ein Pfad aus einem Punkt ist
+ *  in manchen Browsern ein Fleck.
+ */
+const edgePath = ({ from, to, curved = false, lane = 0, squash = 1,
+                    gap = EDGE.gap, bow = EDGE.bow }) => {
+  const tall = Number.isFinite(squash) && squash > 0 ? squash : 1;
+  const ax = from.x;
+  const ay = from.y * tall;
+  const bx = to.x;
+  const by = to.y * tall;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length = Math.hypot(dx, dy);
+  if (!(length > 0.01)) return null;
+
+  const side =
+    (curved ? Math.min(length * bow, EDGE.bowMax) : 0) + lane * EDGE.lane;
+  // Der Scheitel einer quadratischen Kurve liegt auf halbem Weg zum
+  // Steuerpunkt -- also muss der doppelt so weit hinaus.
+  const nx = (-dy / length) * side * 2;
+  const ny = (dx / length) * side * 2;
+  const cx = (ax + bx) / 2 + nx;
+  const cy = (ay + by) / 2 + ny;
+
+  // Die Enden zurueckgenommen, und zwar entlang der Tangente: Bei einer
+  // quadratischen Kurve zeigt die am Anfang zum Steuerpunkt. Geradeaus
+  // gekuerzt haenge das Ende einer stark gebogenen Kante neben dem Knoten.
+  const trim = (px, py) => {
+    const tx = cx - px;
+    const ty = cy - py;
+    const reach = Math.hypot(tx, ty);
+    // Zu kurz zum Kuerzen: zwei Knoten, die fast aufeinander liegen,
+    // haetten sonst eine Linie, die rueckwaerts laeuft.
+    const step = Math.min(gap, Math.max(0, length / 2 - 1));
+    if (!(reach > 0)) return { x: px, y: py };
+    return { x: px + (tx / reach) * step, y: py + (ty / reach) * step };
+  };
+  const start = trim(ax, ay);
+  const end = trim(bx, by);
+
+  const back = (point) => ({ x: point.x, y: point.y / tall });
+  const one = back(start);
+  const two = back(end);
+  const mid = back({ x: cx, y: cy });
+  const at = (value) => value.toFixed(1);
+  return {
+    from: one,
+    to: two,
+    d: side === 0
+      ? `M ${at(one.x)} ${at(one.y)} L ${at(two.x)} ${at(two.y)}`
+      : `M ${at(one.x)} ${at(one.y)} Q ${at(mid.x)} ${at(mid.y)} ` +
+        `${at(two.x)} ${at(two.y)}`,
+  };
+};
 
 // ── Einrasten ─────────────────────────────────────────────
 
@@ -1257,6 +1617,10 @@ const insideHouse = (box, tolerance = GRID_STEP / 4) =>
  *  Beschriftung und der Stapel sich halten.
  */
 const roomFits = (box, area, others) => {
+  // Ein Geraetebereich gehoert *in* einen Raum. Ihn zu ueberlappen ist
+  // nicht der Fehler, den die Leitplanke meint -- es ist der Zweck. Nur
+  // aus dem Haus darf er nicht, sonst stuende der Drucker im Garten.
+  if (kindOf(area) === AREA_KIND.SERVICE) return insideHouse(box);
   if (kindOf(area) !== AREA_KIND.INDOOR) return true;
   if (!insideHouse(box)) return false;
   return !others.some(
@@ -1348,9 +1712,12 @@ export {
   metresDeep,
   metre,
   houseWeight,
+  edgeWidth,
   snapReach,
   frameOf,
   spanY,
+  squeeze,
+  HOUSE_SHARE,
   minY,
   yFrame,
   inFrame,
@@ -1381,13 +1748,18 @@ export {
   sideName,
   STAIR_WORDS,
   isStairs,
-  planeLift,
-  skyOf,
   depthOf,
-  gapOf,
+  rowsOf,
+  CLOUD_FLAT,
+  SKY_AIR,
+  STACK_HOUSE_SHARE,
+  STACK_SKY_SHARE,
   projectOnto,
   stackHeight,
   stackWidth,
+  EDGE,
+  lanesOf,
+  edgePath,
   snapTo,
   GRID_STEP,
   outerSidesOf,

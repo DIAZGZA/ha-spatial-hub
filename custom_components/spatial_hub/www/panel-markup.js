@@ -19,6 +19,7 @@ import {
   centreOf,
   shapeOf,
   CLOUD_PATH,
+  insetOf,
   wallsOf,
   capsOf,
   swingsOf,
@@ -231,7 +232,24 @@ const roomPolygon = (
   const surface = outdoor
     ? ` surface-${String(area.surface || "lawn").replace(/[^a-z]/g, "")}`
     : "";
-  let shape = `<polygon class="room ${deck ? "deck" : ""}${surface}" points="${points}"/>`;
+  const service = kindOf(area) === AREA_KIND.SERVICE;
+  let shape = `<polygon class="room ${deck ? "deck" : ""}${surface}${
+    service ? " service" : ""
+  }" points="${points}"/>`;
+  if (service) {
+    // Ein Geraet steht im Raum, es *ist* keiner. Also keine Mauer, sondern
+    // ein Gehaeuse: dieselbe Kontur ein Stueck nach innen versetzt, wie es
+    // eine Bauzeichnung fuer einen Einbau tut. Zwei Linien statt eines
+    // Bandes -- die zweite sagt "hier steht etwas", die Mauer wuerde
+    // sagen "hier hoert der Raum auf", und das waere falsch.
+    shape += `<polygon class="service-inlay" points="${insetOf(
+      corners, Math.max(3, STACK.wall * 0.7),
+    ).map((corner) => `${corner.x.toFixed(1)},${corner.y.toFixed(1)}`)
+      .join(" ")}"/>`;
+    // Und Hoehe, solange die Zeichnung welche hat: Ein Schrank im Raum
+    // steht darin und liegt nicht darauf.
+    if (lift) shape += wallsOf(corners, lift * 0.55, "service-body");
+  }
   if (withWalls && kindOf(area) === AREA_KIND.INDOOR) {
     // Tueren und Fenster sind Luecken, keine eigenen Formen: die Wand
     // hoert davor auf und faengt dahinter wieder an. Deshalb wissen Wand
@@ -302,10 +320,34 @@ const roomPolygon = (
     const origin = project(x0, y0);
     const alongX = project(x0 + width, y0);
     const alongY = project(x0, y0 + height);
+    const across = { x: alongX.x - origin.x, y: alongX.y - origin.y };
+    const deep = { x: alongY.x - origin.x, y: alongY.y - origin.y };
+    // Eingepasst, nicht gezogen -- aber auch nicht kleingerechnet.
+    //
+    // Die Wolkenebene liegt flach, ihre Kaesten sind also viel breiter als
+    // tief. Wer die Vorlage stur auf die Kastenkanten abbildet, bekommt
+    // dort einen Streifen von sieben zu eins: ein Fleck, kein Zeichen. Wer
+    // sie umgekehrt streng verhaeltnistreu hineinlegt, bekommt eine Wolke
+    // von der Hoehe des flachen Kastens und nur einem Drittel seiner
+    // Breite -- verloren in der Flaeche, die ihr gehoert.
+    //
+    // Also eine Grenze statt einer Regel: Die Wolke darf ihren Kasten
+    // ausnutzen, bis sie `STRETCH` mal so lang gezogen ist wie ihre
+    // Vorlage. Was danach noch an Kasten kommt, bleibt frei.
+    const STRETCH = 2.5;
+    const perX = Math.hypot(across.x, across.y) / 100;
+    const perY = Math.hypot(deep.x, deep.y) / 60;
+    const unit = Math.min(perX, perY) || perX || perY;
+    const fitX = perX > 0 ? Math.min(1, (unit * STRETCH) / perX) : 1;
+    const fitY = perY > 0 ? Math.min(1, (unit * STRETCH) / perY) : 1;
+    const start = {
+      x: origin.x + across.x * (1 - fitX) / 2 + deep.x * (1 - fitY) / 2,
+      y: origin.y + across.y * (1 - fitX) / 2 + deep.y * (1 - fitY) / 2,
+    };
     const matrix = [
-      (alongX.x - origin.x) / 100, (alongX.y - origin.y) / 100,
-      (alongY.x - origin.x) / 60, (alongY.y - origin.y) / 60,
-      origin.x, origin.y,
+      (across.x / 100) * fitX, (across.y / 100) * fitX,
+      (deep.x / 60) * fitY, (deep.y / 60) * fitY,
+      start.x, start.y,
     ]
       .map((value) => value.toFixed(4))
       .join(",");
@@ -595,6 +637,128 @@ const doorsHtml = (area, sideMetres = null) => {
 };
 
 
+// ── Was ein Geraet gerade sagt ────────────────────────────
+//
+// Ein Geraet hat oft ein Dutzend Entitaeten, und die meisten davon will
+// niemand sehen: Firmware-Version, Signalstaerke, "Letzte Aktualisierung",
+// ein Dutzend Diagnose-Schalter. Interessant sind ein bis vier Zahlen, und
+// welche das sind, haengt am *Messwert* und nicht am Hersteller -- ein
+// Reifendrucksensor ist Druck und Temperatur, ein Heizkoerperventil ist
+// Ist- und Solltemperatur, und beides gilt fuer jedes Fabrikat.
+//
+// Deshalb wird nach `device_class` ausgewaehlt und nicht nach Namen. Das
+// ist zugleich das Einzige, was hier ueberhaupt erlaubt ist: Der Hub darf
+// keine Integration kennen, und ein Renderer, der auf "tpms" oder "tado"
+// prueft, waere genau dieselbe Regelverletzung eine Ebene tiefer.
+
+/** Wie interessant eine Messgroesse ist -- kleiner heisst weiter vorn.
+ *
+ *  Die Reihenfolge ist eine Aussage darueber, wofuer man ein Geraet
+ *  ansieht: Was es *misst*, bevor was es *ueber sich selbst* meldet. Ein
+ *  Batteriestand ist wichtig, aber niemand faehrt mit der Maus ueber einen
+ *  Reifendrucksensor, um die Batterie zu sehen.
+ */
+const READING_RANK = Object.freeze({
+  pressure: 0,
+  temperature: 1,
+  humidity: 2,
+  co2: 3,
+  carbon_dioxide: 3,
+  illuminance: 4,
+  power: 5,
+  current: 6,
+  voltage: 7,
+  energy: 8,
+  moisture: 9,
+  speed: 10,
+  battery: 20,
+  signal_strength: 30,
+});
+
+/** Wird diese Entitaet als Messwert gezeigt?
+ *
+ *  Nur was eine Messgroesse *und* eine Einheit hat, oder ein `climate` mit
+ *  seinen beiden Temperaturen. Alles andere ist ein Schalter, ein Text
+ *  oder eine Diagnose -- und davon hat ein Geraet mehr, als in einen
+ *  Tooltip passt.
+ */
+const readingsOf = (entities, limit = 4) => {
+  const found = [];
+  for (const entity of Array.isArray(entities) ? entities : []) {
+    if (!entity || !entity.entity_id) continue;
+    const rank = READING_RANK[entity.device_class];
+    // Ein Heizkoerper meldet als Zustand "heat" oder "off"; die Zahlen,
+    // um die es geht, stehen daneben. Zwei Zeilen aus einer Entitaet --
+    // und die Solltemperatur ist die interessantere, denn sie ist die,
+    // die jemand eingestellt hat.
+    if (Number.isFinite(entity.current) || Number.isFinite(entity.target)) {
+      if (Number.isFinite(entity.target)) {
+        found.push({ id: `${entity.entity_id}:target`, order: -1,
+                     label: "Soll", value: entity.target, unit: entity.unit || "°C" });
+      }
+      if (Number.isFinite(entity.current)) {
+        found.push({ id: `${entity.entity_id}:current`, order: -0.5,
+                     label: "Ist", value: entity.current, unit: entity.unit || "°C" });
+      }
+      continue;
+    }
+    if (rank === undefined || !entity.unit) continue;
+    const value = Number(entity.state);
+    if (!Number.isFinite(value)) continue;
+    found.push({
+      id: entity.entity_id,
+      order: rank,
+      label: entity.name || entity.entity_id,
+      value,
+      unit: entity.unit,
+    });
+  }
+  // Stabil sortiert: Bei gleichem Rang entscheidet die Reihenfolge, in der
+  // Home Assistant die Entitaeten fuehrt, und nicht der Zufall.
+  return found
+    .map((reading, index) => ({ reading, index }))
+    .sort((a, b) => a.reading.order - b.reading.order || a.index - b.index)
+    .slice(0, limit)
+    .map(({ reading }) => reading);
+};
+
+/** Eine Zahl, wie man sie hinschreibt: mit Komma, ohne Rauschen.
+ *
+ *  Eine Nachkommastelle bei Temperaturen und Druecken, keine bei allem,
+ *  was ohnehin ganzzahlig ankommt. "23.500000000000004 °C" ist kein
+ *  Messwert, das ist ein Gleitkommafehler mit Einheit.
+ */
+const readingText = (reading) => {
+  const value = Number(reading.value);
+  const rounded = Math.abs(value) >= 100 || Number.isInteger(value)
+    ? Math.round(value)
+    : Math.round(value * 10) / 10;
+  const unit = reading.unit ? ` ${reading.unit}` : "";
+  return `${String(rounded).replace(".", ",")}${unit}`;
+};
+
+/** Was ein Geraet gerade sagt, als Kaertchen.
+ *
+ *  Ohne Messwerte bleibt der Zustand -- "an", "offline". Der ist immer da
+ *  und sagt wenigstens, ob das Ding lebt. Ganz ohne Inhalt kommt gar
+ *  nichts: Ein leerer Kasten, der nach einer Sekunde aufgeht, ist
+ *  schlimmer als keiner.
+ */
+const hoverCardHtml = (node, readings) => {
+  const rows = readings
+    .map(
+      (reading) => `<tr><th>${escapeHtml(reading.label)}</th>
+        <td>${escapeHtml(readingText(reading))}</td></tr>`,
+    )
+    .join("");
+  const state = node.state && node.state !== "unknown"
+    ? `<p class="peek-state">${escapeHtml(node.state)}</p>`
+    : "";
+  if (!rows && !state) return "";
+  return `<div class="peek-head">${escapeHtml(node.label || node.id)}</div>
+    ${rows ? `<table class="peek-rows">${rows}</table>` : ""}${state}`;
+};
+
 /** Ein Verlauf als Kurve. Zwei Punkte sind das Minimum -- ein einzelner
  *  Messwert ist kein Verlauf, sondern eine Zahl. */
 const sparklineHtml = (series) => {
@@ -638,5 +802,8 @@ export {
   openingHandlesHtml,
   doorsHtml,
   sparklineHtml,
+  readingsOf,
+  readingText,
+  hoverCardHtml,
   escapeHtml,
 };

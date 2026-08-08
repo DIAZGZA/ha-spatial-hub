@@ -342,6 +342,8 @@ def async_arrange_areas(
     for (floor_id, kind), plane_areas in by_plane.items():
         if kind == AreaKind.VIRTUAL.value:
             placer = _sky_cell
+        elif kind == AreaKind.SERVICE.value:
+            placer = _service_cell
         elif kind == AreaKind.OUTDOOR.value:
             upstairs = ground_floor_id is not None and floor_id != ground_floor_id
             placer = _balcony_cell if upstairs else _apron_cell
@@ -437,19 +439,63 @@ def async_device_entities(
     listed = []
     for entry in entries[:limit]:
         state = hass.states.get(entry.entity_id) if hasattr(hass, "states") else None
+        attributes = getattr(state, "attributes", None) or {}
         listed.append(
             {
                 "entity_id": entry.entity_id,
                 "name": (
                     entry.name
                     or entry.original_name
-                    or (state.attributes.get("friendly_name") if state else "")
+                    or attributes.get("friendly_name")
                     or entry.entity_id
                 ),
                 "state": state.state if state is not None else "",
+                # Was der Wert *ist* und worin er gemessen wird. Ohne
+                # beides ist "23.5" eine Zahl und keine Angabe: Ein
+                # Renderer kann daraus weder "23,5 °C" machen noch
+                # entscheiden, ob dieser Wert oder der daneben der
+                # interessantere ist. Leere Felder fliegen raus, damit
+                # eine Liste von dreissig Entitaeten nicht zur Haelfte
+                # aus `null` besteht.
+                **_reading_of(entry, attributes),
             }
         )
     return listed
+
+
+def _reading_of(entry: Any, attributes: dict[str, Any]) -> dict[str, Any]:
+    """Was ein Renderer braucht, um einen Messwert lesbar zu machen.
+
+    Einheit und Messgroesse kommen aus der Registry, wenn sie dort stehen,
+    sonst aus dem Zustand -- eine Entitaet ohne Eintrag in der Registry
+    (eine YAML-Vorlage etwa) traegt beides trotzdem in ihren Attributen.
+
+    Dazu die beiden Temperaturen eines `climate`: Bei einem Heizkoerper
+    steht im Zustand nur `heat` oder `off`, und die Zahlen, die jemanden
+    wirklich interessieren -- ist und soll --, stehen daneben. Das ist
+    keine Kenntnis einer Integration, sondern eine Domaene von Home
+    Assistant selbst; jedes Ventil jedes Herstellers meldet es so.
+    """
+    found: dict[str, Any] = {}
+    unit = (
+        getattr(entry, "unit_of_measurement", None)
+        or attributes.get("unit_of_measurement")
+    )
+    kind = (
+        getattr(entry, "device_class", None)
+        or getattr(entry, "original_device_class", None)
+        or attributes.get("device_class")
+    )
+    if unit:
+        found["unit"] = str(unit)
+    if kind:
+        found["device_class"] = str(kind)
+    for key, name in (("current_temperature", "current"),
+                      ("temperature", "target")):
+        value = attributes.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            found[name] = float(value)
+    return found
 
 
 def _entity_state(state: str) -> str:
@@ -496,6 +542,33 @@ def _grid_cell(index: int, total: int) -> tuple[Position, dict[str, float]]:
     width, height = 1.0 / in_row, 1.0 / rows
     centre = Position(x=(column + 0.5) * width, y=(row + 0.5) * height)
     return centre, {"width": width, "height": height}
+
+
+def _service_cell(index: int, total: int) -> tuple[Position, dict[str, float]]:
+    """Lay a service area out small, in a row across the storey.
+
+    Deliberately *not* on the room grid. A service area belongs inside a
+    room -- the printer stands in the workshop, the server in the study --
+    and the hub does not know which one. Given a grid cell it would take a
+    room's worth of floor away from the rooms and claim a place it has no
+    business claiming.
+
+    So: small, in a row, plainly waiting to be dragged where it goes. That
+    is honest about what the hub knows, and one drag away from right. The
+    row runs across the middle rather than along an edge, because an edge
+    is where the outer wall is and a box parked on it reads as built in.
+    """
+    columns = max(1, math.ceil(math.sqrt(total * 3)))
+    rows = max(1, math.ceil(total / columns))
+    column, row = index % columns, index // columns
+    step = 1.0 / columns
+    size = min(0.16, step * 0.7)
+    # Um die Mitte herum, damit auch viele Zeilen im Haus bleiben.
+    top = 0.5 + (row - (rows - 1) / 2) * (size * 1.35)
+    return (
+        Position(x=(column + 0.5) * step, y=min(0.92, max(0.08, top))),
+        {"width": size, "height": size},
+    )
 
 
 def _sky_cell(index: int, total: int) -> tuple[Position, dict[str, float]]:
@@ -643,6 +716,93 @@ def async_place_nodes(
             )
             if count > 1 or not centre:
                 node.metadata = {**node.metadata, "auto_position": True}
+
+
+def async_resolve_anchors(nodes: list[dict[str, Any]]) -> None:
+    """Place nodes that know who they are near but not where they are.
+
+    Some providers can measure proximity and nothing else. Signal strength,
+    link quality, throughput, hop count -- each is a provider saying "this
+    is nearer to that one than to the other" in units only it understands,
+    and none of them is a position. What none of them knows, and none is
+    ever told, is where on the plan the user dragged anything to.
+
+    So the provider states the relation -- ``anchors`` -- and the hub, the
+    only side that knows the geometry, resolves it. The weights arrive
+    unitless and are used only against each other within one node's list,
+    which is what keeps this arrangement free of any notion of what was
+    measured or by whom.
+
+    The result is the **weighted centroid** of the anchors, and that choice
+    is deliberate. Proper trilateration intersects circles, and with three
+    noisy radii the circles frequently do not intersect at all; a
+    least-squares fit then swings the answer across the house on a reading
+    that changed by four dB. A centroid degrades gently instead, and can
+    never land outside the shape the anchors span -- which is right,
+    because the thing really is somewhere between the receivers that hear
+    it. The price is that it cannot place something *beyond* them, and it
+    pulls toward the middle. For a room-level answer that is the better
+    trade; for a claim of centimetres, no method here would be honest.
+
+    Three rules, in order:
+
+    1. A position the user set themselves is never touched. Dragging a
+       node is the strongest statement anyone makes on this plan.
+    2. Anchors resolve only against nodes placed **in their own right**.
+       An anchored node is not itself a valid anchor, which removes any
+       possibility of a cycle or of estimates compounding on estimates --
+       no graph walk, no ordering question.
+    3. An anchor that names nothing that exists is skipped. If none of a
+       node's anchors resolve, it simply keeps the placement it had.
+
+    Runs on the finished node dicts, after layout, because "where a node
+    actually ended up" is only true once overrides have been applied.
+    """
+    reference = {
+        node["id"]: node["position"]
+        for node in nodes
+        if node.get("position") and not node.get("anchors")
+    }
+    if not reference:
+        return
+
+    for node in nodes:
+        anchors = node.get("anchors")
+        if not anchors:
+            continue
+        # Rule 1. `auto_position` is False exactly when a stored override
+        # supplied the position, which is to say: the user placed this.
+        if node.get("metadata", {}).get("auto_position") is False:
+            continue
+
+        points = [
+            (position, float(anchor["weight"]))
+            for anchor in anchors
+            if (position := reference.get(str(anchor.get("id") or ""))) is not None
+        ]
+        if not points:
+            continue
+
+        total = sum(weight for _, weight in points)
+        x = sum(position["x"] * weight for position, weight in points) / total
+        y = sum(position["y"] * weight for position, weight in points) / total
+        node["position"] = {"x": x, "y": y, "z": 0.0}
+
+        # How far apart the things that voted actually are, weighted the
+        # same way. This is the honest error bar: one anchor gives zero,
+        # which reads as "no spread" and must not be mistaken for "exact",
+        # so the count is published next to it. A renderer that wants to
+        # draw a halo instead of a dot has everything it needs here.
+        spread = sum(
+            weight * math.dist((position["x"], position["y"]), (x, y))
+            for position, weight in points
+        ) / total
+        node["metadata"] = {
+            **node.get("metadata", {}),
+            "auto_position": True,
+            "anchored": len(points),
+            "anchor_spread": round(spread, 4),
+        }
 
 
 def _grid_offsets(count: int) -> list[tuple[float, float]]:

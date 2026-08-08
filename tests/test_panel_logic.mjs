@@ -75,6 +75,13 @@ const { planOf, facesOf, checkPlan, planarize, addCorner, addWall, emptyPlan } =
     ).href
   );
 
+const markup = await import(
+  pathToFileURL(
+    join(here, "..", "custom_components", "spatial_hub", "www",
+         "panel-markup.js"),
+  ).href
+);
+
 const { sparklineHtml, doorsHtml, cornerHandlesHtml, roomLabelLines,
         labelFit } = await import(
   pathToFileURL(
@@ -317,13 +324,123 @@ test("the unassigned storey shows its own areas", () => {
 
 // ── Geometry and styling ───────────────────────────────────
 
+/** Die Zahlen aus einem `d`-Attribut. */
+const pathOf = (html) => {
+  const found = /\sd="([^"]+)"/.exec(html);
+  assert.ok(found, `kein Pfad in ${html}`);
+  return (found[1].match(/-?[\d.]+/g) || []).map(Number);
+};
+
 test("edges are laid out in the 0..1000 viewBox the svg declares", () => {
   const view = panel();
-  const html = view._edgeHtml(view._visibleEdges[0]);
-  assert.match(html, /x1="500"/);
-  assert.match(html, /y1="500"/);
-  assert.match(html, /x2="800"/);
-  assert.match(html, /y2="200"/);
+  // Die Knoten liegen auf 500,500 und 800,200. Die Linie faengt *neben*
+  // ihnen an und nicht in ihrer Mitte: ein Punkt hat einen Radius, und
+  // eine Linie, die darin beginnt, verschwindet darunter -- die
+  // Pfeilspitze einer gerichteten Kante gleich mit.
+  const [x1, y1, x2, y2] = pathOf(view._edgeHtml(view._visibleEdges[0]));
+
+  assert.ok(x1 > 500 && x1 < 560, `faengt bei ${x1} an statt kurz nach 500`);
+  assert.ok(y1 < 500 && y1 > 440, `faengt bei ${y1} an statt kurz nach 500`);
+  assert.ok(x2 < 800 && x2 > 740, `hoert bei ${x2} auf statt kurz vor 800`);
+  assert.ok(y2 > 200 && y2 < 260, `hoert bei ${y2} auf statt kurz vor 200`);
+
+  // Und beide Enden gleich weit -- sonst haengt die Linie an einem Knoten
+  // und steckt im anderen.
+  const head = Math.hypot(x1 - 500, y1 - 500);
+  const tail = Math.hypot(x2 - 800, y2 - 200);
+  assert.ok(Math.abs(head - tail) < 1, `${head} vorn, ${tail} hinten`);
+});
+
+test("zwei Kanten zwischen denselben Knoten liegen nicht aufeinander", () => {
+  // Genau das versprach der alte Kommentar an der gebogenen Kante -- und
+  // genau das tat sie nicht: Die Woelbung war fuer beide dieselbe, also
+  // lagen sie exakt uebereinander.
+  const data = model({
+    edges: [edge("a:one", "a:two", { id: "hin" }),
+            edge("a:one", "a:two", { id: "her" }),
+            edge("a:two", "a:one", { id: "zurueck" })],
+  });
+  const view = panel(data);
+  const lanes = geometry.lanesOf(view._visibleEdges);
+  const drawn = view._visibleEdges.map((one) =>
+    view._edgeHtml(one, lanes.get(one.id)));
+
+  assert.equal(new Set(drawn.map((html) => /\sd="([^"]+)"/.exec(html)[1])).size,
+    3, "drei Kanten, aber nicht drei Wege");
+
+  // Und zwar wirklich auf verschiedenen Seiten, nicht nur mit
+  // verschiedenen Zahlen. Gemessen im Bild und nicht relativ zur Kante:
+  // Die Gegenrichtung laeuft andersherum, also dreht sich mit ihr auch
+  // jede Seitenangabe, die sich auf ihre eigene Richtung bezieht.
+  const apexOf = (html) => {
+    const numbers = pathOf(html);
+    if (numbers.length === 4) {
+      const [x1, y1, x2, y2] = numbers;
+      return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+    }
+    const [x1, y1, cx, cy, x2, y2] = numbers;
+    return { x: (x1 + 2 * cx + x2) / 4, y: (y1 + 2 * cy + y2) / 4 };
+  };
+  const apexes = drawn.map(apexOf);
+  const middle = apexes.find((_, index) => lanes.get(
+    view._visibleEdges[index].id) === 0);
+  assert.ok(middle, "keine Kante in der Mitte");
+
+  const away = apexes
+    .filter((point) => point !== middle)
+    .map((point) => ({ x: point.x - middle.x, y: point.y - middle.y }));
+  assert.equal(away.length, 2);
+  const dot = away[0].x * away[1].x + away[0].y * away[1].y;
+  assert.ok(dot < 0,
+    `beide Bogen liegen auf derselben Seite (${JSON.stringify(away)})`);
+});
+
+test("eine lange Verbindung holt nicht masslos aus", () => {
+  // Die Woelbung war ein fester Anteil der Laenge. Quer durch den
+  // Grundriss lief eine Kante damit als weiter Bogen durch drei fremde
+  // Zimmer, waehrend eine kurze fast gerade blieb.
+  const bulge = (from, to) => {
+    const path = geometry.edgePath({ from, to, curved: true });
+    const [x1, y1, cx, cy, x2, y2] = (path.d.match(/-?[\d.]+/g) || []).map(Number);
+    // Der Scheitel einer quadratischen Kurve liegt auf halbem Weg zum
+    // Steuerpunkt.
+    const apex = { x: (x1 + 2 * cx + x2) / 4, y: (y1 + 2 * cy + y2) / 4 };
+    const mid = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+    return Math.hypot(apex.x - mid.x, apex.y - mid.y);
+  };
+
+  const near = bulge({ x: 0, y: 0 }, { x: 200, y: 0 });
+  const far = bulge({ x: 0, y: 0 }, { x: 4000, y: 0 });
+  assert.ok(near > 5, `eine kurze Kante biegt sich gar nicht (${near})`);
+  assert.ok(far <= geometry.EDGE.bowMax + 1,
+    `eine lange Kante holt ${far} weit aus`);
+  assert.ok(far / near < 20 * (4000 / 200) / 20,
+    "die Woelbung waechst weiter linear mit der Laenge");
+});
+
+test("die Woelbung steht senkrecht auf dem Schirm, nicht im Koordinatenraum", () => {
+  // Die Normale wurde in Rahmenkoordinaten gebildet. Ist die Buehne
+  // breiter als hoch, steht sie damit schief auf der Linie -- und je
+  // laenger die Kante, desto sichtbarer.
+  const from = { x: 0, y: 0 };
+  const to = { x: 400, y: 400 };
+  const squash = 0.5;
+  const path = geometry.edgePath({ from, to, curved: true, squash });
+  const [x1, y1, cx, cy, x2, y2] = (path.d.match(/-?[\d.]+/g) || []).map(Number);
+
+  // Auf dem Schirm gerechnet -- dort ist eine y-Einheit `squash` hoch.
+  const chord = { x: x2 - x1, y: (y2 - y1) * squash };
+  const out = {
+    x: cx - (x1 + x2) / 2,
+    y: (cy - (y1 + y2) / 2) * squash,
+  };
+  const dot = chord.x * out.x + chord.y * out.y;
+  const size = Math.hypot(chord.x, chord.y) * Math.hypot(out.x, out.y);
+  // Die Toleranz ist die Genauigkeit, mit der der Pfad geschrieben wird
+  // -- eine Nachkommastelle. Schaerfer zu pruefen hiesse, die Rundung zu
+  // pruefen.
+  assert.ok(Math.abs(dot / size) < 1e-3,
+    `die Woelbung steht ${(Math.acos(dot / size) * 180 / Math.PI).toFixed(1)}° zur Linie`);
 });
 
 test("edge colour comes from the shared quality vocabulary", () => {
@@ -712,14 +829,16 @@ test("shape, label and room choices reach the stage", () => {
   assert.match(html, /rooms-filled/);
 });
 
-test("curved edges are a path, straight ones stay a line", () => {
+test("gerade bleibt gerade, gebogen bekommt einen Scheitel", () => {
   const straight = panel();
-  assert.match(straight._edgeHtml(straight._visibleEdges[0]), /^\s*<line/);
+  const flat = straight._edgeHtml(straight._visibleEdges[0]);
+  assert.match(flat, /\sd="M [\d.-]+ [\d.-]+ L [\d.-]+ [\d.-]+"/,
+    "eine einzelne gerade Kante ist eine Strecke");
 
   const curved = panel(model({ theme: theme({ edge_style: "curved" }) }));
   const html = curved._edgeHtml(curved._visibleEdges[0]);
   assert.match(html, /<path/);
-  assert.match(html, /d="M 500 500 Q [\d.-]+ [\d.-]+ 800 200"/);
+  assert.match(html, /\sd="M [\d.-]+ [\d.-]+ Q [\d.-]+ [\d.-]+ [\d.-]+ [\d.-]+"/);
   assert.match(html, /fill="none"/, "an unfilled curve, not a blob");
 });
 
@@ -1066,9 +1185,19 @@ test("many storeys get more drawing, not less air between them", () => {
   assert.match(view._stackHtml(), new RegExp(
     `viewBox="0 0 ${Math.round(view._stackWidth)} ${Math.round(height)}"`));
 
-  // A storey is 300 units deep. Two neighbours must not interleave.
+  // Two neighbours must not interleave: the step from one storey's back
+  // edge to the next one's has to clear the whole storey in between.
+  // Gemessen statt geraten -- die Tiefe kommt aus dem Grundriss, und eine
+  // hier hingeschriebene Zahl waere ab dem naechsten Haus falsch.
+  const storey = view._project(0, 0, 1).y - view._project(0, 0, 0).y;
   const step = view._project(1, 0, 0).y - view._project(0, 0, 0).y;
-  assert.ok(step > 300, `storeys ${step} apart is less than one storey deep`);
+  assert.ok(step > storey, `storeys ${step} apart is less than one storey deep`);
+
+  // Und nicht mehr als ein Spalt: „zwischen den Etagen sollten maximal
+  // 30 Pixel Luft sein". Eine gesprengte Axonometrie zeigt die Fuge, mit
+  // der man zwei Platten auseinanderhaelt, und nicht eine leere Etage.
+  assert.ok(step - storey <= 30 + 1e-6,
+    `${(step - storey).toFixed(1)} Einheiten Luft zwischen zwei Etagen`);
 });
 
 test("a node on no storey at all lands in the tray, not silently missing", () => {
@@ -1081,18 +1210,102 @@ test("a node on no storey at all lands in the tray, not silently missing", () =>
   assert.match(view._trayHtml(), /a:lost/);
 });
 
-test("the storey for roomless areas stays at the bottom of the stack", () => {
-  // Reversing it into the attic would say the house has a floor above the
-  // top one, which is the opposite of what "no floor" means.
+test("„ohne Etage\" ist kein Stockwerk", () => {
+  // Unten im Stapel war sie eine Aussage ueber das Haus: ein Geschoss
+  // unter dem Keller, mit Bodenplatte und Aussenwand, in dem ein Zimmer
+  // liegt. „Ohne Etage" heisst aber, dass niemand weiss, wo der Raum
+  // hingehoert -- das ist keine Antwort darauf, wie das Haus aussieht.
   const data = model();
   data.floors = [
     { id: "eg", name: "EG", level: 0, icon: "" },
     { id: "og", name: "OG", level: 1, icon: "" },
     { id: "_unassigned", name: "Ohne Etage", level: null, unassigned: true },
   ];
+  data.areas = [
+    { id: "keller", name: "Keller", floor_id: "_unassigned",
+      position: at(0.5, 0.5), size: { width: 0.3, height: 0.3 } },
+  ];
   const view = panel(data, { floor: null });
 
-  assert.deepEqual(view._stackFloors.map((f) => f.id), ["og", "eg", "_unassigned"]);
+  assert.deepEqual(view._stackFloors.map((f) => f.id), ["og", "eg"]);
+  assert.doesNotMatch(view._stackHtml(), /Ohne Etage/,
+    "die Etage wird trotzdem gezeichnet");
+
+  // Aber erreichbar bleibt sie: als eigener Reiter, nicht als Stockwerk.
+  assert.ok(view._floors.some((floor) => floor.id === "_unassigned"),
+    "die Etage ist ganz verschwunden statt nur aus der Zeichnung");
+});
+
+test("der Platz waehrend eines Bildes aendert nichts am Bild", () => {
+  // `_frame` und `_widestFloor` lesen jeden Bereich jeder Etage, und
+  // `_project` fragt beide je Punkt -- an diesem Haus 1191 Aufrufe je
+  // Bild. Alle liefern dasselbe, also wird es einmal gerechnet. Das darf
+  // sich nur in der Zeit auswirken und in nichts sonst: `_stackBody` ist
+  // dieselbe Zeichnung ohne den Platz.
+  const data = model({
+    floors: [
+      { id: "eg", name: "Erdgeschoss", level: 0, icon: "", has_outdoor: true },
+      { id: "og", name: "Obergeschoss", level: 1, icon: "" },
+    ],
+    areas: [
+      { id: "wohnen", name: "Wohnen", floor_id: "eg",
+        position: at(0.3, 0.5), size: { width: 0.4, height: 0.5 },
+        doors: [{ side: 1, at: 0.5, width: 0.3 }] },
+      { id: "garten", name: "Garten", floor_id: "eg", kind: "outdoor",
+        position: at(0.5, 1.4), size: { width: 1.2, height: 0.6 } },
+      { id: "bad", name: "Bad", floor_id: "og",
+        position: at(0.3, 0.5), size: { width: 0.4, height: 0.5 } },
+    ],
+  });
+
+  const view = panel(data, { floor: null });
+  assert.equal(view._stackHtml(), view._stackBody());
+
+  const single = panel(data, { floor: "eg" });
+  assert.equal(single._stageHtml(), single._stageBody());
+});
+
+test("der Platz ueberlebt kein Bild -- ein gezogener Garten wirkt sofort", () => {
+  // Ein Zwischenspeicher ueber die Zeit waere hier falsch: Wer den Garten
+  // nach hinten zieht, aendert genau die Zahl, die dort stuende, und die
+  // Zeichnung waere einen Zug hinterher.
+  const data = model({
+    floors: [{ id: "eg", name: "EG", level: 0, icon: "", has_outdoor: true },
+             { id: "og", name: "OG", level: 1, icon: "" }],
+    areas: [
+      { id: "garten", name: "Garten", floor_id: "eg", kind: "outdoor",
+        position: at(0.5, 1.2), size: { width: 1.0, height: 0.4 } },
+    ],
+  });
+  const view = panel(data, { floor: null });
+
+  const before = geometry.spanY(view._frame);
+  data.areas[0].position = at(0.5, 3.0);
+  const after = geometry.spanY(view._frame);
+
+  assert.ok(after > before,
+    `der Rahmen ist bei ${after} geblieben statt mitzuwachsen`);
+});
+
+test("die Geraete einer nicht gezeigten Etage landen in der Ablage", () => {
+  // Sonst waeren sie genau das, was die Ablage verhindern soll: nicht auf
+  // dem Plan, nicht darunter, einfach weg.
+  const data = model();
+  data.floors = [
+    { id: "eg", name: "EG", level: 0, icon: "" },
+    { id: "og", name: "OG", level: 1, icon: "" },
+    { id: "_unassigned", name: "Ohne Etage", level: null, unassigned: true },
+  ];
+  data.nodes = [node("a:one"), node("a:lost", { floor_id: "_unassigned" })];
+  const view = panel(data, { floor: null });
+
+  assert.doesNotMatch(view._stackHtml(), /a:lost/);
+  assert.match(view._trayHtml(), /a:lost/);
+
+  // In der Einzelansicht gilt das nicht: dort ist eine andere Etage nicht
+  // heimatlos, sondern woanders.
+  const single = panel(data, { floor: "eg" });
+  assert.doesNotMatch(single._trayHtml(), /a:lost/);
 });
 
 test("a crowded storey hides its labels until you point at one", () => {
@@ -1662,19 +1875,65 @@ test("the floor tabs stay on one line however many storeys there are", () => {
     "a floor name is not broken across lines either");
 });
 
-test("the selected floor is scrolled back into view", () => {
-  const view = panel();
-  let asked = null;
-  view._root = {
-    querySelector: (selector) =>
-      selector === ".tab.on"
-        ? { scrollIntoView: (options) => { asked = options; } }
-        : null,
+/** Ein Reiter in einer Leiste, die sich merkt, wohin sie geschoben wird. */
+const tabStrip = ({ offsetLeft, offsetWidth = 100, scrollLeft = 0,
+                    clientWidth = 300 }) => {
+  let calledScrollIntoView = false;
+  const strip = { scrollLeft, clientWidth, scrollWidth: 900 };
+  const tab = {
+    offsetLeft, offsetWidth, parentElement: strip,
+    scrollIntoView: () => { calledScrollIntoView = true; },
   };
+  return {
+    strip,
+    root: { querySelector: (s) => (s === ".tab.on" ? tab : null) },
+    get yanked() { return calledScrollIntoView; },
+  };
+};
+
+test("the selected floor is scrolled back into view", () => {
+  // Rechts draußen: die Leiste schiebt so weit, dass der Reiter gerade
+  // hineinpasst -- nicht weiter.
+  const right = tabStrip({ offsetLeft: 500, offsetWidth: 100, clientWidth: 300 });
+  const view = panel();
+  view._root = right.root;
+  view._revealCurrentTab();
+  assert.equal(right.strip.scrollLeft, 300, "600 breit minus 300 Fenster");
+
+  // Links draußen: an die linke Kante des Reiters.
+  const left = tabStrip({ offsetLeft: 40, scrollLeft: 200, clientWidth: 300 });
+  view._root = left.root;
+  view._revealCurrentTab();
+  assert.equal(left.strip.scrollLeft, 40);
+
+  // Schon sichtbar: gar nichts anfassen.
+  const seen = tabStrip({ offsetLeft: 50, offsetWidth: 100, clientWidth: 300 });
+  view._root = seen.root;
+  view._revealCurrentTab();
+  assert.equal(seen.strip.scrollLeft, 0, "kein Ruck ohne Anlass");
+});
+
+test("showing the current floor never scrolls the page", () => {
+  // Das hier ist der eigentliche Fehler, nicht die Leiste.
+  //
+  // `scrollIntoView` schiebt *jeden* scrollbaren Vorfahren, die Seite
+  // eingeschlossen. Der Aufruf lief bei jedem Render. Im Hausmodus liegt
+  // die Legende unter der Falz: Man scrollte hinunter, irgendein Provider
+  // meldete neue Daten, es wurde neu gezeichnet -- und die Seite sprang
+  // nach oben. Ohne Klick und ohne erkennbaren Anlass, und mit jedem
+  // weiteren Provider häufiger.
+  const out = tabStrip({ offsetLeft: 500, offsetWidth: 100, clientWidth: 300 });
+  const view = panel();
+  view._root = out.root;
   view._revealCurrentTab();
 
-  assert.deepEqual(asked, { block: "nearest", inline: "nearest" },
-    "nearest: bring it into the strip without yanking the page about");
+  assert.equal(out.yanked, false,
+    "die Leiste bewegt sich, die Seite bleibt, wo der Nutzer sie hatte");
+  assert.doesNotMatch(
+    rendererSource(), /scrollIntoView\(\{\s*block:/,
+    "kein scrollIntoView mit block: mehr im Renderer -- das ist die Achse, "
+    + "die dem Nutzer gehört",
+  );
 });
 
 test("no tab strip yet is not an error", () => {
@@ -2613,15 +2872,50 @@ test("the sky is drawn first, whatever order the floors arrived in", () => {
   assert.equal(view._stackFloors[0].id, "sky");
 });
 
-test("the clouds float clear of the roof rather than sitting on it", () => {
+test("the clouds float clear of the roof without leaving a storey of nothing", () => {
   const view = panel(withSky(), { floor: null });
-  const sky = view._project(0, 0.5, 0.5);
-  const top = view._project(1, 0.5, 0.5);
 
-  assert.ok(sky.y < top.y, "sky above the top storey");
-  // The ridge sits roughly half the plan's depth above the top storey, so
-  // clearing it takes more than one ordinary storey gap.
-  assert.ok(top.y - sky.y > 300, `only ${top.y - sky.y} apart`);
+  assert.ok(view._project(0, 0.5, 0.5).y < view._project(1, 0.5, 0.5).y,
+    "sky above the top storey");
+
+  // Gemessen wird von Kante zu Kante, nicht von Mitte zu Mitte: eine
+  // flache Wolke rueckt ihre Mitte naeher heran, ohne dass dazwischen
+  // irgendetwas enger wuerde.
+  const overRoof = view._project(1, 0.5, 0).y - view._project(0, 0.5, 1).y;
+  const storey = view._project(1, 0.5, 1).y - view._project(1, 0.5, 0).y;
+
+  assert.ok(overRoof > 0, "die Wolke liegt auf dem Dach");
+  // Luft ja -- aber keine ganze leere Etage. Genau die war der Grund,
+  // warum vom Haus im Bild kaum etwas uebrig blieb.
+  assert.ok(overRoof < storey,
+    `${overRoof} ueber dem Dach ist mehr als ein ganzes Stockwerk (${storey})`);
+});
+
+test("eine Wolke bleibt eine Wolke, auch auf einer flachen Ebene", () => {
+  const view = panel(withSky(), { floor: null });
+  const matrix = /class="stack-cloud" transform="matrix\(([^)]+)\)"/
+    .exec(view._stackHtml());
+  assert.ok(matrix, "keine Wolke gezeichnet");
+  const [a, b, c, d] = matrix[1].split(",").map(Number);
+
+  // Die beiden Spalten der Matrix bilden die 100x60 grosse Vorlage ab.
+  // Ihr Verhaeltnis ist, wie stark die Wolke gezogen wird -- 1 waere
+  // verhaeltnistreu.
+  const perX = Math.hypot(a, b);
+  const perY = Math.hypot(c, d);
+  assert.ok(perX > 0 && perY > 0, "auf nichts zusammengefallen");
+
+  const pulled = Math.max(perX / perY, perY / perX);
+  assert.ok(pulled <= 2.5 + 1e-3,
+    `um das ${pulled.toFixed(2)}-fache gezogen -- das ist ein Streifen`);
+
+  // Und andersherum: sie darf ihren Kasten auch nutzen. Streng
+  // verhaeltnistreu blieb auf der flachen Ebene eine Wolke uebrig, die
+  // ein Drittel ihrer Breite einnahm und sonst nichts.
+  const box = /class="stack-cloud"/.test(view._stackHtml());
+  assert.ok(box, "keine Wolke im Bild");
+  assert.ok(pulled > 1.2,
+    `nur ${pulled.toFixed(2)}-fach -- die Wolke laesst ihren Kasten leer`);
 });
 
 test("the sky stays inside the drawing it floats in", () => {
@@ -2894,6 +3188,98 @@ test("the frame is measured, not guessed", () => {
   assert.doesNotMatch(style, /\.canvas \{[^}]*clamp\(/,
                       "the drawing has no fixed minimum width any more");
 });
+
+/** Ein Panel in einem Fenster, mit allem, was `_sizeFrame` misst.
+ *
+ *  `loose` ist der gemeldete Fall: Irgendein Behaelter ueber dem Panel
+ *  hat keine feste Hoehe, damit loest sich `height:100%` auf, und der
+ *  Koerper ist genauso hoch wie sein Inhalt.
+ */
+function windowed(view, { screen = 800, plan = 1400, below = 120,
+                          loose = false } = {}) {
+  const style = {};
+  const viewport = {
+    style,
+    offsetHeight: plan,
+    clientWidth: 1400,
+    clientHeight: plan,
+    getBoundingClientRect: () => ({
+      top: 100, bottom: 100 + plan, left: 0, width: 1400, height: plan,
+    }),
+  };
+  const content = plan + below;
+  const body = {
+    // Ohne feste Hoehe ist der Koerper so hoch wie sein Inhalt -- und
+    // damit sagt er nichts mehr darueber, wie viel Platz da ist.
+    clientHeight: loose ? content : screen - 100,
+    scrollHeight: content,
+    getBoundingClientRect: () => ({ bottom: 100 + content }),
+  };
+  view._root = {
+    querySelector: (selector) =>
+      ({ ".viewport": viewport, ".body": body,
+         main: { clientWidth: 1400 } }[selector] || null),
+  };
+  view._isPhone = () => false;
+  const had = globalThis.window.innerHeight;
+  globalThis.window.innerHeight = screen;
+  view._sizeFrame();
+  globalThis.window.innerHeight = had;
+  return Number.parseInt(style.height, 10);
+}
+
+test("der Rahmen bleibt im Fenster, auch ohne Hoehe von oben", () => {
+  // Gemeldet: „der Frame, in dem der Renderer läuft, ist einfach viel zu
+  // groß, nur die Breite passt, aber die Legende ist immer aus dem Bild;
+  // man muss runterscrollen, aber runterscrollen ist reinzoomen."
+  //
+  // Der Koerper wurde gemessen, und das setzt voraus, dass er eine Hoehe
+  // *hat*. Loest sich die Kette aus `height:100%` irgendwo darueber auf,
+  // ist er so hoch wie sein Inhalt: `scrollHeight` gleich `clientHeight`,
+  // und die Rechnung ergibt genau die Hoehe, die der Ausschnitt schon
+  // hatte. Ein Festpunkt, der sich selbst bestaetigt.
+  const loose = windowed(panel(), { screen: 800, plan: 1400, loose: true });
+  assert.ok(loose <= 800, `${loose}px hoch in einem 800px hohen Fenster`);
+
+  // Und die Legende steht darunter, also muss sie auch noch hineinpassen.
+  assert.ok(loose <= 800 - 120,
+    `${loose}px lassen der Legende keine 120px`);
+
+  // Im gesunden Fall aendert sich nichts: Dort sagt der Koerper dasselbe,
+  // und das Fenster ist nur die zweite Meinung.
+  const sound = windowed(panel(), { screen: 800, plan: 560, loose: false });
+  assert.equal(sound, 580, "der gemessene Koerper entscheidet weiterhin");
+
+  // Und die Hoehe ist ein Deckel, kein Vorschlag: der Ausschnitt steht
+  // mit `flex:1 1 auto` in einer Spalte, die selbst waechst -- ohne
+  // `max-height` schoebe freier Platz im Elter ihn wieder hinaus.
+  assert.match(styleSheet(), /\.viewport \{[^}]*flex:1 1 auto/);
+  const style = {};
+  seenStyle(panel(), style);
+  assert.equal(style.maxHeight, style.height,
+    "die gemessene Hoehe steht nicht als Deckel da");
+});
+
+/** Die Stile, die `_sizeFrame` wirklich setzt. */
+function seenStyle(view, style) {
+  const viewport = {
+    style,
+    offsetHeight: 1400,
+    getBoundingClientRect: () => ({ top: 100, bottom: 1500 }),
+  };
+  view._root = {
+    querySelector: (selector) =>
+      ({ ".viewport": viewport,
+         ".body": { clientHeight: 1520, scrollHeight: 1520,
+                    getBoundingClientRect: () => ({ bottom: 1620 }) },
+         main: { clientWidth: 1400 } }[selector] || null),
+  };
+  view._isPhone = () => false;
+  const had = globalThis.window.innerHeight;
+  globalThis.window.innerHeight = 800;
+  view._sizeFrame();
+  globalThis.window.innerHeight = had;
+}
 
 test("both views hand their shape to the frame", () => {
   assert.match(panel()._stageHtml(), /--frame-aspect:[0-9.]+/,
@@ -4008,9 +4394,291 @@ test("die Flucht zieht beide Flanken nach innen, nicht beide nach rechts", () =>
   assert.ok(at(1, 0).x < at(1, 1).x, "die rechte Wand weicht nach links");
 });
 
-test("nur der Himmel schwebt", () => {
-  assert.equal(geometry.planeLift({ id: "eg" }), 0);
-  assert.ok(geometry.planeLift({ id: "sky", virtual: true }) > 0);
+// ── Was ein Gerät gerade sagt ─────────────────────────────
+
+const TPMS = [
+  { entity_id: "sensor.rad_vl_druck", name: "Druck", state: "2.4",
+    unit: "bar", device_class: "pressure" },
+  { entity_id: "sensor.rad_vl_temp", name: "Temperatur", state: "18.5",
+    unit: "°C", device_class: "temperature" },
+  { entity_id: "sensor.rad_vl_batterie", name: "Batterie", state: "87",
+    unit: "%", device_class: "battery" },
+  { entity_id: "sensor.rad_vl_signal", name: "Signal", state: "-71",
+    unit: "dBm", device_class: "signal_strength" },
+  { entity_id: "update.rad_vl_firmware", name: "Firmware", state: "off" },
+];
+
+const VALVE = [
+  { entity_id: "climate.bad", name: "Heizkörper Bad", state: "heat",
+    unit: "°C", current: 21.4, target: 23 },
+  { entity_id: "sensor.bad_batterie", name: "Batterie", state: "62",
+    unit: "%", device_class: "battery" },
+];
+
+test("ein Reifendrucksensor zeigt Druck und Temperatur, nicht die Firmware", () => {
+  const found = markup.readingsOf(TPMS);
+  assert.deepEqual(found.map((one) => one.label),
+    ["Druck", "Temperatur", "Batterie", "Signal"]);
+
+  // Was keine Messgroesse ist, faellt raus -- ein Geraet hat mehr
+  // Diagnose-Entitaeten, als in ein Kaertchen passt.
+  assert.ok(!found.some((one) => one.id.startsWith("update.")));
+
+  // Und die Reihenfolge ist eine Aussage: Niemand faehrt mit der Maus
+  // ueber einen Reifendrucksensor, um die Batterie zu sehen.
+  assert.ok(found.findIndex((one) => one.label === "Druck") <
+            found.findIndex((one) => one.label === "Batterie"));
+});
+
+test("ein Heizkörperventil zeigt Soll und Ist, nicht \"heat\"", () => {
+  // Im Zustand steht "heat". Die Zahlen, um die es geht, stehen daneben --
+  // und die eingestellte ist die interessantere, weil sie die ist, die
+  // jemand eingestellt hat.
+  const found = markup.readingsOf(VALVE);
+  assert.deepEqual(found.slice(0, 2).map((one) => one.label), ["Soll", "Ist"]);
+  assert.equal(markup.readingText(found[0]), "23 °C");
+  assert.equal(markup.readingText(found[1]), "21,4 °C");
+});
+
+test("ein Messwert wird hingeschrieben, nicht ausgerechnet", () => {
+  // "23.500000000000004 °C" ist kein Messwert, das ist ein
+  // Gleitkommafehler mit Einheit.
+  assert.equal(markup.readingText({ value: 23.500000000000004, unit: "°C" }),
+    "23,5 °C");
+  assert.equal(markup.readingText({ value: 1013.25, unit: "hPa" }), "1013 hPa");
+  assert.equal(markup.readingText({ value: 87, unit: "%" }), "87 %");
+  assert.equal(markup.readingText({ value: 2.4 }), "2,4");
+});
+
+test("das Kärtchen bleibt leer, wenn es nichts zu sagen gäbe", () => {
+  // Ein leerer Kasten, der nach einer Sekunde aufgeht, ist schlimmer als
+  // keiner.
+  assert.equal(
+    markup.hoverCardHtml({ id: "a:x", label: "Ding", state: "unknown" }, []),
+    "");
+  // Ohne Messwerte bleibt der Zustand -- der sagt wenigstens, ob es lebt.
+  assert.match(
+    markup.hoverCardHtml({ id: "a:x", label: "Ding", state: "offline" }, []),
+    /offline/);
+});
+
+test("das Kärtchen geht erst beim Verweilen auf, nicht beim Überfahren", () => {
+  const view = panel();
+  view._isPhone = () => false;
+  const move = (x, y, id) => ({
+    clientX: x, clientY: y,
+    composedPath: () => (id
+      ? [{ getAttribute: (name) => (name === "data-node" ? id : null) }]
+      : []),
+  });
+
+  view._onPeekMove(move(10, 10, "a:one"));
+  assert.ok(view._peek, "kein Warten gestartet");
+  assert.equal(view._peekOpen, undefined, "sofort aufgegangen");
+
+  // Ein Ruck von zwei Pixeln ist Handzittern und keine neue Absicht: die
+  // Sekunde darf davon nicht endlos zurueckgesetzt werden.
+  const started = view._peek.timer;
+  view._onPeekMove(move(12, 11, "a:one"));
+  assert.equal(view._peek.timer, started, "die Sekunde faengt von vorn an");
+
+  // Weg vom Knoten heisst weg.
+  view._onPeekMove(move(400, 400, null));
+  assert.equal(view._peek, null);
+});
+
+test("auf dem Telefon gibt es kein Verweilen", () => {
+  // Ein Finger, der eine Sekunde liegen bleibt, meint „gedrückt halten",
+  // und das ist schon vergeben.
+  const view = panel();
+  view._isPhone = () => true;
+  view._onPeekMove({
+    clientX: 10, clientY: 10,
+    composedPath: () => [{ getAttribute: () => "a:one" }],
+  });
+  assert.equal(view._peek, undefined);
+});
+
+// ── Strichstärke und Legende ──────────────────────────────
+
+test("die Strichstärke lässt sich von 1 bis 15 stellen", () => {
+  assert.equal(geometry.edgeWidth({ edge_width: 7 }), 7);
+  assert.equal(geometry.edgeWidth({}), 2, "ohne Angabe die Voreinstellung");
+  // Nie null: Eine Linie ohne Breite ist eine geloeschte Zeichnung mit
+  // einem Regler drei Dialoge entfernt.
+  assert.equal(geometry.edgeWidth({ edge_width: 0 }), 1);
+  assert.equal(geometry.edgeWidth({ edge_width: 99 }), 15);
+  assert.equal(geometry.edgeWidth({ edge_width: "dick" }), 2);
+
+  const view = panel(model({ theme: theme({ edge_width: 9 }) }));
+  assert.match(view._edgeHtml({ ...view._visibleEdges[0], width: 0 }),
+    /stroke-width="9"/);
+  // Eine Kante, die ihre eigene Breite mitbringt, behaelt sie.
+  assert.match(view._edgeHtml({ ...view._visibleEdges[0], width: 4 }),
+    /stroke-width="4"/);
+
+  // Und der Regler steht im Theme-Dialog, mit genau dieser Spanne.
+  const dialog = panel();
+  dialog._themeDialog = true;
+  const html = dialog._themeDialogHtml();
+  assert.match(html, /data-theme-edge-width/);
+  assert.match(html, /min="1" max="15"/);
+});
+
+test("die Legende sagt, was die Linien bedeuten", () => {
+  const view = panel();
+  const legend = view._edgeLegendHtml();
+  // Die vier Aussagen einer Verbindung, und keine davon ist
+  // selbsterklaerend -- gestrichelt hat schon jeder fuer „kaputt"
+  // gehalten.
+  assert.match(legend, /geschätzt/);
+  assert.match(legend, /Pfeil/);
+  assert.match(legend, /marker-end/);
+  assert.match(legend, /stroke-dasharray/);
+  // Und mit den Farben des Themes, nicht mit hingeschriebenen.
+  assert.ok(legend.includes(view._qualityColour("poor")));
+  // Die Legende zeigt sie auch wirklich an.
+  assert.match(view._sidebarHtml(), /Verbindungen<\/h3>/);
+});
+
+// ── Service: ein Ding im Raum, das keiner ist ─────────────
+
+const withPrinter = () =>
+  model({
+    floors: [{ id: "eg", name: "Werkstatt", level: 0, icon: "" }],
+    areas: [
+      { id: "werkstatt", name: "Werkstatt", floor_id: "eg",
+        position: at(0.5, 0.5), size: { width: 0.8, height: 0.8 } },
+      { id: "ender", name: "Ender 3 Pro", floor_id: "eg", kind: "service",
+        icon: "mdi:printer-3d",
+        position: at(0.35, 0.45), size: { width: 0.14, height: 0.14 } },
+    ],
+  });
+
+test("ein Servicebereich darf in dem Raum liegen, in dem er steht", () => {
+  // Genau dafuer ist er da. Die Leitplanke gegen Ueberlappung meint
+  // Zimmer, die einander schneiden -- ein Drucker, der in der Werkstatt
+  // steht, ist keine Ueberschneidung, sondern der Normalfall.
+  const data = withPrinter();
+  const [room, printer] = data.areas;
+
+  assert.equal(
+    geometry.roomFits(geometry.boxOf(printer), printer, [room]), true,
+    "der Drucker darf nicht in seine eigene Werkstatt");
+
+  // Aus dem Haus darf er trotzdem nicht -- sonst stuende er im Garten.
+  const outside = { ...printer, position: at(1.6, 0.5) };
+  assert.equal(
+    geometry.roomFits(geometry.boxOf(outside), outside, [room]), false);
+
+  // Und ein Zimmer bleibt ein Zimmer: zwei davon uebereinander sind
+  // weiterhin verboten.
+  const second = { ...room, id: "zweit" };
+  assert.equal(
+    geometry.roomFits(geometry.boxOf(second), second, [room]), false);
+});
+
+test("ein Servicebereich wird nach dem Raum gezeichnet, nicht davor", () => {
+  // Sonst malt der Raum ihn mit seinem eigenen Boden zu -- die Kaesten
+  // stehen in Speicherreihenfolge uebereinander.
+  // Die Kaesten gibt es nur im Editor -- angesehen wird auch eine
+  // einzelne Etage als Zeichnung, nicht als HTML-Buehne.
+  const view = panel(withPrinter(), { floor: "eg", edit: true });
+  const html = view._stageHtml();
+  assert.ok(html.indexOf('data-area="ender"') >
+            html.indexOf('data-area="werkstatt"'),
+    "der Drucker steht vor seiner Werkstatt im Markup");
+  assert.match(html, /class="area[^"]*\bservice\b/);
+
+  // Im Haus dieselbe Regel, und dort auch gegen die Tiefensortierung:
+  // Der Drucker liegt weiter hinten als die Werkstattmitte.
+  const house = panel(withPrinter(), { floor: null });
+  const stack = house._stackHtml();
+  assert.ok(stack.indexOf("Ender 3 Pro") > stack.indexOf("Werkstatt"));
+});
+
+test("ein Servicebereich bekommt ein Gehaeuse, keine Mauer", () => {
+  // Eine Mauer sagt „hier hoert der Raum auf". Das ist die eine Aussage,
+  // die bei einem Einbau falsch waere.
+  const house = panel(withPrinter(), { floor: null });
+  const stack = house._stackHtml();
+  assert.match(stack, /class="service-inlay"/, "keine zweite Linie innen");
+  assert.match(stack, /class="room [^"]*service"/);
+
+  // Und die Werkstatt bekommt weiterhin ihre.
+  assert.match(stack, /class="room-cap"/, "dem Zimmer fehlt die Mauer");
+});
+
+test("ein Geraet auf dem Drucker gehoert dem Drucker, nicht der Werkstatt", () => {
+  // Der kleinere Bereich gewinnt, und genau das macht die Zusammenfassung
+  // brauchbar: Was man auf den Drucker zieht, landet beim Drucker.
+  const view = panel(withPrinter(), { floor: "eg" });
+  assert.equal(view._areaAt(0.35, 0.45, "eg").id, "ender");
+  assert.equal(view._areaAt(0.8, 0.8, "eg").id, "werkstatt");
+});
+
+test("die Bereichsarten heissen, was sie sind", () => {
+  const view = panel(withPrinter(), { floor: "eg" });
+  view._areaDialog = "ender";
+  const html = view._areaDialogHtml();
+  assert.match(html, /Service \(lokal\)/);
+  assert.match(html, /Virtuell \(Cloud\)/);
+  assert.match(html, /data-area-kind="service"/);
+});
+
+test("die Wolken liegen flach und direkt ueber dem Dach", () => {
+  const sky = { id: "sky", virtual: true };
+  const floors = [sky, { id: "og" }, { id: "eg" }, { id: "ug" }];
+  const { rows } = geometry.rowsOf(floors);
+
+  // Flach: eine Wolkenebene ist viel duenner als ein Stockwerk. Sonst ist
+  // sie ein Dachgeschoss mit Wetter darauf.
+  assert.ok(rows[0].depth < rows[1].depth / 2,
+    `Wolke ${rows[0].depth} ist so tief wie ein Stockwerk ${rows[1].depth}`);
+
+  // Direkt darueber: die Luft zwischen Wolke und Dach darf mehr sein als
+  // zwischen zwei Stockwerken -- aber keine ganze Etage.
+  const overRoof = rows[1].top - (rows[0].top + rows[0].depth);
+  const betweenStoreys = rows[2].top - (rows[1].top + rows[1].depth);
+  assert.ok(overRoof > betweenStoreys, "die Wolke klebt am Dach");
+  assert.ok(overRoof < rows[1].depth,
+    `${overRoof} ueber dem Dach ist mehr als ein ganzes Stockwerk`);
+});
+
+test("dem Haus gehoeren mindestens 65 Prozent der Bildhoehe", () => {
+  const storeys = (count) =>
+    ["a", "b", "c", "d", "e", "f"].slice(0, count).map((id) => ({ id }));
+
+  for (const count of [1, 2, 3, 6]) {
+    const floors = [{ id: "sky", virtual: true }, ...storeys(count)];
+    const { rows, height } = geometry.rowsOf(floors);
+    const house = rows.slice(1).reduce((sum, row) => sum + row.depth, 0);
+    assert.ok(house / height >= 0.65 - 1e-9,
+      `${count} Stockwerke bekommen nur ${(house / height * 100).toFixed(1)} %`);
+  }
+
+  // Und es ist eine Untergrenze, keine Zielgroesse: ein hohes Haus wird
+  // nicht kuenstlich auf 65 Prozent heruntergedrueckt.
+  const many = geometry.rowsOf([{ id: "sky", virtual: true }, ...storeys(6)]);
+  const tall = many.rows.slice(1).reduce((sum, row) => sum + row.depth, 0);
+  assert.ok(tall / many.height > 0.65, "die Zusage ist ein Boden, kein Deckel");
+});
+
+test("die Wolken belegen hoechstens ein Fuenftel des Bildes", () => {
+  const storeys = (count) =>
+    ["a", "b", "c", "d", "e", "f"].slice(0, count).map((id) => ({ id }));
+
+  // Der Bungalow ist der Fall, der es bricht: mit einem einzigen
+  // Stockwerk sind die 65 Prozent muehelos erfuellt, und die Wolke belegt
+  // trotzdem ein Fuenftel, weil nichts sonst da ist, was Platz braucht.
+  for (const count of [1, 2, 3, 6]) {
+    const sky = { id: "sky", virtual: true };
+    const { rows, height } = geometry.rowsOf([sky, ...storeys(count)]);
+    // Die Wolkenebene samt der Luft, die nur ihretwegen darunter steht.
+    const zone = rows[1].top - rows[0].top;
+    assert.ok(zone / height <= 0.2 + 1e-9,
+      `${count} Stockwerke: Wolken auf ${(zone / height * 100).toFixed(1)} %`);
+  }
 });
 
 test("eine Etage mehr macht die Zeichnung hoeher, nicht enger", () => {

@@ -8,6 +8,10 @@ nicht die Ersten sind.
 |---|---|---|---|
 | Powerline | `powerline` | [Chance-Konstruktion/ha-powerline](https://github.com/Chance-Konstruktion/ha-powerline) | 2026-07 |
 | ESPEasy P2P | `espeasy_p2p` | [Chance-Konstruktion/ha-espeasy-p2p](https://github.com/Chance-Konstruktion/ha-espeasy-p2p) | 2026-07 |
+| Zigbee | `spatial_zigbee` | [Chance-Konstruktion/ha-spatial-zigbee](https://github.com/Chance-Konstruktion/ha-spatial-zigbee) | 2026-08 |
+| Bluetooth | `spatial_bluetooth` | [Chance-Konstruktion/ha-spatial-bluetooth](https://github.com/Chance-Konstruktion/ha-spatial-bluetooth) | 2026-08 |
+| Thread | `spatial_thread` | [Chance-Konstruktion/ha-spatial-thread](https://github.com/Chance-Konstruktion/ha-spatial-thread) | 2026-08 |
+| Matter | `spatial_matter` | [Chance-Konstruktion/ha-spatial-matter](https://github.com/Chance-Konstruktion/ha-spatial-matter) | 2026-08 |
 
 ## Diese Liste ist Dokumentation, sonst nichts
 

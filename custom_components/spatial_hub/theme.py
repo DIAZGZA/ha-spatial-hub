@@ -66,6 +66,11 @@ _AUTO: dict[str, Any] = {
     "snap_reach": 1.0,
     "labels": "always",
     "edge_style": "straight",
+    # Wie dick eine Verbindung gezeichnet wird, in Bildpunkten. Eine Kante
+    # darf ihre eigene Breite mitbringen (§ Edge); das hier ist die
+    # Voreinstellung fuer alle, die es nicht tun -- und der Regler, mit dem
+    # jemand einen dichten Plan lesbar macht oder einen leeren betont.
+    "edge_width": 2.0,
     "room_style": "outline",
 }
 
@@ -185,6 +190,12 @@ def resolve(stored: Any) -> dict[str, Any]:
     reach = theme.get("snap_reach")
     if isinstance(reach, (int, float)):
         resolved["snap_reach"] = min(3.0, max(0.4, float(reach)))
+
+    stroke = theme.get("edge_width")
+    if isinstance(stroke, (int, float)):
+        # Nie null: Eine Linie ohne Breite ist keine Einstellung, sondern
+        # eine geloeschte Zeichnung mit einem Regler drei Dialoge entfernt.
+        resolved["edge_width"] = min(15.0, max(1.0, float(stroke)))
 
     # Per-word overrides sit on top of the preset, so a user can recolour
     # just "offline" without giving up everything else the preset decided.

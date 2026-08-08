@@ -1,6 +1,6 @@
 # Spatial Provider Specification
 
-**Version 1.0** · Provider API v1 · SDK v4
+**Version 1.1** · Provider API v1 · SDK v5
 
 Dieses Dokument beschreibt das räumliche Datenmodell und die Rollenverteilung
 zwischen **Provider**, **Hub** und **Renderer**. Es ist normativ: Wo Code und
@@ -58,10 +58,36 @@ Ein Ding, das irgendwo sitzt: ein Adapter, eine Lampe, ein Bett, ein Sensor.
 | `entity_id` | string \| null | — | die Entität dahinter |
 | `device_id` | string \| null | — | das Gerät dahinter; der Hub füllt es aus der Registry |
 | `actions` | Action[] | — | siehe § Action |
+| `anchors` | Anchor[] | — | siehe § Anchor; nur wirksam ohne eigene `position` |
 | `metadata` | object | — | frei; landet im Popup |
 
-Vom Hub ergänzt: `entities` (die Entitäten des Geräts, für das Popup) sowie
-`scale`, `rotation` und `label_offset` aus der Nutzeranordnung.
+Vom Hub ergänzt: `entities` (die Entitäten des Geräts) sowie `scale`,
+`rotation` und `label_offset` aus der Nutzeranordnung.
+
+### Was ein Gerät gerade sagt
+
+Jeder Eintrag in `entities` trägt `entity_id`, `name` und `state`, und wo
+vorhanden zusätzlich:
+
+| Feld | Bedeutung |
+|---|---|
+| `unit` | Einheit des Messwerts |
+| `device_class` | *was* gemessen wird (`pressure`, `temperature`, `battery`, …) |
+| `current`, `target` | Ist- und Solltemperatur einer `climate`-Entität |
+
+Ohne beide ersten Felder ist `"2.4"` eine Zahl und keine Angabe: Ein Renderer
+kann daraus weder `2,4 bar` machen noch entscheiden, ob dieser Wert oder der
+daneben der interessantere ist.
+
+Ein Renderer, der eine Auswahl trifft, MUSS sie an `device_class` festmachen
+und **niemals am Namen einer Integration**. Ein Reifendrucksensor ist Druck
+und Temperatur, ein Heizkörperventil ist Ist und Soll — beides gilt für jedes
+Fabrikat, und ein Renderer, der auf `"tpms"` prüft, ist dieselbe
+Regelverletzung wie ein Hub, der eine Integration kennt.
+
+`current` und `target` sind keine Ausnahme davon: `climate` ist eine **Domäne
+von Home Assistant**, kein Hersteller. Bei einem Heizkörper steht im `state`
+nur `heat` oder `off`, und die beiden Zahlen, um die es geht, stehen daneben.
 
 Eine **nackte Entity-ID ist ein vollständiger Node**. `"light.kitchen"` ist
 gleichwertig zu `{"id": "light.kitchen", "entity_id": "light.kitchen"}`, und
@@ -137,6 +163,50 @@ können; 2D-Renderer ignorieren sie.
 - Ein Provider SOLL **keine Position angeben**, wenn er sie nicht wirklich
   weiß. Der Hub setzt den Node in die Mitte seines Bereichs und verteilt
   mehrere auf ein Raster; die Nutzeranordnung schlägt beides.
+
+## § Anchor
+
+```json
+{"id": "proxy-kueche", "weight": 0.8}
+```
+
+Für den Fall dazwischen: Ein Provider kann **nicht** sagen, *wo* ein Ding
+ist, aber sehr wohl messen, *wonach* es nah ist. Er nennt seine eigenen
+Nodes und wie stark — der Hub, der als Einziger die Geometrie kennt, macht
+daraus einen Punkt.
+
+| Feld | Typ | Pflicht | Bedeutung |
+|---|---|---|---|
+| `id` | string | ja | ein **eigener** Node des Providers, unnamespaced |
+| `weight` | number > 0 | — | relativ und einheitenlos; größer ⇒ näher; Voreinstellung 1 |
+
+- Gewichte sind **relativ**: Verglichen werden nur die Verhältnisse
+  innerhalb *einer* Liste. Ein Provider MUSS sich mit keinem anderen
+  darauf einigen, was eine „1" bedeutet — RSSI, LQI, Linkrate, alles ist
+  erlaubt, solange größer „näher" heißt.
+- Ein Provider DARF nur auf **eigene** Nodes ankern. Fremde Nodes können
+  beim nächsten Refresh verschwunden sein.
+- Der Hub setzt den Node auf den **gewichteten Schwerpunkt** der Anker.
+  Nicht auf einen Schnitt von Kreisen: Bei drei verrauschten Radien
+  schneiden die Kreise sich oft gar nicht, und eine Ausgleichsrechnung
+  wirft die Antwort dann bei vier dB Änderung durchs halbe Haus. Der
+  Schwerpunkt fällt stattdessen sanft ab und kann nie außerhalb der
+  Fläche landen, die die Anker aufspannen. Der Preis: Er kann auch nichts
+  *jenseits* der Anker platzieren und zieht zur Mitte.
+- Anker lösen sich **nur gegen Nodes auf, die selbst eine Position haben**.
+  Ein geankerter Node ist kein gültiger Anker. Damit sind Zyklen
+  ausgeschlossen und Schätzungen können nicht aufeinander aufbauen.
+- Eine **Position vom Nutzer schlägt Anker immer**. Ziehen ist die
+  stärkste Aussage, die auf diesem Grundriss jemand trifft.
+- Löst sich kein einziger Anker auf, behält der Node die Platzierung, die
+  er ohnehin hatte. Ein Anker mit unlesbarem `weight` wird verworfen, nicht
+  auf 1 gesetzt — er würde die Verhältnisse der übrigen sprengen.
+- Der Hub ergänzt danach `metadata.anchored` (wie viele Anker gezählt
+  haben) und `metadata.anchor_spread` (gewichteter mittlerer Abstand zum
+  Schwerpunkt, in Etagenkoordinaten). Das ist der ehrliche Fehlerbalken:
+  Ein Renderer, der lieber einen Hof als einen Punkt zeichnet, hat hier
+  alles, was er braucht. Bei genau einem Anker ist der Wert 0 — das heißt
+  „keine Streuung", nicht „exakt", weshalb `anchored` danebensteht.
 
 ### Wie groß ein Bereich ist
 
@@ -402,7 +472,13 @@ Integration, die dazukommt, von selbst richtig aus.
 | `node_size` | 0,4…3 |
 | `labels` | `always` · `hover` · `never` |
 | `edge_style` | `straight` · `curved` |
+| `edge_width` | 1…15 (Bildpunkte) |
 | `room_style` | `outline` · `filled` · `none` |
+
+`edge_width` ist die Voreinstellung für Kanten, die **keine eigene** `width`
+mitbringen — ein Provider, der etwas über die Stärke sagt, behält recht. Die
+Untergrenze ist 1 und nicht 0: Eine Linie ohne Breite ist keine Einstellung,
+sondern eine gelöschte Zeichnung mit einem Regler drei Dialoge entfernt.
 
 Aufgelöst wird **im Hub**, nicht im Renderer: Ein zweiter Renderer bekommt
 dieselben Farben, ohne ein einziges Preset nachzubauen. Ein leerer Farbwert
@@ -450,14 +526,45 @@ Renderer begrenzt auf 0,4×…6×.
 
 ## § Area Type
 
-Ein Bereich hat eine Art. Genau drei, und sie sind eine **Aufzählung**, kein
+Ein Bereich hat eine Art. Genau vier, und sie sind eine **Aufzählung**, kein
 freier String:
 
 | Wert | Bedeutung | Zeichnung |
 |---|---|---|
 | `indoor` | ein Raum | im Haus, 0…1 |
 | `outdoor` | Garten, Terrasse, Garage, Einfahrt, Carport, Pool … | im Ring **um das Erdgeschoss** |
+| `service` | 3D-Drucker, Heimserver, Access Point — steht im Haus und ist kein Raum | **in** einem Raum, auf dessen Etage |
 | `virtual` | Cloud, Internet, VPN — real genug zum Zeigen, in keinem Stockwerk | eigene Ebene über dem Dach |
+
+**Ein Gerät ist kein Zimmer, und die Cloud ist kein Gerät.** Die beiden
+letzten Arten sind das Gegenteil voneinander, und genau deshalb sind es zwei:
+`service` liegt an einer sehr bestimmten Stelle im Haus, `virtual` nirgends
+darin.
+
+`service` ist bewusst **keine Spielart von `indoor`**. Ein Raum ist ein Ort,
+an dem man ist, und die Regeln, die daraus folgen, sind hier alle falsch:
+
+- Ein `service`-Bereich DARF den Raum überlappen, in dem er steht — das ist
+  sein Zweck und kein Fehler. Die Regel „zwei Zimmer überlappen sich nicht“
+  gilt weiterhin für `indoor` und **nur** dafür.
+- Er MUSS trotzdem im Haus liegen. Ein Drucker im Garten ist ein Garten.
+- Er DARF KEINE Wände bekommen. Mauerwerk sagt „hier hört der Raum auf“, und
+  das ist bei einem Einbau die eine Aussage, die nicht stimmt. Gezeichnet wird
+  ein **Gehäuse**: eine geschlossene Kontur mit einer zweiten Linie knapp
+  innen, so wie eine Bauzeichnung einen Einbau zeigt.
+- Er MUSS **nach** dem Raum gezeichnet werden, in dem er steht, sonst
+  übermalt ihn dessen Boden.
+- Zeigt ein Punkt in mehrere Bereiche, gewinnt der **kleinere**. Damit landet
+  ein Gerät, das auf den Drucker gezogen wird, beim Drucker und nicht im
+  Raum darum — und genau dafür gibt es die Art: Ein Ender 3 Pro oder ein
+  Heimserver bündelt ein Dutzend Entitäten, die als eigener Ort lesbar sein
+  sollen und nicht als Haufen im Zimmer.
+
+Ohne eigene Position wird ein `service`-Bereich **nicht** auf das Raster der
+Zimmer gelegt. Der Hub weiß nicht, in welchem Raum er steht, und ein Platz im
+Raster wäre eine Behauptung, die den Zimmern Fläche wegnimmt. Er bekommt einen
+kleinen Kasten in der Mitte der Etage — sichtbar als „noch nicht eingeordnet“,
+und einen Zug von richtig.
 
 **Ein Garten ist keine Etage.** Bekäme er eine, läge sie zwischen Keller und
 Erdgeschoss, als könne man hinunter in den Garten steigen — und ein Haus mit
@@ -520,7 +627,7 @@ Ist die Ablage leer, verschwindet sie.
 **Umgang mit unbekannten Werten**, normativ:
 
 - Am Websocket wird ein unbekannter Wert **abgelehnt**, mit einer Fehlermeldung,
-  die die drei gültigen nennt. Ein Standard, der stillschweigend alles annimmt,
+  die die gültigen nennt. Ein Standard, der stillschweigend alles annimmt,
   ist keiner.
 - Beim **Lesen gespeicherter Daten** wird eine eindeutige Beinahe-Schreibweise
   (`outside`, `garden`, `außen`, `cloud`, …) repariert und der Rest auf
@@ -552,8 +659,24 @@ Linie eine Wand ist und welche eine Bodenkante.
   nach innen.
 - Nur `indoor` bekommt Wände. Ein Garten hat keine, eine Wolke erst recht nicht.
 - Die Zeichnung MUSS **mit dem Haus wachsen**, statt das Haus in eine feste
-  Fläche zu quetschen. Der Abstand zwischen zwei Geschossen MUSS größer sein
-  als die Tiefe eines Geschosses, sonst werden sie ineinander gezeichnet.
+  Fläche zu quetschen. Von der Hinterkante eines Geschosses bis zur
+  Hinterkante des nächsten MUSS mehr Platz sein als ein Geschoss tief ist,
+  sonst werden sie ineinander gezeichnet.
+
+  Das ist die **Ganghöhe** und nicht die Luft dazwischen: Der freie Spalt
+  darf klein sein und soll es auch — eine gesprengte Axonometrie zeigt die
+  Fuge, an der man zwei Platten auseinanderhält, und keine leere Etage. Der
+  Satz stand hier lange ohne diese Unterscheidung, und in der einen Lesart
+  verlangte er das Dreifache dessen, wonach die Zeichnung aussehen soll.
+
+- Eine Ebene, die **kein Stockwerk ist**, DARF NICHT als eines gezeichnet
+  werden — weder die Etage für Räume ohne Etage noch der Himmel. Beide haben
+  keine Bodenplatte, keine Außenwand und keinen Platz in der Reihe der
+  Geschosse. Die Etage ohne Etage gehört gar nicht in die Hausansicht: „Es
+  ist unbekannt, wo dieser Raum liegt" ist keine Antwort auf die Frage, wie
+  das Haus aussieht. Ihre Knoten gehören dann in dieselbe Ablage wie die
+  Knoten ganz ohne Etage (siehe *Ohne Etage*) — sonst sind sie weder auf
+  dem Plan noch darunter, sondern weg.
 - Eine Wand hat **zwei Seiten**. Gezeichnet wird die Außenfläche und die
   Mauerkrone als Band zwischen Außen- und Innenkante — ein einzelner Strich
   ist eine Grenze, kein Mauerwerk. Die Außenwand des Hauses ist stärker als
@@ -703,7 +826,7 @@ Registrierung werden als vermuteter Tippfehler gemeldet.
 
 - **`api_version`** (aktuell 1) ist der Vertrag. Eine Registrierung mit
   höherer Major-Version wird abgelehnt statt missverstanden.
-- **`sdk_version`** (aktuell 4) ist die Revision der kopierten Shim-Datei.
+- **`sdk_version`** (aktuell 5) ist die Revision der kopierten Shim-Datei.
   Eine ältere Kopie funktioniert weiter; der Hub notiert in der Diagnose,
   dass es eine neuere gibt.
 - **Diese Spezifikation** wird mit ihrer eigenen Versionsnummer geführt.

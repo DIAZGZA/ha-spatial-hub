@@ -224,6 +224,9 @@ class SpatialHub:
         discovery.async_place_nodes(self.hass, nodes, areas)
 
         laid_out = [self._apply_node_layout(node) for node in nodes]
+        # After layout, because a node anchored to a receiver has to land
+        # where the user dragged that receiver -- not where it started.
+        discovery.async_resolve_anchors(laid_out)
         # What the device behind a node is made of. A popup that can only
         # show one entity of a ten-entity device sends the user off to
         # Home Assistant to find the other nine.
@@ -432,6 +435,15 @@ class SpatialHub:
         Returns the floors that are left: a storey that existed only to
         hold the garden goes with it.
         """
+        # A service area is the one kind this method has nothing to do
+        # with. It is already where it belongs -- in a room, on a storey --
+        # and every move here exists to correct a placement that was
+        # wrong. Flagged so a renderer can tell without knowing the
+        # vocabulary, and otherwise left alone.
+        for area in areas:
+            if area["kind"] is AreaKind.SERVICE:
+                area["service"] = True
+
         outdoor = [area for area in areas if area["kind"] is AreaKind.OUTDOOR]
         virtual = [area for area in areas if area["kind"] is AreaKind.VIRTUAL]
         if not outdoor and not virtual:

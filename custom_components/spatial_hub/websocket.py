@@ -52,6 +52,14 @@ _THEME_SCHEMA = {
     ),
     vol.Optional("labels"): vol.In(["always", "hover", "never"]),
     vol.Optional("edge_style"): vol.In(["straight", "curved"]),
+    # Wie dick eine Verbindung gezeichnet wird, in Bildpunkten. Eine
+    # Untergrenze von 1: Eine Linie von null Pixeln ist keine Einstellung,
+    # sondern eine geloeschte Zeichnung mit einem Regler drei Dialoge
+    # entfernt. Nach oben 15 -- darueber ist es kein Strich mehr, sondern
+    # ein Balken, der die Raeume darunter zudeckt.
+    vol.Optional("edge_width"): vol.All(
+        vol.Coerce(float), vol.Range(min=1, max=15)
+    ),
     vol.Optional("room_style"): vol.In(["outline", "filled", "none"]),
 }
 
