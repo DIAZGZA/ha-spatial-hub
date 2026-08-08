@@ -1463,3 +1463,45 @@ echten Renderer, also veralten sie mit dem Code statt neben ihm.
 `ROADMAP.md`, `docs/images/` (neu).
 
 **Geprüft** 389 Node-Tests, 328 Python-Tests grün (vorher 324 — vier neue).
+
+## 191c0a9 — Die andere Hälfte des Vertrags
+
+**Gefunden** Ein externes Review aus der Sicht eines *Renderer*-Entwicklers:
+Kann man aus dem öffentlichen Vertrag heraus einen eigenen Renderer bauen,
+ohne eine Zeile des mitgelieferten? Ja — aber an sechs Stellen musste er in
+den Quelltext sehen, und an einer steckte ein echter Mangel.
+
+**1 — Provider-SVG war ungesäubert.** Der Hub reichte `icon_set` unverändert
+durch, der eingebaute Renderer setzt es roh ins DOM. Damit hatte die Frage
+„darf ich das blind einsetzen?" keine Antwort — und ohne Antwort muss jeder
+Renderer selbst säubern, in jeder Sprache neu, jeder mit eigenen Lücken.
+Neu: `custom_components/spatial_hub/svg.py`, im Weg bei der Anmeldung.
+Neu aufgebaut statt herausgeschnitten (nur Erlaubtes wird wieder
+hingeschrieben). Erlaubt: Formen, Pfade, Text, Verläufe, Geometrie- und
+Farbattribute. Nicht erlaubt: `script`, `on*`, `image`, `use`,
+`foreignObject`, `style`, jede URL mit Schema. Der Angreifer ist dabei
+nicht der Provider (der hat als HA-Integration ohnehin alles), sondern das,
+was er unbeabsichtigt weiterreicht — ein Gerätename aus dem Netz.
+Der erste Test fand sofort einen Fehler in meiner eigenen Fassung: der
+`script`-Tag flog raus, sein Inhalt blieb als sichtbarer Text stehen.
+
+**2 — `docs/RENDERER.md`** (neu), das Gegenstück zur Spezifikation.
+Transport samt Fehlercodes, die einzige Ausnahme im Koordinatensystem
+(`shape`/`doors` sind kastenrelativ, `shapes[].points` nicht), `z` als
+Renderer-Hinweis statt als Maß, `custom_layers` als Editor-Sache, und die
+Regel, an der er wirklich hängenblieb: **ein Node gehört zur Sichtbarkeit
+seines Providers, nicht einer einzelnen Ebene.** Dazu vier
+Konformitätsstufen (Anzeige / Grundriss / Bearbeiten / HA-eingebettet).
+
+**3 — Eigener Fehler beim Schreiben.** Die Liste der Abonnement-Gründe habe
+ich aus dem Gedächtnis notiert, und sie war falsch: der Hub sendet auch
+Signalnamen und kommaverbundene Sammelgründe (`"registry,state"`). Genau
+der Fehler, den ich zwei Reviews lang angekreidet habe. Drei neue Tests
+halten das Dokument jetzt an der Wirklichkeit fest.
+
+**Geändert** `custom_components/spatial_hub/svg.py` (neu),
+`registry.py`, `docs/RENDERER.md` (neu), `docs/SPECIFICATION.md`,
+`README.md`, `tests/test_svg.py` (neu), `tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 343 Python-Tests grün (vorher 328 — fünfzehn
+neue: elf SVG, drei Renderer-Vertrag, eine Registry-Zusage).
