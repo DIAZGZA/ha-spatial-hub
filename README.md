@@ -126,9 +126,13 @@ Three documents, three questions:
   Install, open, everything is already there. No more dashboard building.
 - **[ROADMAP.md](ROADMAP.md)** — *how far along it is.* What stands, what
   comes next, and what is deliberately still missing.
-- **[Spatial Provider Specification 1.0](docs/SPECIFICATION.md)** — *what
-  to hold to.* Node, edge, layer, position, popup, action, theme, icon,
-  camera, area type — normative and covered by tests.
+- **[Spatial Provider Specification](docs/SPECIFICATION.md)** — *what a
+  provider holds to.* Node, edge, layer, position, popup, action, theme,
+  icon, camera, area type — normative and covered by tests.
+- **[Renderer Contract](docs/RENDERER.md)** — *what a renderer can rely
+  on.* Wire protocol, error codes, coordinate systems, layer visibility,
+  icon safety, and four conformance levels, so "I built a level 1
+  renderer" is a sentence that means something.
 
 ## The renderer
 

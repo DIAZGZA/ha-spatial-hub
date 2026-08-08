@@ -37,6 +37,7 @@ from typing import Any, Callable
 from homeassistant.core import HomeAssistant
 
 from .const import API_VERSION, DATA_PROVIDERS
+from .svg import clean_icon_set
 from .models import Capabilities, Edge, Layer, Node, SpatialError
 
 _LOGGER = logging.getLogger(__name__)
@@ -189,7 +190,11 @@ class Provider:
             version=str(raw.get("version") or ""),
             capabilities=Capabilities.from_dict(raw.get("capabilities")),
             layers=layers,
-            icon_set=dict(raw.get("icon_set") or {}),
+            # Durchs Sieb, einmal bei der Anmeldung: was hier
+            # ankommt, darf jeder Renderer blind setzen -- das
+            # ist die Zusage, und sie gilt an *einer* Stelle
+            # statt in jedem Renderer noch einmal.
+            icon_set=clean_icon_set(raw.get("icon_set")),
             panel_url=_safe_url(raw.get("panel_url")),
             data_fn=data_fn,
             history_fn=raw.get("history") if callable(raw.get("history")) else None,

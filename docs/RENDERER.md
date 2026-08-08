@@ -1,0 +1,353 @@
+# Spatial Hub Renderer Contract
+
+**Version 1.0** · Provider API v1 · gehört zu
+[SPECIFICATION.md](SPECIFICATION.md)
+
+Dieses Dokument richtet sich an jemanden, der einen **eigenen Renderer**
+schreibt — in JavaScript, in Rust, als Lovelace-Karte, als App, als
+WebGL-Szene. Es beschreibt, was der Hub zusagt und was ein Renderer dafür
+tun muss.
+
+Es ist das Gegenstück zur Spezifikation: dort steht, was ein *Provider*
+liefert und was der Hub daraus macht. Hier steht, was am anderen Ende
+herauskommt.
+
+> **Warum es das gibt.** Ein externer Entwickler hat versucht, aus dem
+> öffentlichen Vertrag heraus einen Renderer zu bauen — ohne eine Zeile
+> des mitgelieferten zu übernehmen. Es ging. Aber an sechs Stellen musste
+> er in den Quelltext sehen, weil die Antwort nirgends normativ stand.
+> Jede dieser sechs Stellen steht jetzt hier.
+
+---
+
+## § Transport
+
+Der Hub spricht ausschließlich über die WebSocket-API von Home Assistant.
+Er bringt kein eigenes Protokoll mit und keinen eigenen Endpunkt.
+
+```
+Endpunkt          /api/websocket
+Authentifizierung Home Assistant, unverändert (auth_required → auth → auth_ok)
+```
+
+Jede Nachricht trägt eine vom Aufrufer vergebene, aufsteigende `id`.
+
+```jsonc
+// Anfrage
+{ "id": 1, "type": "spatial_hub/model" }
+
+// Erfolg
+{ "id": 1, "type": "result", "success": true, "result": { … } }
+
+// Fehler
+{ "id": 1, "type": "result", "success": false,
+  "error": { "code": "not_found", "message": "…" } }
+
+// Ereignis (zu einem laufenden Abonnement)
+{ "id": 2, "type": "event", "event": { "reason": "state" } }
+```
+
+Das ist Home Assistants eigener Rahmen, nicht unserer. Wer eine
+Client-Bibliothek benutzt (`home-assistant-js-websocket` und die
+Entsprechungen), bekommt ihn geschenkt.
+
+### Fehlercodes
+
+Ein Renderer MUSS auf diese Codes unterschiedlich reagieren können. Sie
+sind Home Assistants Standardcodes; der Hub erfindet keine eigenen.
+
+| Code | Wer sendet ihn | Was ein Renderer tun sollte |
+|---|---|---|
+| `not_found` | Hub — nicht eingerichtet, oder Node/Bereich/Provider gibt es nicht mehr | Modell neu holen; die Welt hat sich unter dem Renderer bewegt |
+| `invalid_format` | Hub — die Nachricht passt nicht zum Schema, oder ein Hintergrundbild ist zu groß | Fehler im Renderer oder in der Eingabe; melden, nicht wiederholen |
+| `action_failed` | Hub — der **Provider** hat die Aktion abgelehnt | Dem Benutzer die `message` zeigen; sie kommt vom Provider und ist für ihn geschrieben |
+| `unauthorized` | Home Assistant — der Befehl ist `require_admin` | Die Schaltfläche gar nicht erst zeigen, statt die Fehlermeldung |
+
+`spatial_hub/action` und `spatial_hub/area/assign` sind
+administratorpflichtig. Ein Renderer SOLL das an
+`user.is_admin` erkennen und die Bedienelemente weglassen — eine
+Schaltfläche, die zuverlässig scheitert, ist schlechter als keine.
+
+Ein Fehler ist **nie** ein Grund, das Modell zu verwerfen. Was gezeichnet
+ist, bleibt gezeichnet.
+
+---
+
+## § Der kleinste Renderer
+
+Zwei Befehle, und das Haus steht:
+
+```js
+const model = await connection.sendMessagePromise({ type: "spatial_hub/model" });
+
+await connection.subscribeMessage(
+  () => refresh(),                       // → erneut spatial_hub/model
+  { type: "spatial_hub/subscribe" },
+);
+```
+
+Mehr ist für eine reine Anzeige nicht nötig. Das Ereignis trägt
+absichtlich **nur einen Grund** und keine Nutzdaten:
+
+```json
+{ "reason": "state" }                       // ein Gerät hat sich geändert
+{ "reason": "registry" }                    // Räume, Etagen, Geräte in Home Assistant
+{ "reason": "registry,state" }              // beides, zusammengefasst
+{ "reason": "layout" }                      // jemand hat etwas verschoben
+{ "reason": "options" }                     // Einstellungen der Integration
+{ "reason": "manual" }                      // ohne näheren Grund
+{ "reason": "spatial_hub_data_updated" }    // ein Provider meldet neue Daten
+{ "reason": "spatial_hub_provider_registered" }
+{ "reason": "spatial_hub_provider_removed" }
+```
+
+**Ein Renderer DARF sich auf diese Zeichenkette nicht verlassen.** Sie
+ist ein Protokollhinweis, keine Aufzählung: Änderungen aus der Registry
+werden über eine halbe Sekunde gesammelt und dann mit Komma verbunden
+ausgeliefert (`"registry,state"`), und neue Gründe kommen dazu, ohne
+dass das eine neue API-Fassung wäre.
+
+Die einzige richtige Reaktion auf **jeden** Grund ist dieselbe: das
+Modell neu holen. Genau deshalb steht im Ereignis kein Inhalt. Eine
+teilweise Aktualisierung wäre eine zweite Wahrheit neben dem Modell, und
+die erste, die auseinanderläuft.
+
+> Für sehr große Installationen ist ein Delta-Kanal vorgesehen, aber
+> nicht gebaut. Er käme als **zusätzlicher** Befehl, nie als Änderung an
+> `subscribe`: ein Renderer, der heute funktioniert, funktioniert dann
+> weiter.
+
+---
+
+## § Das Modell
+
+`spatial_hub/model` liefert den vollständigen räumlichen Zustand. Es gibt
+keinen zweiten Abruf, keine Nachladung, keine Referenz, die aufgelöst
+werden müsste.
+
+| Feld | Pflicht für den Renderer | Bedeutung |
+|---|---|---|
+| `api_version` | **lesen** | Siehe § Versionen |
+| `floors` | ja | Etagen, von unten nach oben |
+| `areas` | ja | Räume, Außenbereiche, virtuelle Flächen, Service |
+| `nodes` | ja | Geräte |
+| `edges` | ja | Verbindungen |
+| `layers` | ja | Ebenen, gruppiert nach Provider |
+| `providers` | ja | Wer geliefert hat, mit Fähigkeiten und Warnungen |
+| `theme` | nein | Farben und Formen; ohne sie eigene wählen |
+| `icon_sets` | nein | Eigene Symbole der Provider, siehe § Symbole |
+| `shapes` | nein | Freie Formen im Grundriss |
+| `hidden` | nein | Was der Benutzer ausgeblendet hat |
+| `custom_layers`, `custom_layers_are_default` | **nein** | Editor-Sache, siehe unten |
+
+### `custom_layers` gehört dem Editor
+
+`custom_layers` beschreibt, wie der Benutzer *generische* Ebenen
+zugeschnitten hat — welche Entitäten ohne eigenen Provider zu einer
+Ebene zusammengefasst werden. Der Hub hat das beim Zusammenbauen bereits
+angewandt: die entstandenen Ebenen stehen ganz normal in `layers`,
+ihre Geräte in `nodes`.
+
+**Ein Renderer, der nicht bearbeitet, ignoriert das Feld vollständig.**
+Es steht im Modell, damit ein Editor es anzeigen kann, ohne einen
+zweiten Befehl zu brauchen. Wer es zeichnet, zeichnet die Konfiguration
+statt des Hauses.
+
+---
+
+## § Koordinaten
+
+Ein Punkt ist **auf seine Etage normiert**, nicht auf Pixel:
+
+```
+x  0 … 1   links → rechts
+y  0 … 1   hinten → vorn
+z  optional, siehe unten
+```
+
+Das Haus belegt `0 … 1` in beiden Achsen. Außenbereiche liegen
+**außerhalb** dieses Bereichs — ein Garten vor dem Haus hat `y > 1`, und
+Werte unter 0 sind genauso normal. Ein Renderer, der bei 0 und 1
+abschneidet, schneidet den Garten ab.
+
+Das gilt für **alle** Ortsangaben im Modell, mit einer Ausnahme:
+
+| Angabe | Bezugssystem |
+|---|---|
+| `node.position` | Etage |
+| `area.position` | Etage (Mittelpunkt) |
+| `area.size` | Etage (Breite und Tiefe) |
+| `floor.outline`, `floor.plot` | Etage |
+| `shapes[].points` | **Etage** — dasselbe System wie `position` |
+| `area.shape` | **Raumkasten**, `0 … 1` innerhalb von `position`/`size` |
+| `area.doors[].at`, `.width` | **Wandanteil**, `0 … 1` entlang der Kante |
+| `area.windows[]` | wie `doors` |
+
+Die Ausnahme ist Absicht: die Kontur eines Raumes soll ihre Form
+behalten, wenn er größer gezogen wird, und eine Tür soll dort bleiben,
+wo sie war.
+
+### `z` ist ein Hinweis, kein Maß
+
+`position.z` ist optional und **nicht in Metern**. Es ist keine Höhe über
+dem Boden und keine Etagenhöhe — der Hub kennt beide nicht. Es ist die
+Möglichkeit für einen Provider, einer dritten Achse eine Bedeutung zu
+geben, die *er* kennt, und für einen Renderer, sie zu benutzen, wenn er
+kann.
+
+Ein 2D-Renderer MUSS `z` ignorieren dürfen, ohne dass etwas falsch wird.
+Ein 3D-Renderer SOLLTE es als relatives Maß behandeln und niemals so,
+als stünde dort eine physikalische Länge.
+
+---
+
+## § Ebenen und Sichtbarkeit
+
+Das ist die Stelle, an der ein externer Entwickler hängen geblieben ist,
+und deshalb steht sie hier als ausdrückliche Regel:
+
+> **Ein Node gehört zur Sichtbarkeit seines Providers, nicht zu einer
+> einzelnen Ebene.**
+
+Ein Node trägt **kein** `layer_id`. Er trägt `provider_id`, und ein
+Provider kann mehrere Ebenen haben.
+
+```
+Provider „acme"
+ ├── Ebene A   sichtbar
+ ├── Ebene B   unsichtbar
+ └── Nodes     → sichtbar, weil *eine* Ebene sichtbar ist
+```
+
+Daraus folgt für den Renderer:
+
+```js
+const visible = (node) =>
+  layers.some((layer) => layer.provider_id === node.provider_id && layer.visible);
+```
+
+Ebenen ordnen und benennen also, was ein Provider mitbringt — sie
+zerteilen seine Geräte nicht. Wer eine feinere Aufteilung braucht, hat
+zwei Provider.
+
+`z_index` und `opacity` einer Ebene gelten für alles, was von diesem
+Provider kommt. Bei mehreren sichtbaren Ebenen SOLL der Renderer den
+höchsten `z_index` und die höchste `opacity` nehmen — sichtbar ist
+sichtbar.
+
+---
+
+## § Symbole
+
+`icon_sets` enthält die eigenen Symbole der Provider, nach Provider-ID
+und darin nach Schlüssel:
+
+```json
+{ "acme": { "mdi:router": { "svg": "<svg …>", "default_color": "#4caf50" } } }
+```
+
+Die Reihenfolge beim Zeichnen eines Node:
+
+1. `icon_sets[node.provider_id][node.icon]` — das eigene Symbol
+2. `node.icon` — der MDI-Name
+3. Das Symbol des Providers
+
+Ein Renderer DARF Geräte **nicht** als anonyme Punkte zeichnen.
+
+### Das SVG ist sicher
+
+> **Zusicherung des Hubs:** Was in `icon_sets[…].svg` steht, ist
+> gesäubert und darf ohne weitere Prüfung ins Dokument gesetzt werden.
+
+Der Hub siebt jedes Provider-SVG einmal bei der Anmeldung
+(`custom_components/spatial_hub/svg.py`). Übrig bleibt, was zeichnet:
+Formen, Pfade, Gruppen, Text, Verläufe, und von den Attributen die für
+Geometrie und Farbe. Nicht übrig bleibt alles, was ausführt (`script`,
+`on…`), alles, was nachlädt (`image`, `use`, `foreignObject`) und jede
+URL, die nicht in dieselbe Zeichnung zeigt.
+
+Diese Grenze liegt **im Hub und nicht im Renderer**, weil sie sonst in
+jedem Renderer noch einmal läge — in JavaScript, in Rust, in Kotlin,
+jeder mit eigenen Lücken. Ein Renderer darf zusätzlich säubern; er muss
+es nicht.
+
+Ein Symbol, das nichts Zeichenbares enthielt, fehlt einfach. Der
+Rückfall auf den MDI-Namen ist dann der normale Weg, nicht der
+Ausnahmefall.
+
+---
+
+## § Was ein Renderer können muss
+
+Vier Stufen. Sie sind keine Wertung, sondern eine Ansage: wer sagt
+„Stufe 1", hat gesagt, was er tut, und niemand ist enttäuscht.
+
+### Stufe 1 — Anzeige
+
+Das Mindeste, das kein falsches Bild erzeugt.
+
+- `spatial_hub/model` und `spatial_hub/subscribe`
+- Etagen, Bereiche, Geräte, Verbindungen zeichnen
+- Normierte Koordinaten, **einschließlich außerhalb von 0…1**
+- Sichtbarkeit nach § Ebenen
+- `hidden` beachten — was ausgeblendet ist, bleibt es
+- Unbekannte `state`-Werte wie `unknown` behandeln, nicht verwerfen
+- Geräte nie als anonyme Punkte
+
+### Stufe 2 — Grundriss
+
+Zusätzlich das, was aus der Anzeige eine Zeichnung macht.
+
+- `area.kind` unterscheiden: `indoor`, `outdoor`, `virtual`, `service`
+- `area.shape`, `doors`, `windows`
+- `floor.outline`, `floor.plot`, `shapes`
+- `theme` anwenden
+- `icon_sets`
+
+### Stufe 3 — Bearbeiten
+
+Zusätzlich alles, was zurückschreibt.
+
+- `spatial_hub/layout/set` und `layout/reset`
+- Ziehen, Einrasten, Kamera
+- Und die Regel, ohne die Bearbeiten schadet: **niemals ungefragt
+  schreiben.** Was der Benutzer nicht angefasst hat, bleibt ohne
+  gespeicherten Wert — sonst friert der erste Blick auf den Plan die
+  automatische Anordnung für immer ein.
+
+### Stufe 4 — In Home Assistant eingebettet
+
+Zusätzlich das, was nur innerhalb von Home Assistant geht.
+
+- `more-info` für `entity_id` und `device_id`
+- `spatial_hub/history`, `spatial_hub/action`
+- `spatial_hub/area/assign`
+- `provider.panel_url` — **nur relative Pfade dieser Instanz**; der Hub
+  weist alles andere ab, und ein Renderer SOLL es trotzdem nicht selbst
+  zusammensetzen
+
+---
+
+## § Versionen
+
+`api_version` im Modell sagt, welche Fassung dieser Hub spricht.
+
+- **Gleiche Zahl** — alles wie beschrieben.
+- **Höhere Zahl als erwartet** — zeichnen. Neue Fassungen fügen Felder
+  hinzu und benennen keine um; ein Renderer, der Unbekanntes überspringt,
+  bleibt richtig. Er DARF einen Hinweis anzeigen, MUSS aber nicht die
+  Arbeit verweigern.
+- **Niedrigere Zahl** — zeichnen, und Felder, die fehlen, als fehlend
+  behandeln.
+
+Ein Feld, das eine Fassung hinzufügt, ist immer optional. Fällt eines
+weg, ist das eine neue Hauptversion und bekommt ein eigenes Dokument.
+
+---
+
+## § Der zweite Renderer
+
+[`examples/second_renderer/`](../examples/second_renderer/) ist eine
+vollständige Stufe-1-Umsetzung in 198 Zeilen, ohne eine gemeinsame Zeile
+mit dem eingebauten Renderer. Sie ist als Beleg gedacht, nicht als
+Vorlage: wenn sie ohne unseren Code auskommt, kommt jeder aus.

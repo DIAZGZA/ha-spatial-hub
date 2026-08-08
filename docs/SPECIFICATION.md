@@ -2,6 +2,12 @@
 
 **Version 1.1** · Provider API v1 · SDK v5
 
+> **Baust du einen Renderer und keinen Provider?** Dann gehört dir
+> [RENDERER.md](RENDERER.md): Transport, Fehlercodes, Koordinatensysteme,
+> Ebenen-Sichtbarkeit, Symbol-Sicherheit und die vier Konformitätsstufen.
+> Dieses Dokument hier beschreibt, was *hereinkommt*; jenes, was am
+> anderen Ende herausfällt.
+
 Dieses Dokument beschreibt das räumliche Datenmodell und die Rollenverteilung
 zwischen **Provider**, **Hub** und **Renderer**. Es ist normativ: Wo Code und
 Spezifikation sich widersprechen, ist eines von beiden ein Fehler, und ein

@@ -294,3 +294,62 @@ def test_a_provider_using_every_documented_field_passes_conformance():
     assert not sorted(set(node) - kit._NODE_KEYS), (
         "ein Provider, der nur dokumentierte Felder setzt, muss bestehen"
     )
+
+
+RENDERER = ROOT / "docs" / "RENDERER.md"
+
+
+def test_the_renderer_contract_names_the_error_codes_the_hub_really_sends():
+    """Ein Fehlercode im Dokument, den niemand sendet, ist eine Verzweigung,
+    die ein fremder Renderer umsonst schreibt.
+
+    Und einer, der gesendet wird und nirgends steht, ist der Fall, den er
+    nicht behandelt. Beim ersten Schreiben dieses Dokuments war die Liste
+    aus dem Gedaechtnis, und sie war falsch -- deshalb dieser Test.
+    """
+    source = (ROOT / "custom_components" / "spatial_hub" / "websocket.py").read_text()
+    sent = set(re.findall(r'send_error\(\s*msg\["id"\],\s*"([a-z_]+)"', source))
+    documented = set(re.findall(r"^\| `([a-z_]+)` \|", RENDERER.read_text(), re.M))
+
+    assert sent <= documented, f"gesendet, aber nicht dokumentiert: {sorted(sent - documented)}"
+    # Umgekehrt darf das Dokument mehr nennen: `unauthorized` kommt von
+    # Home Assistant selbst, nicht aus dieser Datei.
+    assert "unauthorized" in documented
+
+
+def test_the_renderer_contract_names_the_reasons_the_hub_really_pushes():
+    """Dasselbe fuer die Gruende eines Abonnements.
+
+    Hier stand zuerst eine huebsche Vierergruppe im Dokument -- und in
+    Wirklichkeit sendet der Hub auch Signalnamen und
+    kommaverbundene Sammelgruende. Ein Renderer, der auf die huebsche
+    Liste hin `switch` schreibt, faellt beim ersten `"registry,state"`
+    durch alle Zweige.
+    """
+    hub = ROOT / "custom_components" / "spatial_hub"
+    pushed = set(re.findall(r'_async_schedule\("([a-z]+)"\)', (hub / "watch.py").read_text()))
+    pushed |= set(re.findall(r'async_notify\("([a-z]+)"\)', (hub / "websocket.py").read_text()))
+    pushed |= set(re.findall(r'async_notify\("([a-z]+)"\)', (hub / "__init__.py").read_text()))
+
+    text = RENDERER.read_text()
+    for reason in pushed:
+        assert f'"reason": "{reason}"' in text, f"Grund {reason!r} steht nirgends"
+
+    # Und die Warnung, dass die Liste nicht abschliessend ist, muss dabei
+    # stehen -- sie ist der eigentliche Vertrag.
+    assert "nicht verlassen" in text
+
+
+def test_the_renderer_contract_promises_only_what_the_hub_delivers():
+    """Die SVG-Zusage ist die staerkste im Dokument: "darf ohne weitere
+    Pruefung ins Dokument gesetzt werden". Sie gilt genau so lange, wie
+    das Sieb im Weg steht."""
+    from custom_components.spatial_hub.registry import Provider
+
+    assert "gesäubert" in RENDERER.read_text()
+    provider = Provider.from_registration({
+        "provider_id": "acme", "name": "Acme", "api_version": 1,
+        "data": lambda: {},
+        "icon_set": {"x": {"svg": '<svg onload="x()"><path d="M0 0"/></svg>'}},
+    })
+    assert "onload" not in provider.icon_set["x"]["svg"]
