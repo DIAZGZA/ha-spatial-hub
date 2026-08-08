@@ -1339,3 +1339,30 @@ und die Legende nennt alle vier Aussagen mit den Farben des Themes.
 
 **Nicht geprüft** Beide Einträge: im Browser gegen eine laufende Instanz,
 und die Python-Tests — hier ist kein `pytest` installiert.
+
+## 1d260ee — Die neuen Wörter reichen bis zum Provider durch
+
+**Gefunden** Nach dem Zusammenführen der beiden Arbeitskopien: 389
+Renderer-Tests grün, aber vier rote Python-Tests.
+
+**Ursache** Alle vier vom selben Typ — ein Begriff wurde im Hub eingeführt
+und in der Spezifikation beschrieben, aber nicht bis dorthin getragen, wo
+ihn jemand anderes braucht. (1) `SERVICE` fehlte im Provider-Shim
+`sdk/spatial_hub_provider.py`: wer einen Drucker als eigenes Ding melden
+wollte, hätte `AreaKind.SERVICE` geschrieben und einen AttributeError
+bekommen. (2)+(3) Die beiden Beispiel-Integrationen trugen noch v4 des
+Shims. (4) `test_the_node_fields…` las eine Tabelle zu viel: unter der
+Gerätetabelle steht jetzt eine zweite — was eine *Entität* meldet — und
+deren `unit`/`device_class` verlangte der Test von `Node`.
+
+**Behoben** `SERVICE` im Shim ergänzt, samt der Begründung, warum es keine
+vierte Sorte `INDOOR` ist. Beispiele mit `sdk/install.py` neu eingespielt
+(v4 → v5). Die beiden Tabellen im Test getrennt — und die zweite nicht nur
+ausgenommen, sondern mit einer eigenen Prüfung versehen: was das Dokument
+als Messwert verspricht, muss aus `_reading_of` auch herauskommen.
+
+**Geändert** `sdk/spatial_hub_provider.py`,
+`examples/*/spatial_hub_provider.py`, `tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 317 Python-Tests grün — beide Arbeitskopien
+zusammen, zum ersten Mal vollständig.
