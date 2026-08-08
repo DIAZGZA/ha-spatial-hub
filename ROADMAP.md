@@ -226,20 +226,23 @@ nicht.
       die Räume die Außenwand nicht erreichen. Auch eine dunklere Füllung
       der Wand ändert daran nichts; beides ausprobiert und angesehen.
 
-- [ ] **Die Räume füllen das Haus nicht.** Die Automatik legt sie auf ein
-      Raster mit Rand: vorn bleiben 2,5 % der Haustiefe über die ganze
-      Breite leer, dazu Lücken zwischen den Spalten. In einem echten
-      Grundriss ist jeder Quadratmeter jemandes Zimmer, und genau dieser
-      Streifen ist es, der zusammen mit der Außenwand als Sockel liest.
-      Das ist **keine Zeichenfrage** — es ist `async_arrange_areas`, also
-      die Anordnung, und damit ein Eingriff auf der Hub-Seite.
+- [x] **Die Räume füllen das Haus.** Vorher legte die Automatik sie auf
+      ein Raster mit Rand: vorn blieben 2,5 % der Haustiefe über die ganze
+      Breite leer, dazu Lücken zwischen den Spalten — und genau dieser
+      Streifen las zusammen mit der Außenwand als Sockel. Behoben in
+      `_grid_cell` (`discovery.py`), also in der Anordnung und nicht in
+      der Zeichnung: die Zellen füllen jetzt ihre volle Fläche, und die
+      letzte, unvollständige Reihe wird über die ganze Breite gestreckt
+      statt eine Lücke rechts zu lassen.
 
-- [ ] **Die Raumnamen.** Sie kleben an der Hinterwand und laufen
-      ineinander („DIELE TREPPE ESSZIMMER"). Nach hinten geschoben wurden
-      sie, damit sie nicht auf dem ersten automatisch platzierten Gerät
-      liegen — in einer leeren Zeichnung ist das schlicht falsch. Die
-      Lösung muss beides können, nicht das eine gegen das andere
-      tauschen.
+- [x] **Die Raumnamen.** Sie liefen ineinander („DIELE TREPPE
+      ESSZIMMER"), weil sie nach hinten geschoben waren, um nicht auf dem
+      ersten automatisch platzierten Gerät zu liegen. Beides geht jetzt:
+      `roomLabelLines` bricht lange Namen um — am Schrägstrich, sonst in
+      der Mitte der Wortfolge —, und `labelFit` verkleinert sie so weit,
+      dass sie in ihr Zimmer passen, nach unten begrenzt, weil Text unter
+      einem Drittel keiner mehr ist. Der Name bleibt im hinteren Drittel
+      und bleibt trotzdem in seinem Raum.
 
 - [x] **Der leere linke Rand.** Der Etagenname stand groß und gesperrt in
       einer eigenen Spalte, die bei einer einzelnen Etage ein Drittel der

@@ -22,7 +22,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .const import STORAGE_KEY, STORAGE_VERSION
+from .const import STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
 
 # Keys the user may set per section. Anything else is rejected so a buggy
 # card cannot grow .storage without bound.
@@ -82,11 +82,53 @@ _SECTIONS = {
 }
 
 
+async def async_migrate(
+    old_major_version: int,
+    old_minor_version: int,
+    old_data: dict[str, Any],
+) -> dict[str, Any]:
+    """Alte Anordnungen auf die heutige Fassung heben.
+
+    Heute gibt es nichts zu tun -- es hat nie eine Version vor dieser
+    gegeben --, und trotzdem steht die Funktion hier. Das ist Absicht.
+
+    Alles, was seit Version 1 dazugekommen ist -- Kontur, Tueren,
+    Fenster, Grundstueck, Umriss, Farben, eigene Ebenen, eigene Formen,
+    Servicebereiche, Schaechte --, war *zusaetzlich*: ein alter Eintrag
+    ohne diese Schluessel ist ein gueltiger neuer Eintrag, dem sie
+    fehlen, und die Vorgaben greifen. Deshalb haelt Version 1.
+
+    Der erste Tag, an dem das nicht mehr stimmt -- ein Feld, das anders
+    heisst, eine Zahl, die anders gemeint ist -- ist ein schlechter Tag,
+    um sich zu ueberlegen, wie Migration ueberhaupt aussehen soll. Wer
+    dann hier ankommt, findet die Stelle, den Weg und einen Test, der
+    beweist, dass der Weg begangen wird. Er muss nur noch einen Zweig
+    schreiben.
+
+    Home Assistant ruft das mit der Version auf, die auf der Platte
+    stand. Eine *hoehere* als die eigene kommt vor -- wer zurueckrollt,
+    hat die Datei einer neueren Fassung liegen --, und dann ist Nichtstun
+    das einzig Richtige: fremde Schluessel bleiben unangetastet stehen,
+    statt dass die aeltere Fassung sie wegwirft.
+    """
+    return old_data
+
+
 class LayoutStore:
     """In-memory layout with debounced write-through to .storage."""
 
     def __init__(self, hass: HomeAssistant) -> None:
-        self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        # Der Migrationsweg haengt am Store und nicht am Ladecode: so
+        # bekommt ihn jeder Leser zu sehen, der wissen will, was mit
+        # einer alten Datei passiert -- und nicht erst der, der danach
+        # sucht.
+        self._store: Store = Store(
+            hass,
+            STORAGE_VERSION,
+            STORAGE_KEY,
+            minor_version=STORAGE_MINOR_VERSION,
+            async_migrate_func=async_migrate,
+        )
         self._data: dict[str, dict[str, dict[str, Any]]] = {
             section: {} for section in _SECTIONS
         }

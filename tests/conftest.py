@@ -83,15 +83,38 @@ storage = _module("homeassistant.helpers.storage")
 if not hasattr(storage, "Store"):
 
     class Store:
-        """In-memory Store that records what would have been persisted."""
+        """In-memory Store that records what would have been persisted.
 
-        def __init__(self, hass, version, key) -> None:
+        Die Signatur folgt der echten: `minor_version` und
+        `async_migrate_func` gehoeren dazu, seit der Hub einen
+        Migrationsweg hinterlegt. Ein Stub, der weniger annimmt als das
+        Original, prueft nicht das Programm, sondern den Stub -- und
+        faellt genau dann auf, wenn das Original benutzt wird.
+        """
+
+        def __init__(self, hass, version, key, *, minor_version=1,
+                     async_migrate_func=None) -> None:
             self.hass, self.version, self.key = hass, version, key
+            self.minor_version = minor_version
+            self.async_migrate_func = async_migrate_func
             self.saved: dict | None = None
             self.preload: dict | None = None
+            # Woher die Datei kaeme, wenn sie aelter waere. Nur der Test
+            # der Migration setzt das; im Normalfall ist sie aktuell.
+            self.stored_version = version
+            self.stored_minor_version = minor_version
 
         async def async_load(self):
-            return self.preload
+            data = self.preload
+            if data is None or self.async_migrate_func is None:
+                return data
+            if (self.stored_version, self.stored_minor_version) == (
+                self.version, self.minor_version,
+            ):
+                return data
+            return await self.async_migrate_func(
+                self.stored_version, self.stored_minor_version, data,
+            )
 
         def async_delay_save(self, data_func, delay=0):
             self.saved = data_func()

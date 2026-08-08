@@ -1,0 +1,20 @@
+# Was die Testsuite braucht -- und sonst nichts.
+#
+# Home Assistant steht bewusst nicht darauf. Die Tests laufen gegen die
+# Stellen, an denen dieses Repository selbst entscheidet: Anordnung,
+# Zusammenfuehrung, Schemata, Zeichnung. Waere Home Assistant noetig, um
+# sie laufen zu lassen, wuerde sie niemand laufen lassen.
+#
+# voluptuous ist die eine echte Ausnahme: die Websocket-Schemata werden
+# damit geprueft, und ein Stub hiesse, dass sie nie vom echten Validator
+# gesehen werden -- also von genau dem, an dem sich zeigt, ob sie stimmen.
+#
+#     pip install -r requirements_test.txt
+#     pytest
+#
+# Mehr braucht es nicht. Node bringt seinen Testlaeufer selbst mit; die
+# Renderer-Suite haengt an nichts, was hier steht.
+pytest
+pytest-asyncio
+voluptuous
+pyyaml

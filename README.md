@@ -356,14 +356,24 @@ restart Home Assistant, then under *Devices & services* → *Add integration*
 ## Tests
 
 ```bash
+pip install -r requirements_test.txt
 python3 -m pytest
 ```
 
-Runs in CI on every pull request (pytest, HACS, hassfest) and locally
-without a Home Assistant installation — `tests/conftest.py` stubs the parts
-that are needed, as in ha-powerline. The renderer's logic is checked along
-with it by `tests/test_panel_logic.mjs` (`node --test`); pytest calls it
-too, and skips it when node is not installed.
+Two lines, and no Home Assistant installation — `tests/conftest.py` stubs
+the parts that are needed, as in ha-powerline. The one real dependency is
+`voluptuous`: the websocket schemas are validated with it, and stubbing it
+would mean they are never seen by the validator that matters.
+
+Without the first line the second one fails with `ModuleNotFoundError`.
+That has caught two people already, which is why the requirements now sit
+in a file that both this page and the CI workflow read, rather than in the
+workflow alone.
+
+The renderer's logic is checked along with it by `tests/test_panel_logic.mjs`
+(`node --test`); pytest calls it too, and skips it when node is not
+installed. Everything here runs in CI on every pull request, together with
+HACS and hassfest validation (`.github/workflows/`).
 
 ## Licence
 

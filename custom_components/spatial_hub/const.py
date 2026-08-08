@@ -150,7 +150,21 @@ DATA_WATCHER: Final = f"{DOMAIN}_watcher"
 DATA_GENERIC: Final = f"{DOMAIN}_generic"
 
 STORAGE_KEY: Final = f"{DOMAIN}.layout"
+
+# Die grosse Zahl aendert sich, wenn eine alte Datei ohne Umbau nicht
+# mehr zu lesen ist. Die kleine, wenn etwas dazugekommen ist, das eine
+# aeltere Fassung einfach nicht kennt -- und weiter lesen kann.
+#
+# Bisher war alles klein: Kontur, Tueren, Fenster, Grundstueck, Umriss,
+# eigene Ebenen und Formen, Servicebereiche, Schaechte. Jedes davon ist
+# ein Schluessel, den es vorher nicht gab; fehlt er, greift die Vorgabe.
+# Deshalb steht die grosse Zahl seit dem ersten Tag auf 1, und das ist
+# kein Versaeumnis, sondern die Aussage, dass nie etwas gebrochen wurde.
+#
+# Der Weg fuer den Tag, an dem doch etwas bricht, steht in
+# `storage.async_migrate`.
 STORAGE_VERSION: Final = 1
+STORAGE_MINOR_VERSION: Final = 2
 
 # ── Options ───────────────────────────────────────────────────────────
 CONF_AUTO_AREAS: Final = "auto_areas"
