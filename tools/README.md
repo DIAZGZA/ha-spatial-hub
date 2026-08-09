@@ -165,3 +165,22 @@ Die Integration wird wirklich geladen. Ihr `async_setup_entry` läuft gegen
 ein Home-Assistant-Doppel, die Anmeldung landet im echten
 `hass.data["spatial_hub_providers"]`, und der **echte** Registry-Code holt
 die Daten ab. Was hier auffällt, fällt in einer Installation auch auf.
+
+## `check_writes.py`
+
+Was ein fremder Renderer **sagt**, gegen das echte Schema halten.
+
+```
+node tools/preview_renderer.mjs seite.html modell.json bild.png eg protokoll.json
+python3 tools/check_writes.py protokoll.json
+```
+
+Ein Bild beweist das Lesen. Für die Schreibseite gibt es kein Bild: ein
+`layout/set` mit einem erfundenen Feld sieht auf dem Schirm genauso aus wie
+ein richtiges, weil im Prüftisch ein gefälschter Hub jedem Befehl zustimmt.
+In einer Installation weist ihn Home Assistant ab, und der Benutzer sieht
+bloß, dass sein Zug nicht gespeichert wurde — ohne zu erfahren, warum.
+
+`preview_renderer.mjs` schreibt mit einem fünften Argument jeden gesendeten
+Befehl mit. Geprüft wird er gegen die **wirklichen** voluptuous-Schemata aus
+`websocket.py` — dieselben, die im Haus urteilen, nicht eine Abschrift davon.

@@ -16,10 +16,10 @@
  *          /tmp/m.json bild.png
  */
 import { chromium } from "playwright";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const [page_path, model_path, out, floor] = process.argv.slice(2);
+const [page_path, model_path, out, floor, log] = process.argv.slice(2);
 if (!page_path || !model_path || !out) {
   console.error("usage: preview_renderer.mjs <index.html> <model.json> <out.png>");
   process.exit(2);
@@ -77,6 +77,14 @@ await page.addInitScript((payload) => {
         setTimeout(() => this.emit({ type: "auth_ok" }), 5);
         return;
       }
+      // Mitschreiben, was der Renderer sagt -- nicht nur, was er zeigt.
+      //
+      // Ein Bild beweist das Lesen. Die Schreibseite hat kein Bild: ein
+      // `layout/set` mit einem falschen Feld sieht auf dem Schirm genau
+      // so aus wie ein richtiges, weil der gefaelschte Hub jedem Befehl
+      // zustimmt. Hier landet er im Protokoll und wird danach gegen das
+      // echte Schema geprueft.
+      (window.__sent ||= []).push(message);
       // Jede andere Anfrage bekommt dieselbe Antwortform wie echt.
       const result = message.type === "spatial_hub/model" ? payload : null;
       setTimeout(
@@ -125,4 +133,10 @@ await page.waitForTimeout(200);
 
 await page.screenshot({ path: out, fullPage: true });
 console.log(out);
+
+if (log) {
+  const sent = await page.evaluate(() => window.__sent || []);
+  writeFileSync(log, JSON.stringify(sent, null, 1));
+  console.log(log);
+}
 await browser.close();

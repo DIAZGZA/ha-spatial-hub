@@ -714,3 +714,58 @@ def test_the_contract_admits_the_second_place_icons_live():
     section = text.split("## § Symbole", 1)[1].split("## §", 1)[0]
     assert "providers[…].icon_set" in section
     assert "Es ist derselbe Inhalt" in section
+
+
+def test_the_contract_spells_out_every_command_that_writes():
+    """Die Schreibbefehle standen namentlich in der Stufenliste. Sonst nichts.
+
+    Beim Lesen sieht man einen Fehler: das Bild stimmt nicht. Beim
+    Schreiben sieht man ihn nicht -- ein `layout/set` mit einem erratenen
+    Feld wird von Home Assistant abgewiesen, und der Benutzer merkt bloss,
+    dass sein Zug nicht gespeichert wurde.
+
+    Jede Behauptung hier wird gegen das echte voluptuous-Schema geprueft,
+    nicht gegen eine Abschrift.
+    """
+    import voluptuous as vol
+
+    from custom_components.spatial_hub import websocket
+
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    assert "## § Zurückschreiben" in text
+    section = text.split("## § Zurückschreiben", 1)[1].split("## §", 1)[0]
+
+    for piece in ("spatial_hub/layout/set", "spatial_hub/layout/reset",
+                  "spatial_hub/history", "spatial_hub/action"):
+        assert piece in section, f"{piece} fehlt"
+    assert "`null` ist der Rückwärtsgang" in section
+    assert "niemals ungefragt\n> schreiben" in section
+    assert "Ein `action_id` gibt es nicht" in section
+
+    schemas = {}
+    for value in vars(websocket).values():
+        raw = getattr(value, "_ws_schema", None)
+        if isinstance(raw, dict):
+            name = next(
+                (want for key, want in raw.items()
+                 if getattr(key, "schema", key) == "type" and isinstance(want, str)),
+                None,
+            )
+            if name:
+                schemas[name] = (raw, bool(getattr(value, "_ws_require_admin", False)))
+
+    # Der Feldname, an dem geraten wird.
+    action_keys = {getattr(key, "schema", key) for key in schemas["spatial_hub/action"][0]}
+    assert "action" in action_keys and "action_id" not in action_keys
+    assert "kind" in action_keys, "kind ist Pflicht, und der Text sagt es"
+
+    # Und die Abschnitte, die `layout/set` wirklich annimmt.
+    layout = schemas["spatial_hub/layout/set"][0]
+    sections = next(want for key, want in layout.items()
+                    if getattr(key, "schema", key) == "section")
+    assert isinstance(sections, vol.In)
+    for name in sections.container:
+        assert name in section, f"Abschnitt {name!r} fehlt im Vertrag"
+
+    assert schemas["spatial_hub/action"][1], "action ist administratorpflichtig"
+    assert schemas["spatial_hub/area/assign"][1]

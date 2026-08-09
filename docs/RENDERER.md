@@ -561,6 +561,71 @@ Wand an dieser Stelle nicht durchziehen. Alles Weitere ist Kür.
 
 ---
 
+## § Zurückschreiben
+
+Bis hierher liest ein Renderer nur. Ab hier ändert er etwas, und darum
+stehen die Befehle jetzt vollständig da statt nur namentlich in der
+Stufenliste — ein falsch geratenes Feld wird von Home Assistant
+abgewiesen, und der Benutzer sieht bloß, dass sein Zug nicht gespeichert
+wurde.
+
+### Die Anordnung: `layout/set` und `layout/reset`
+
+```jsonc
+{ "id": 7, "type": "spatial_hub/layout/set",
+  "section": "areas",              // nodes | layers | floors | areas | settings
+  "key": "kueche",                 // die Kennung *mit* Präfix, wie im Modell
+  "values": { "position": { "x": 0.42, "y": 0.61 } } }
+```
+
+Nur die Felder, die du wirklich änderst. `values` nimmt genau die
+Schlüssel des jeweiligen Abschnitts — was dort nicht vorgesehen ist,
+lässt Home Assistant gar nicht erst durch, samt Tippfehler.
+
+**`null` ist der Rückwärtsgang.** `{"position": null}` löscht die
+Überschreibung und gibt den Gegenstand an die automatische Anordnung
+zurück. Genau das ist der „Zurücksetzen"-Knopf eines Editors — nicht ein
+zweiter Befehl.
+
+`spatial_hub/layout/reset` wirft *alle* Überschreibungen eines
+Gegenstands weg und braucht nur `section` und `key`.
+
+> **Und die Regel, ohne die Bearbeiten schadet: niemals ungefragt
+> schreiben.** Was der Benutzer nicht angefasst hat, bekommt keinen
+> gespeicherten Wert. Ein Renderer, der beim Öffnen einmal alles
+> speichert, was er gerade sieht, friert die automatische Anordnung für
+> immer ein — und niemand kann daran ablesen, dass das passiert ist.
+
+### Verlauf und Aktionen
+
+```jsonc
+{ "id": 8, "type": "spatial_hub/history",
+  "kind": "node", "item_id": "demo:cco", "hours": 24 }
+
+{ "id": 9, "type": "spatial_hub/action",
+  "kind": "node", "item_id": "demo:cco",
+  "action": "restart",             // node.actions[].id  →  heißt hier `action`
+  "data": {} }
+```
+
+Zwei Stellen, an denen sich raten lässt und beide Male falsch:
+
+- Das Feld heißt **`action`**, der Wert steht im Modell aber unter
+  `node.actions[].id`. Ein `action_id` gibt es nicht.
+- **`kind` ist Pflicht** (`"node"` oder `"edge"`), obwohl die `item_id`
+  eindeutig ist.
+
+`spatial_hub/action` ist **administratorpflichtig**, ebenso
+`spatial_hub/area/assign`. Ein Renderer SOLL die Schaltfläche an
+`user.is_admin` weglassen, statt sie anzubieten und `unauthorized`
+zurückzubekommen — siehe § Transport.
+
+Trägt eine Aktion `confirm: true`, MUSS vorher gefragt werden. Der Hub
+prüft das nicht; er kann es nicht. Es ist die einzige Sicherung zwischen
+einem Fehlgriff und echter Hardware.
+
+---
+
 ## § Was ein Renderer können muss
 
 Vier Stufen. Sie sind keine Wertung, sondern eine Ansage: wer sagt
