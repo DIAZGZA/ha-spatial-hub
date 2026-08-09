@@ -279,3 +279,20 @@ def test_the_types_repeat_the_visibility_rule():
     text = TYPES.read_text()
     assert "l.provider_id === node.provider_id" in text
     assert not re.search(r"^export declare", text, re.M), "Typen liefern keinen Code"
+
+
+def test_the_schema_does_not_promise_a_user():
+    """Das Loch, das ein unabhaengiger Editor im Schema gefunden hat.
+
+    Das Modell trug ein `user.is_admin`, das der Hub nie liefert -- die
+    Prosa sagt ausdruecklich, dass es nicht im Modell steht und mit
+    `auth/current_user` von Home Assistant selbst kommt. Ein Entwickler
+    hat daraufhin beide Wege gebaut, um sicherzugehen.
+
+    Ein Schema, das ein Feld verspricht, das es nicht gibt, ist
+    schlimmer als keins: Es liest sich wie die genauere Quelle.
+    """
+    assert "user" not in _schema(MODEL_SCHEMA)["properties"]
+    assert "user" not in _interface_fields("SpatialModel")
+    contract = (ROOT / "docs" / "RENDERER.md").read_text()
+    assert "auth/current_user" in contract

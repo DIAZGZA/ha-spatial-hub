@@ -85,6 +85,42 @@ _SELF_CLOSING = frozenset({
     "stop", "use",
 })
 
+# SVG unterscheidet Gross- und Kleinschreibung, `HTMLParser` nicht.
+#
+# Der Parser oben reicht jeden Namen kleingeschrieben weiter, und die
+# Listen sind deshalb klein geschrieben. Aufgeschrieben werden MUSS
+# aber, was SVG wirklich heisst: `viewBox` und `viewbox` sind zwei
+# verschiedene Dinge, und `<lineargradient>` ist gar kein Element.
+#
+# Ein Browser repariert beides beim Einsetzen per `innerHTML` -- er
+# kennt die Tabelle, die hier steht, und wendet sie auf Fremdinhalt an.
+# Deshalb ist es dem eingebauten Renderer nie aufgefallen. Wer dasselbe
+# Symbol als XML liest -- `DOMParser("image/svg+xml")`, eine Datei auf
+# der Platte, ein Renderer, der nicht in einem Browser laeuft --,
+# bekommt ein Symbol ohne `viewBox` und einen Verlauf, den es nicht
+# gibt. Genau der Fall, den dieses Projekt zusagt.
+_CANONICAL_TAGS = {
+    "lineargradient": "linearGradient",
+    "radialgradient": "radialGradient",
+    "clippath": "clipPath",
+    "textpath": "textPath",
+}
+
+_CANONICAL_ATTRS = {
+    "viewbox": "viewBox",
+    "preserveaspectratio": "preserveAspectRatio",
+    "gradientunits": "gradientUnits",
+    "gradienttransform": "gradientTransform",
+    "spreadmethod": "spreadMethod",
+    "patternunits": "patternUnits",
+    "maskunits": "maskUnits",
+    "clippathunits": "clipPathUnits",
+    "markerwidth": "markerWidth",
+    "markerheight": "markerHeight",
+    "refx": "refX",
+    "refy": "refY",
+}
+
 # Nur Verweise in dieselbe Zeichnung. `url(#a)` ja, alles mit einem
 # Doppelpunkt nein -- das faengt `javascript:`, `data:` und `https:` in
 # einem, und keines davon hat in einem Symbol etwas zu suchen.
@@ -131,11 +167,11 @@ class _Sieve(HTMLParser):
         if self._muted:
             return
         kept = [
-            f'{name}="{_escape(value)}"'
+            f'{_CANONICAL_ATTRS.get(name, name)}="{_escape(value)}"'
             for name, value in attrs
             if value is not None and _attribute_survives(name, value)
         ]
-        head = " ".join([tag, *kept])
+        head = " ".join([_CANONICAL_TAGS.get(tag, tag), *kept])
         self.out.append(f"<{head}/>" if closing or tag in _SELF_CLOSING else f"<{head}>")
 
     def handle_starttag(self, tag, attrs):
@@ -151,7 +187,7 @@ class _Sieve(HTMLParser):
         if self._muted:
             return
         if tag not in _SELF_CLOSING:
-            self.out.append(f"</{tag}>")
+            self.out.append(f"</{_CANONICAL_TAGS.get(tag, tag)}>")
 
     def handle_data(self, data):
         # Text in `<title>` oder `<text>` gehoert dazu; alles andere

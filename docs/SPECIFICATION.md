@@ -322,9 +322,15 @@ wieder anfängt. Jeder Eintrag hat drei Felder, alle drei erforderlich:
 
 | Feld | Bedeutung |
 |---|---|
-| `side` | welche Kante — der Index in der Kontur, in derselben Reihenfolge, in der sie läuft. Ohne `shape` sind das die vier Kanten des Rechtecks: `0` hinten, `1` rechts, `2` vorne, `3` links |
+| `side` | welche Kante — der Index in der Kontur, in derselben Reihenfolge, in der sie läuft. Ohne `shape` sind das die vier Kanten des Rechtecks: `0` oben (kleines y), `1` rechts, `2` unten, `3` links |
 | `at` | die **Mitte** der Öffnung auf dieser Kante, `0..1` von der einen Ecke zur anderen |
 | `width` | wie viel der Kante die Öffnung einnimmt, `0..1` |
+
+> Hier stand „`0` hinten, `2` vorne". Gemeint war dasselbe — in der
+> Hausansicht liegt die obere Kante hinten —, aber ein Grundriss hat
+> kein Vorn, und ein unabhängiger Entwickler musste die Richtung am
+> Beispielmodell abzählen. `y` wächst nach unten, also ist Kante `0` die
+> obere.
 
 Kastenlokal aus demselben Grund wie `shape`: Ein in Metern vermaßtes Türblatt
 wanderte, sobald der Raum breiter gezogen wird. Als Anteil der Wand bleibt die
@@ -497,11 +503,21 @@ Integration, die dazukommt, von selbst richtig aus.
 | `state_colors` | Zustand → Farbe |
 | `quality_colors` | Qualität → Farbe |
 | `node_shape` | `circle` · `rounded` · `square` |
-| `node_size` | 0,4…3 |
+| `node_size` | 0,4…3 — ein **Faktor**, keine Länge |
 | `labels` | `always` · `hover` · `never` |
 | `edge_style` | `straight` · `curved` |
 | `edge_width` | 1…15 (Bildpunkte) |
 | `room_style` | `outline` · `filled` · `none` |
+
+`node_size` hat bewusst keine Einheit: Der Renderer wählt seine
+Grundgröße — 18 Bildpunkte, ein Anteil der Raumbreite, was auch immer zu
+seiner Zeichnung passt — und multipliziert. Eine Zahl in Bildpunkten wäre
+eine Behauptung über Bildschirme, die dieses Dokument nicht kennt, und
+`1,0` heißt schlicht „so groß, wie du es ohnehin gezeichnet hättest".
+
+`edge_width` ist dagegen in Bildpunkten, und das ist kein Widerspruch:
+Eine Strichstärke ist auf jedem Bildschirm dasselbe, eine Symbolgröße
+hängt daran, wie groß das Haus gezeichnet ist.
 
 `edge_width` ist die Voreinstellung für Kanten, die **keine eigene** `width`
 mitbringen — ein Provider, der etwas über die Stärke sagt, behält recht. Die

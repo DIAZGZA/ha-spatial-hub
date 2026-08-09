@@ -45,6 +45,23 @@ function strip(source) {
     .replace(/^\s*\/\/.*$/gm, "");
 }
 
+/**
+ * Welche Befehle es gibt -- aus `websocket.py`, nicht aus dem Gedaechtnis.
+ *
+ * Hier stand eine Liste von Hand, und sie hat `layout/reset` nicht
+ * gekannt: Der erste Editor, der geprueft wurde, bekam ein FEHL fuer
+ * einen Befehl, den es sehr wohl gibt. Ein Pruefer, der einen richtigen
+ * Renderer beschuldigt, kostet mehr, als er einbringt -- also fragt er
+ * jetzt die Stelle, die es wirklich weiss.
+ */
+function knownCommands() {
+  const here = new URL(".", import.meta.url).pathname;
+  const source = readFileSync(`${here}../custom_components/spatial_hub/websocket.py`, "utf8");
+  const found = [...source.matchAll(/f?"\{DOMAIN\}\/([\w/]+)"/g)].map((hit) => hit[1]);
+  if (found.length === 0) throw new Error("keine Befehle in websocket.py gefunden");
+  return new Set(found);
+}
+
 function lines(code, regex) {
   const found = [];
   code.split("\n").forEach((line, index) => {
@@ -109,10 +126,7 @@ const checks = [
   {
     name: "benutzt nur Befehle, die es gibt",
     run: (code) => {
-      const known = new Set([
-        "model", "subscribe", "layout/set", "layer/set", "theme/set",
-        "area/assign", "history", "action", "hide", "shape/set",
-      ]);
+      const known = knownCommands();
       const used = [...new Set([...code.matchAll(/spatial_hub\/([\w/]+)/g)].map((m) => m[1]))];
       const unknown = used.filter((one) => !known.has(one));
       return unknown.length

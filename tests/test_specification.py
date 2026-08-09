@@ -900,3 +900,57 @@ def test_the_contract_says_what_room_style_draws():
     for value in ("`filled`", "`outline`", "`none`"):
         assert value in section
     assert "unsichtbar; Geräte bleiben" in section
+
+
+def test_the_contract_says_which_key_a_write_carries():
+    """Die Falle, in die ein unabhaengiger Editor gelaufen ist.
+
+    Beispielzeile und Kommentar sagten in *derselben Zeile*
+    Verschiedenes: `"key": "kueche"` mit dem Zusatz „die Kennung mit
+    Praefix". Nodes tragen einen, Bereiche und Ebenen nicht -- und wer
+    „immer mit Praefix" liest, schreibt an einen Schluessel, den es
+    nicht gibt, und bekommt keinen Fehler, den ein Benutzer versteht.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("### Was in welchen Abschnitt gehört", 1)[1].split("\n## ", 1)[0]
+
+    for row in ("`nodes`", "`areas`", "`floors`", "`layers`", "`settings`"):
+        assert row in section, f"{row} fehlt in der Tabelle"
+    assert "**mit** Präfix" in section
+    assert "**ohne** Präfix" in section
+
+    # Und die Tabelle stimmt mit dem ueberein, was der Speicher annimmt.
+    storage = (ROOT / "custom_components" / "spatial_hub" / "storage.py").read_text()
+    for field in ("size", "visible", "position", "shape", "doors", "windows"):
+        assert f'"{field}"' in storage, field
+        assert f"`{field}`" in section, f"{field} steht im Speicher, nicht im Vertrag"
+
+
+def test_the_contract_warns_that_css_beats_the_icon_size():
+    """Der dritte CSS-Unfall in derselben Familie.
+
+    Ein Editor hat `width="16"` gesetzt, richtig und an der richtigen
+    Stelle -- und ein einziges `svg { width: 100% }` im Stilblock hat
+    daraus ein Symbol von vierhundert Bildpunkten gemacht.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("### Und eine CSS-Regel schlägt beides", 1)[1].split("\n---", 1)[0]
+    assert "svg { width: 100%" in section
+    assert "#scene > svg" in section, "die Loesung gehoert dazu, nicht nur die Warnung"
+
+
+def test_the_specification_says_which_edge_is_edge_zero():
+    """„0 hinten, 2 vorne" -- ein Grundriss hat kein Vorn.
+
+    Der Entwickler musste die Richtung am Beispielmodell abzaehlen.
+    """
+    text = (ROOT / "docs" / "SPECIFICATION.md").read_text()
+    assert "`0` oben (kleines y)" in text
+    assert "`y` wächst nach unten" in text
+
+
+def test_the_specification_says_what_node_size_multiplies():
+    """0,4…3 -- aber wovon?"""
+    text = (ROOT / "docs" / "SPECIFICATION.md").read_text()
+    assert "ein **Faktor**, keine Länge" in text
+    assert "Der Renderer wählt seine\nGrundgröße" in text

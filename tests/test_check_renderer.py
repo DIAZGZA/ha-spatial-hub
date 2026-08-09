@@ -10,6 +10,7 @@ ihn nicht ausloesen darf.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -108,3 +109,29 @@ def test_every_renderer_in_this_repo_is_clean(example):
         ["node", str(TOOL), str(page)], capture_output=True, text=True
     )
     assert done.returncode == 0, done.stdout
+
+
+def test_the_checker_knows_every_command_the_hub_registers():
+    """Der Pruefer lag beim ersten Editor falsch: `layout/reset` gab es
+    fuer ihn nicht, obwohl es den Befehl gibt.
+
+    Die Liste kommt jetzt aus `websocket.py`. Dieser Test haelt fest,
+    dass sie das auch bleibt -- eine Liste von Hand geht wieder schief,
+    beim naechsten Befehl, den jemand hinzufuegt.
+    """
+    tool = TOOL.read_text()
+    assert "websocket.py" in tool, "die Liste steht wieder von Hand da"
+
+    websocket = (ROOT / "custom_components" / "spatial_hub" / "websocket.py").read_text()
+    commands = set(re.findall(r'f"\{DOMAIN\}/([\w/]+)"', websocket))
+    assert "layout/reset" in commands
+
+
+@pytest.mark.parametrize("command", ["layout/set", "layout/reset", "action", "history"])
+def test_a_stufe_drei_command_is_not_an_invention(command, tmp_path):
+    """Ein Editor darf schreiben. Der Pruefer ist fuer Stufe 1 gebaut
+    worden und hat das eine Weile nicht gewusst."""
+    code, out = _run(f'<script>send({{type: "spatial_hub/{command}"}});</script>', tmp_path)
+    assert not any(
+        line.startswith("FEHL") and "Befehle" in line for line in out.splitlines()
+    ), out

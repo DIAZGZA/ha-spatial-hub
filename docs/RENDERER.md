@@ -526,6 +526,35 @@ In SVG geht dasselbe über ein `<foreignObject>` oder ein `<symbol>` mit
 `viewBox` des Symbols bleibt dabei unangetastet — er ist die
 Zeichenanweisung, nicht die Größe.
 
+### Und eine CSS-Regel schlägt beides
+
+```css
+svg { width: 100%; height: 100%; }     /* ← trifft auch jedes Symbol */
+```
+
+Diese Regel ist für die Zeichenfläche gedacht und trifft den Selektor
+nach dem sie benannt ist: **jedes** `<svg>` im Dokument, auch die, die
+aus `icon_sets` kommen. CSS schlägt die Attribute `width` und `height`,
+also gewinnt sie gegen die Größe, die der Renderer zwei Absätze weiter
+oben sorgfältig gesetzt hat.
+
+Ein unabhängiger Editor ist genau so gestrandet: Er hat `width="16"` und
+`height="16"` gesetzt, richtig und an der richtigen Stelle, und ein
+einziges `svg { … }` in seinem Stilblock hat daraus ein Symbol von
+vierhundert Bildpunkten gemacht, das den halben Grundriss verdeckte.
+
+**Gib der Zeichenfläche eine Kennung und dem Symbol eine Klasse.**
+
+```css
+#scene > svg { width: 100%; height: 100%; }
+.icon      { width: 18px; height: 18px; }
+```
+
+Es ist derselbe Fehler wie `font-size: 13px` in einer Zeichnung, deren
+Einheit das ganze Haus ist — und er ist jetzt dreimal passiert. Ein
+Renderer lebt in zwei Koordinatensystemen und zwei Kaskaden; die Regeln,
+die für das eine gelten, richten im anderen Schaden an.
+
 ---
 
 ## § Räume, Türen und Fenster
@@ -645,13 +674,38 @@ wurde.
 ```jsonc
 { "id": 7, "type": "spatial_hub/layout/set",
   "section": "areas",              // nodes | layers | floors | areas | settings
-  "key": "kueche",                 // die Kennung *mit* Präfix, wie im Modell
+  "key": "kueche",                 // die Kennung, buchstäblich wie im Modell
   "values": { "position": { "x": 0.42, "y": 0.61 } } }
 ```
 
 Nur die Felder, die du wirklich änderst. `values` nimmt genau die
 Schlüssel des jeweiligen Abschnitts — was dort nicht vorgesehen ist,
 lässt Home Assistant gar nicht erst durch, samt Tippfehler.
+
+### Was in welchen Abschnitt gehört
+
+| `section` | `key` | `values` |
+|---|---|---|
+| `nodes` | `node.id`, **mit** Präfix (`demo:cco`) | `position` · `icon` · `color` · `scale` · `rotation` · `label_offset` · `hidden` |
+| `areas` | `area.id`, **ohne** Präfix (`kueche`) | `position` · `size` · `color` · `hidden` · `kind` · `in_sandwich` · `single_only` · `shape` · `unjoined` · `doors` · `windows` · `background` |
+| `floors` | `floor.id` (`eg`) | `name` · `order` · `background` · `aspect` · `in_sandwich` · `outline` · `kind` · `plot` · `metres` |
+| `layers` | `layer.id` (`demo_layer`) | `visible` · `z_index` · `opacity` |
+| `settings` | `"view"` | `theme` · `custom_layers` · `custom_shapes` |
+
+**Der `key` ist buchstäblich die Kennung, die im Modell steht** — nicht
+mehr und nicht weniger. Hier stand einmal „mit Präfix", und das war für
+Bereiche und Ebenen falsch: Nur Nodes tragen einen, weil nur sie von
+einem Provider kommen. Ein Bereich heißt `kueche`, weil Home Assistant
+ihn so nennt, und eine Ebene heißt, wie ihr Provider sie genannt hat.
+
+> Ein unabhängiger Editor hat den Widerspruch gemeldet — Beispielzeile
+> und Kommentar in derselben Zeile sagten Verschiedenes, und er musste
+> raten. Er hat richtig geraten und es trotzdem aufgeschrieben.
+
+Zwei Zeilen dieser Tabelle sind der Grund, dass sie hier steht: `size`
+bei einem Bereich und `visible` bei einer Ebene sind die beiden Felder,
+ohne die ein Editor nicht existieren kann — Größe ändern und Ebene
+ausschalten —, und beide waren nirgends als erlaubt genannt.
 
 **`null` ist der Rückwärtsgang.** `{"position": null}` löscht die
 Überschreibung und gibt den Gegenstand an die automatische Anordnung

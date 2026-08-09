@@ -317,9 +317,26 @@ export interface SpatialModel {
   icon_sets?: Record<string, IconSet>;
   hidden?: Hidden;
   custom_layers?: CustomLayer[];
+  /**
+   * Wahr, solange niemand die eigenen Ebenen angefasst hat. Nie
+   * eingerichtet und auf nichts eingerichtet sind verschiedene
+   * Antworten.
+   */
   custom_layers_are_default?: boolean;
-  user?: { is_admin?: boolean };
 }
+
+/*
+ * Hier stand einmal `user?: { is_admin?: boolean }`, und das war falsch:
+ * Der Hub liefert es nicht und weiß es nicht. `is_admin` kommt von Home
+ * Assistant selbst, mit `{"type": "auth/current_user"}` direkt nach
+ * `auth_ok` — siehe RENDERER.md § Transport.
+ *
+ * Ein unabhängiger Editor hat den Widerspruch gemeldet: Das Schema
+ * versprach ein Feld, das die Prosa ausdrücklich verneint, und er hat
+ * beide Wege eingebaut, um sicherzugehen. Genau davor warnt die README
+ * daneben — wo Prosa und Schema sich widersprechen, gilt die Prosa, und
+ * das Schema ist falsch abgeschrieben.
+ */
 
 /*
  * Die einzige Sichtbarkeitsregel, als Erinnerung. Ein Provider verschwindet

@@ -36,11 +36,9 @@
       }
     },
     "custom_layers": { "type": "array", "items": { "$ref": "#/$defs/CustomLayer" } },
-    "custom_layers_are_default": { "type": "boolean" },
-    "user": {
-      "type": "object",
-      "description": "Nur was ein Renderer ueber Berechtigungen wissen muss.",
-      "properties": { "is_admin": { "type": "boolean" } }
+    "custom_layers_are_default": {
+      "type": "boolean",
+      "description": "Wahr, solange niemand die eigenen Ebenen angefasst hat: `custom_layers` ist dann die Voreinstellung des Hubs und keine Entscheidung. Nie eingerichtet und auf nichts eingerichtet sind verschiedene Antworten -- wer jede Ebene geloescht hat, hat das so gemeint, und ein Editor, der die Vorgaben wieder hinstellt, widerspricht ihm. Ein Renderer, der nur anzeigt, braucht das Feld nicht."
     }
   },
 

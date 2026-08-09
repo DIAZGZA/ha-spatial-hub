@@ -15,6 +15,11 @@ einen Symbolsatz wandert.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
 from custom_components.spatial_hub.svg import clean_icon_set, clean_svg
 
 GOOD = '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z" fill="#4caf50"/></svg>'
@@ -161,3 +166,82 @@ def test_the_promise_holds_at_the_registry_door():
     assert "onload" not in svg.lower()
     assert "script" not in svg.lower()
     assert 'd="M0 0h1v1H0z"' in svg, "und das Symbol ist noch da"
+
+
+def test_svg_names_keep_their_capital_letters():
+    """SVG unterscheidet Gross- und Kleinschreibung, `HTMLParser` nicht.
+
+    Das Sieb baut das Symbol neu auf und schrieb dabei alles klein --
+    `viewbox` statt `viewBox`, `<lineargradient>` statt
+    `<linearGradient>`. Ein Browser repariert beides beim Einsetzen per
+    `innerHTML`, weshalb es dem eingebauten Renderer nie aufgefallen
+    ist. Ein Renderer, der dasselbe Symbol als XML liest, bekommt ein
+    Symbol ohne `viewBox` und einen Verlauf, den es nicht gibt.
+    """
+    from custom_components.spatial_hub.svg import clean_svg
+
+    cleaned = clean_svg(
+        '<svg viewbox="0 0 24 24" preserveaspectratio="xMidYMid meet">'
+        '<defs><lineargradient id="a" gradientunits="userSpaceOnUse">'
+        '<stop offset="0" stop-color="#fff"/></lineargradient>'
+        '<clippath id="c"><rect width="4" height="4"/></clippath></defs>'
+        '<rect fill="url(#a)" clip-path="url(#c)" width="4" height="4"/></svg>'
+    )
+    assert 'viewBox="0 0 24 24"' in cleaned
+    assert "preserveAspectRatio=" in cleaned
+    assert "<linearGradient " in cleaned
+    assert "</linearGradient>" in cleaned
+    assert "<clipPath " in cleaned
+    assert "lineargradient" not in cleaned
+    assert "viewbox=" not in cleaned
+
+
+def test_a_cleaned_icon_is_well_formed_xml():
+    """Der Test, der den Fehler ueberhaupt erst sichtbar macht.
+
+    Ein Browser verzeiht fast alles. Der Vertrag sagt aber zu, dass ein
+    Renderer in Rust, als App oder als WebGL-Szene gebaut werden darf --
+    und ein XML-Parser verzeiht nichts.
+    """
+    import xml.etree.ElementTree as ElementTree
+
+    from custom_components.spatial_hub.svg import clean_svg
+
+    for markup in (
+        '<svg viewbox="0 0 24 24"><path d="M0 0h1v1H0z"/></svg>',
+        '<svg><title>Lampe</title><circle cx="1" cy="1" r="1"/></svg>',
+        '<svg viewbox="0 0 24 24"><g transform="translate(1,2)">'
+        '<polyline points="0,0 1,1"/></g></svg>',
+    ):
+        cleaned = clean_svg(markup)
+        # Der Namensraum fehlt absichtlich im gespeicherten Schnipsel --
+        # er wird beim Einsetzen geerbt. Fuer die Pruefung wird er
+        # ergaenzt, damit ein blosses `xmlns` nicht als Fehler zaehlt.
+        ElementTree.fromstring(
+            cleaned.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
+        )
+
+
+def test_every_icon_the_demo_house_ships_is_xml():
+    """Und das gilt fuer das Haus, an dem alle fremden Renderer messen."""
+    import subprocess
+    import sys
+    import xml.etree.ElementTree as ElementTree
+
+    out = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "demo_house.py")],
+        capture_output=True, check=True,
+    )
+    model = json.loads(out.stdout)
+    icons = [
+        entry["svg"]
+        for icon_set in (model.get("icon_sets") or {}).values()
+        for entry in icon_set.values()
+        if entry.get("svg")
+    ]
+    assert icons, "das Demo-Haus liefert keine eigenen Symbole mehr"
+    for svg in icons:
+        assert "viewbox=" not in svg
+        ElementTree.fromstring(
+            svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
+        )

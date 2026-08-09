@@ -2311,3 +2311,74 @@ nichts, beide gültig. Ein leeres Ergebnis, das man lesen kann — vorher
 war es nicht unterscheidbar von einem ungeprüften.
 
 441 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## b6dd87d — Der erste fremde Editor, und fünf Löcher auf einmal
+
+**Anlass:** Der Stufe-3-Lauf. Kimi K2.6 hat aus dem Vertrag allein einen
+Editor gebaut, der zieht, Räume verschiebt und in der Größe ändert,
+zurücksetzt, Ebenen schaltet und eine Kamera hat. Er funktioniert. Seine
+Notizen und der Prüfstand haben trotzdem fünf Stellen aufgedeckt, drei
+davon schwer.
+
+**1 — Der Hub liefert kaputtes SVG.** `svg.py` baut jedes Provider-Symbol
+neu auf und benutzt dafür Pythons `HTMLParser` — der schreibt alle Namen
+klein. Herausgekommen ist `viewbox` statt `viewBox` und
+`<lineargradient>` statt `<linearGradient>`. SVG unterscheidet Groß- und
+Kleinschreibung; beides ist damit falsch.
+
+Warum es nie auffiel: Ein Browser repariert es beim Einsetzen per
+`innerHTML`, weil er die Umschreibetabelle für Fremdinhalt kennt. Der
+eingebaute Renderer hat also nie etwas gemerkt. Wer dasselbe Symbol als
+XML liest — `DOMParser("image/svg+xml")`, eine Datei, ein Renderer, der
+nicht in einem Browser läuft —, bekommt ein Symbol ohne `viewBox` und
+einen Verlauf, den es nicht gibt. Der Vertrag sagt ausdrücklich zu, dass
+ein Renderer in Rust oder als App gebaut werden darf.
+
+Behoben: Tag- und Attributnamen werden jetzt in kanonischer
+SVG-Schreibweise ausgegeben. Zwei Tests, einer davon prüft **jedes**
+Symbol des Demo-Hauses mit einem echten XML-Parser.
+
+**2 — Der Schreib-Schlüssel.** `RENDERER.md` zeigte
+`"key": "kueche"` und schrieb in dieselbe Zeile „die Kennung *mit*
+Präfix". Beides zusammen ist ein Widerspruch: Nur Nodes tragen ein
+Präfix, weil nur sie von einem Provider kommen. Er hat richtig geraten
+und es aufgeschrieben. Jetzt steht dort eine Tabelle mit `key`-Form und
+erlaubten `values` je Abschnitt — und ein Test hält sie gegen
+`storage.py`.
+
+Zwei Zeilen dieser Tabelle sind der eigentliche Fund: `size` bei einem
+Bereich und `visible` bei einer Ebene, die beiden Felder, ohne die ein
+Editor nicht existieren kann, waren nirgends als erlaubt genannt. Er hat
+sie geraten.
+
+**3 — `user.is_admin` im Schema.** Mein eigener Fehler von heute
+Nachmittag: `model.schema.json` versprach ein Feld, das der Hub nie
+liefert und das die Prosa ausdrücklich verneint. Er hat daraufhin beide
+Wege gebaut, um sicherzugehen. Ein Schema, das ein Feld verspricht, das
+es nicht gibt, ist schlimmer als keins — es liest sich wie die genauere
+Quelle. Entfernt, aus beiden Dateien, mit Test.
+
+**4 — Eine CSS-Regel schlägt die Symbolgröße.** Er hat `width="16"`
+gesetzt, richtig und an der richtigen Stelle. Ein einziges
+`svg { width: 100% }` in seinem Stilblock hat daraus ein Symbol von
+vierhundert Bildpunkten gemacht, das den halben Grundriss verdeckte. Der
+dritte CSS-Unfall dieser Familie; § Symbole nennt ihn jetzt samt Lösung.
+
+**5 — Zwei Kleinigkeiten:** `0 hinten / 2 vorne` bei Türen (ein Grundriss
+hat kein Vorn — er musste es am Beispielmodell abzählen; jetzt „0 oben,
+kleines y") und `node_size` 0,4…3 ohne Einheit (jetzt: ein Faktor, keine
+Länge).
+
+**Und ein Fund im Prüfer selbst:** `check_renderer.mjs` kannte
+`layout/reset` nicht und hat einen richtigen Editor beschuldigt. Die
+Befehlsliste kommt jetzt aus `websocket.py` statt aus einer Liste von
+Hand.
+
+**Zum Schema, wonach ich ihn gefragt hatte:** geholfen für die Struktur,
+nach zwanzig Minuten zugeklappt. „Die Semantik lebt ausschließlich in
+der Prosa." Das ist genau die Rolle, die die README ihm zuweist — und
+die einzige Stelle, an der es ihn in die Irre geschickt hat, war Punkt 3.
+
+454 Python-Tests, 389 Node-Tests, alle grün.
