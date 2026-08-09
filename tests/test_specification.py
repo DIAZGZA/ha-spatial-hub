@@ -532,3 +532,23 @@ def test_every_node_on_the_wire_has_a_place_to_stand():
     assert nodes[0].position != nodes[1].position, (
         "zwei Geraete im selben Raum duerfen nicht aufeinander liegen"
     )
+
+
+def test_the_contract_shows_the_handshake_it_only_named():
+    """Der einzige Satz, an dem *jeder* unabhaengige Renderer raten musste.
+
+    § Transport nannte den Handschlag ("auth_required → auth → auth_ok")
+    und verwies fuer alles Weitere auf eine Client-Bibliothek. Wer eine
+    eigene Seite baut, hat keine. Vier unabhaengige Renderer haben den
+    Handschlag erfunden -- richtig, aber geraten, und einer davon hat es
+    ausdruecklich gemeldet. Ein Vertrag, der vor dem ersten Befehl endet,
+    ist vor dem ersten Befehl zu Ende.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("## § Transport", 1)[1].split("## §", 1)[0]
+
+    assert "### Ohne Bibliothek" in section
+    for piece in ("auth_required", "access_token", "auth_ok", "auth_invalid"):
+        assert piece in section, f"{piece} fehlt im Handschlag"
+    assert "/api/websocket" in section
+    assert "keine `id`" in section, "dass `auth` ohne `id` faehrt, ist die Falle"

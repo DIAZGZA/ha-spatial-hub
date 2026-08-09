@@ -51,6 +51,40 @@ Das ist Home Assistants eigener Rahmen, nicht unserer. Wer eine
 Client-Bibliothek benutzt (`home-assistant-js-websocket` und die
 Entsprechungen), bekommt ihn geschenkt.
 
+### Ohne Bibliothek
+
+Wer eine eigene Seite baut, hat keine Bibliothek, die ihm den Rahmen
+schenkt — und muss den Handschlag selbst führen. Die Zeile oben nennt
+ihn, zeigt ihn aber nicht; jeder unabhängige Renderer hat ihn bisher
+erraten. Er ist kurz:
+
+```js
+// http://host:8123  →  ws://host:8123/api/websocket   (https → wss)
+const socket = new WebSocket(
+  base.replace(/^http/, "ws").replace(/\/$/, "") + "/api/websocket",
+);
+
+socket.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  if (message.type === "auth_required") {
+    socket.send(JSON.stringify({ type: "auth", access_token: token }));
+    return;                       // hier noch keine `id`
+  }
+  if (message.type === "auth_ok") start();          // ab jetzt mit `id`
+  if (message.type === "auth_invalid") fail(message.message);
+};
+```
+
+Zwei Punkte, an denen es sonst klemmt:
+
+- **`auth` trägt keine `id`.** Die Zählung beginnt erst nach `auth_ok`.
+- **Home Assistant spricht zuerst.** `auth_required` kommt ungefragt;
+  wer beim Öffnen sendet, sendet zu früh.
+
+Das ist Home Assistants Protokoll, nicht unseres — der Hub ist an dieser
+Stelle gar nicht beteiligt. Es steht hier, weil ein Renderer ohne diesen
+Absatz nicht bis zum ersten Befehl kommt.
+
 ### Fehlercodes
 
 Ein Renderer MUSS auf diese Codes unterschiedlich reagieren können. Sie

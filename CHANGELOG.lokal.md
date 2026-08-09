@@ -1687,3 +1687,33 @@ Tests: `hidden` als Quittung, die Quittung verrät nichts, jedes Gerät steht
 irgendwo).
 
 **Geprüft** 389 Node-Tests, 360 Python-Tests grün (vorher 357).
+
+---
+
+## Runde 4 — der Vertrag endete vor dem ersten Befehl
+
+Vierter Durchgang, gleicher Aufbau. **Kein neuer inhaltlicher Fehler mehr:**
+`node.provider_id` direkt, kein Abschneiden bei 0…1, kein Filtern gegen
+`hidden`, nur die zwei erlaubten Befehle, Kennungen unzerlegt. Die sechs
+„Widersprüche" in seinen Notizen sind durchweg Stellen, die er als *gut
+dokumentiert* abhakt — er zitiert die Reparaturen der Runden 2 und 3.
+
+**Ein neues Loch, und es ist das älteste.** § Transport nannte den
+Handschlag in einer Zeile (`auth_required → auth → auth_ok`) und verwies für
+alles Weitere auf `home-assistant-js-websocket`. Wer eine eigenständige Seite
+baut, hat keine Bibliothek. **Jeder** unabhängige Renderer bisher — ChatGPT,
+Haiku dreimal, Sonnet — hat den Handschlag erfunden; richtig, aber geraten,
+und dieser hat es zum ersten Mal ausdrücklich gemeldet. Ein Vertrag, der vor
+dem ersten Befehl aufhört, hört vor dem ersten Befehl auf.
+
+Neuer Unterabschnitt **„Ohne Bibliothek"** mit den echten Nachrichten, der
+`ws://`-Ableitung aus der `http://`-Adresse und den zwei Stellen, an denen es
+sonst klemmt: `auth` trägt **keine** `id`, und Home Assistant spricht zuerst.
+
+**Beobachtet, nicht behoben** Seine Etagenknöpfe zeigen nur den ausgewählten
+beschriftet (weiß auf weiß), und der Grundriss sitzt in der oberen linken
+Ecke statt den Platz zu nutzen. Beides Darstellungsfehler *seines* Renderers.
+
+**Geändert** `docs/RENDERER.md` (§ Transport), `tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 361 Python-Tests grün (vorher 360).
