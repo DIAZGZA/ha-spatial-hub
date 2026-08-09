@@ -1753,3 +1753,38 @@ kein Abschneiden von Koordinaten, sondern eine Mindest-Strichstärke.
 `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 362 Python-Tests grün (vorher 361).
+
+---
+
+## Runde 6 — eine Warnung, die den Weg ins Stylesheet nicht überlebt
+
+Sechster Durchgang. Alles Inhaltliche sauber — der statische Prüfer meldet
+zum ersten Mal alle sieben Punkte grün. Und dann dasselbe Bild wie in Runde 5:
+ein schwarzer Klumpen über dem Grundriss.
+
+**Er hatte die Warnung gelesen.** Sie steht wörtlich in seinen Notizen:
+„Gleichzeitig warnt es: `font-size: 13px` im SVG wird zur 13×-Einheit des
+Hauses." Zwei Bildschirmzeilen weiter, in seinem eigenen Stylesheet:
+`.room-label { font-size: 13px; }`.
+
+Das ist die eigentliche Erkenntnis dieser Runde. `px` im Stylesheet ist kein
+Wissensfehler, sondern ein **Reflex** — und gegen einen Reflex hilft kein
+Hinweis. Der Vertrag stellte bisher beide Wege als gleichwertig hin
+(„beides ist richtig"). Einer von beiden ist eine Falle, in die jeder tritt,
+der sie versucht.
+
+Der Abschnitt heißt jetzt **„Rechne in Pixel, nicht in Etagen-Einheiten"** und
+gibt die Umrechnung als Code statt als Rat. Der `viewBox`-Weg bleibt erlaubt,
+aber mit einer Prüfregel, die man ohne Nachdenken anwenden kann: *jede Zahl
+in einer CSS-Regel, die ein SVG-Element trifft, muss kleiner als 1 sein —
+steht dort eine zweistellige Zahl, ist es ein Fehler.*
+
+**Was das über die vorige Runde sagt** Die Reparatur aus Runde 5 war richtig
+beschrieben und trotzdem wirkungslos. Ein Vertrag wird nicht daran gemessen,
+ob er die Wahrheit sagt, sondern ob er sie an der Stelle sagt, an der jemand
+zur Tastatur greift.
+
+**Geändert** `docs/RENDERER.md` (§ Koordinaten neu gefasst),
+`tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 362 Python-Tests grün.

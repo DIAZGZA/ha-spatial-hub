@@ -568,7 +568,15 @@ def test_the_contract_warns_that_a_viewbox_measures_everything():
     text = (ROOT / "docs" / "RENDERER.md").read_text()
     section = text.split("## § Koordinaten", 1)[1].split("## §", 1)[0]
 
-    assert "### Wer in Etagen-Einheiten zeichnet" in section
+    assert "### Rechne in Pixel, nicht in Etagen-Einheiten" in section
     assert "font-size" in section, "die Falle wird nicht benannt"
     assert "viewBox" in section
     assert "stroke-width" in section, "sie betrifft nicht nur die Schrift"
+
+    # Und zwar als Empfehlung, nicht als Warnung: der zweite Renderer hat
+    # die Warnung gelesen, in seinen Notizen zitiert und den Fehler
+    # trotzdem gemacht. Gegen einen Reflex hilft nur ein anderer Weg.
+    recommendation = section.index("### Rechne in Pixel")
+    assert section.index("const px", recommendation) > recommendation, (
+        "der empfohlene Weg braucht die Umrechnung, nicht nur den Rat"
+    )

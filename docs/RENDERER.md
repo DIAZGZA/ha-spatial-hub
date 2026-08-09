@@ -250,29 +250,45 @@ Die Ausnahme ist Absicht: die Kontur eines Raumes soll ihre Form
 behalten, wenn er größer gezogen wird, und eine Tür soll dort bleiben,
 wo sie war.
 
-### Wer in Etagen-Einheiten zeichnet, muss alles darin messen
+### Rechne in Pixel, nicht in Etagen-Einheiten
 
-Ein Renderer, der die Koordinaten direkt als SVG-`viewBox` benutzt
-(`viewBox="-0.4 -0.4 1.8 1.8"` — naheliegend und richtig), hat damit
-festgelegt: **eine Einheit ist das ganze Haus.** Jede weitere Länge muss
-dann in diesen Einheiten stehen, nicht in Pixeln.
+Es ist verlockend, die Koordinaten direkt als `viewBox` zu nehmen —
+`viewBox="-0.4 -0.4 1.8 1.8"`, und schon zeichnet man mit den Zahlen aus
+dem Modell. **Tu das nicht.** Rechne einmal um und zeichne in Pixeln:
 
-Die Falle ist die Schrift. `font-size: 13px` im Stylesheet wird im SVG
-zu *dreizehn Einheiten* — dreizehnmal so hoch wie das Haus. Auf dem Bild
-bleiben ein paar riesige graue Kurven übrig, und es sieht nach einem
-kaputten Grundriss aus, obwohl der Grundriss stimmt.
-
-```css
-.raumname { font-size: 0.035px; }   /* nicht 13px */
+```js
+const scale = Math.min(breite, höhe) / (1 + 2 * margin);   // margin = floor.outdoor_margin
+const px = (p) => ({
+  x: (p.x + margin) * scale,
+  y: (p.y + margin) * scale,
+});
 ```
 
-Dasselbe gilt für `stroke-width`, Radien und Abstände. Wer das nicht
-will, zeichnet in Pixeln und rechnet die Koordinaten selbst um — beides
-ist richtig, **gemischt ist beides falsch**.
+Danach ist alles gewöhnliches Web: `font-size: 13px` ist dreizehn Pixel,
+`stroke-width: 1` ist ein Strich, ein Symbol mit `24` ist 24 Pixel groß.
 
-> Ein unabhängiger Renderer ist genau hier gescheitert: Rechtecke,
-> Linien und Symbole hatte er in Etagen-Einheiten, die Beschriftung kam
-> aus dem Stylesheet in `px`. Sie hat alles andere zugedeckt.
+Der `viewBox`-Weg ist **nicht falsch**, aber er stellt eine Falle auf,
+in die bisher jeder getreten ist, der sie versucht hat: er erklärt eine
+Einheit zum ganzen Haus, und damit muss *jede* Länge in diesen Einheiten
+stehen — auch die aus dem Stylesheet.
+
+```css
+/* im viewBox-Weg, wenn eine Einheit das Haus ist: */
+.raumname { font-size: 0.035px; }   /* dreizehn px wären 13 Häuser hoch */
+```
+
+> Zwei unabhängige Renderer sind hier gescheitert, der zweite **nachdem
+> er diese Warnung gelesen hatte** — er zitiert sie in seinen Notizen und
+> schrieb im Stylesheet trotzdem `font-size: 13px`. Ein Grundriss war
+> jedes Mal korrekt gezeichnet und jedes Mal von einem einzigen Raumnamen
+> vollständig zugedeckt. Deshalb steht hier jetzt eine Empfehlung und
+> nicht mehr nur eine Warnung: `px` im Stylesheet ist der Reflex, und
+> gegen einen Reflex hilft kein Hinweis, sondern nur ein anderer Weg.
+
+Wer trotzdem im `viewBox` zeichnet, prüft eine Sache: **jede Zahl in
+einer CSS-Regel, die ein SVG-Element trifft**, muss dann kleiner als 1
+sein — `font-size`, `stroke-width`, `r`, `dasharray`. Steht dort eine
+zweistellige Zahl, ist es ein Fehler.
 
 ### Jedes Gerät hat eine Position
 
