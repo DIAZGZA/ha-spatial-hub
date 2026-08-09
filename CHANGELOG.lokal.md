@@ -2110,3 +2110,47 @@ gefunden.** Ein anderer Anbieter ist keine Wiederholung.
 `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 382 Python-Tests grün (vorher 377).
+
+---
+
+## Kimi K2.6 — der beste Renderer aus dreizehn Läufen
+
+Über eine Stunde Arbeit, mehrfach von Serverlast unterbrochen. Das Ergebnis
+ist der erste Lauf, den man wirklich herzeigen kann — und trotzdem hat er
+zwei Löcher gefunden.
+
+**Was er zeichnet, hat vor ihm keiner geschafft:** Türschwenkbögen, dicke
+Außenwände und dünnere Innenwände, Fenster als echte Aussparung mit Scheibe,
+das L-förmige Wohnzimmer als L. Dazu Etagenwahl, Provider-Symbole,
+Kantenqualitäten, `floor.outline`, `plot` und `shapes`, Sichtbarkeit nach
+Provider statt nach Ebene. Alle sieben inhaltlichen Prüfpunkte grün; die zwei
+Meldungen des statischen Prüfers sind Fehlalarme (seine Klemmungen sind
+Parameter *entlang einer Wandkante*, keine Koordinaten, und `data-floor`
+setzt er zur Laufzeit).
+
+**Fund 1 — welche Wand außen liegt.** Der Vertrag verlangte „Außenwand am
+stärksten, Innenwände leiser" und nannte **kein Kriterium**. Kimi hat es sich
+selbst hergeleitet: Kante gegen Kante, Toleranz 1e-4. Richtig — aber geraten,
+und ohne die zweite Bedingung. Zwei Räume, die sich in einer *Ecke* berühren,
+teilen keine Wand; sie treffen sich in einem Punkt. Genau das steht seit
+jeher im Panel (`touching at a single corner is not a shared wall`) und stand
+in keinem Dokument.
+
+Neuer Abschnitt **§ Welche Wand außen liegt**: beide Bedingungen,
+Außenbereiche zählen nicht mit, und `unjoined` schlägt die Rechnung — die
+Entscheidung des Benutzers gilt, auch wenn die Geometrie widerspricht.
+
+**Fund 2 — `room_style` war nie definiert.** `outline` · `filled` · `none`
+standen als Aufzählung da und nirgends, was sie zeichnen. Kimi hat geraten
+und plausibel geraten. Jetzt als Tabelle, samt der Begründung für `none`: Es
+gibt Pläne, auf denen nur Geräte und Verbindungen zählen.
+
+**Was er sonst meldet** ist überwiegend Sorgfalt, nicht Mangel — die
+Metapher „Fenster" für den Bildausschnitt im selben Kapitel wie echte
+Fenster, der scheinbare Widerspruch „ein Garten ist keine Etage", die
+Spannung zwischen „tu das nicht" und „nicht falsch" beim `viewBox`-Weg. Alle
+drei sind Formulierungen, keine Fehler; er sagt das auch selbst.
+
+**Geändert** `docs/RENDERER.md`, `tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 384 Python-Tests grün (vorher 382).

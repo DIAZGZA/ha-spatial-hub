@@ -870,3 +870,33 @@ def test_the_contract_names_the_fields_the_hub_adds_to_an_area():
                for area in areas if area.get("outdoor")), (
         "outdoor sagt dasselbe wie kind -- sonst stimmt der Text nicht mehr"
     )
+
+
+def test_the_contract_says_which_wall_is_an_outside_wall():
+    """"Aussenwand am staerksten" ohne zu sagen, welche das ist.
+
+    Ein unabhaengiger Renderer hat das Kriterium selbst hergeleitet --
+    richtig, aber geraten, und ohne die zweite Bedingung: Zwei Raeume,
+    die sich in einer Ecke beruehren, teilen keine Wand. Genau daran
+    haengt im Panel dieselbe Unterscheidung.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("### Welche Wand außen liegt", 1)[1].split("### ", 1)[0]
+
+    assert "mit der Wand eines anderen Raums" in section
+    assert "nebeneinander her" in section, "die Ecke ist die halbe Regel"
+    assert "unjoined" in section
+    assert '`kind: "outdoor"` zählen dabei nicht' in section
+
+    geometry = (ROOT / "custom_components" / "spatial_hub" / "www"
+                / "panel-geometry.js").read_text()
+    assert "touching at a single corner is not a shared wall" in geometry
+
+
+def test_the_contract_says_what_room_style_draws():
+    """Drei Werte, aufgezaehlt und nie erklaert."""
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("### Was `room_style` bedeutet", 1)[1].split("### ", 1)[0]
+    for value in ("`filled`", "`outline`", "`none`"):
+        assert value in section
+    assert "unsichtbar; Geräte bleiben" in section

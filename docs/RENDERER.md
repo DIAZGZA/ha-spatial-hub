@@ -581,6 +581,43 @@ Angel und einen Schwenkbogen, ein Fenster hat eine Brüstung. Getrennt zu
 speichern erspart jeder Stelle im Bild die Frage, was das Ding gerade
 ist.
 
+### Welche Wand außen liegt
+
+Der Vertrag verlangte „Außenwand am stärksten, Innenwände leiser" und
+nannte kein Kriterium. Ein unabhängiger Renderer hat es sich selbst
+hergeleitet und richtig hergeleitet — aber raten musste er:
+
+**Eine Wand ist innen, wenn sie mit der Wand eines anderen Raums
+zusammenfällt.** Sonst ist sie außen. Zwei Bedingungen, und die zweite
+wird gern vergessen:
+
+1. Die beiden Kanten liegen aufeinander (mit Toleranz — gezeichnete
+   Grundrisse treffen sich selten auf die dritte Nachkommastelle).
+2. Sie laufen ein Stück **nebeneinander her**. Zwei Räume, die sich in
+   einer Ecke berühren, teilen keine Wand; sie treffen sich in einem
+   Punkt.
+
+Bereiche mit `kind: "outdoor"` zählen dabei nicht mit. Eine Terrasse, die
+an der Hauswand liegt, macht diese Wand nicht zur Innenwand.
+
+> Trägt ein Bereich eine Liste `unjoined`, hat der Benutzer die
+> Verbindung zu den dort genannten Räumen ausdrücklich getrennt. Dann
+> gilt die Wand als außen, obwohl die Geometrie etwas anderes sagt — die
+> Entscheidung des Benutzers schlägt die Rechnung.
+
+### Was `room_style` bedeutet
+
+Drei Werte, die bisher nur aufgezählt waren:
+
+| Wert | Was gezeichnet wird |
+|---|---|
+| `filled` | Fläche gefüllt, Wände darüber |
+| `outline` | nur die Wände, keine Füllung |
+| `none` | weder noch — der Raum ist da, aber unsichtbar; Geräte bleiben |
+
+`none` ist kein Versehen: Es gibt Pläne, auf denen nur die Geräte und
+ihre Verbindungen zählen und der Grundriss stört.
+
 ### Was ein Renderer daraus macht, ist seine Sache
 
 Der Hub speichert diese Felder und **liest sie nie**. Ob eine Tür ein
