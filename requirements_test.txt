@@ -9,6 +9,11 @@
 # damit geprueft, und ein Stub hiesse, dass sie nie vom echten Validator
 # gesehen werden -- also von genau dem, an dem sich zeigt, ob sie stimmen.
 #
+# jsonschema ist die zweite, aus demselben Grund: sdk/schema/ ist eine
+# Zusage an fremde Entwickler, und eine Zusage, die nur von unserem
+# eigenen Parser gelesen wird, ist keine. Fehlt das Paket, ueberspringt
+# tests/test_schema.py sich selbst statt rot zu werden.
+#
 #     pip install -r requirements_test.txt
 #     pytest
 #
@@ -18,3 +23,4 @@ pytest
 pytest-asyncio
 voluptuous
 pyyaml
+jsonschema

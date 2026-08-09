@@ -14,6 +14,11 @@ Spezifikation sich widersprechen, ist eines von beiden ein Fehler, und ein
 Test in [`tests/test_specification.py`](../tests/test_specification.py) hält
 die Vokabulare beider Seiten zusammen.
 
+> **Lieber maschinenlesbar?** [`sdk/schema/`](../sdk/schema/) enthält
+> JSON-Schema für beide Seiten und TypeScript-Typen für Renderer. Es ist
+> eine Abschrift dieses Dokuments und keine zweite Quelle: Wo beide sich
+> widersprechen, gilt das hier, und das Schema ist falsch abgeschrieben.
+
 Es ist bewusst kein README. Ein README beschreibt eine Implementierung;
 das hier beschreibt ein Format, das mehrere Implementierungen erfüllen
 können — der eingebaute Renderer ist nur die erste.

@@ -12,6 +12,11 @@ Es ist das Gegenstück zur Spezifikation: dort steht, was ein *Provider*
 liefert und was der Hub daraus macht. Hier steht, was am anderen Ende
 herauskommt.
 
+Die Felder, um die es geht, gibt es auch als Typen:
+[`sdk/schema/spatial-hub.d.ts`](../sdk/schema/spatial-hub.d.ts) und
+[`model.schema.json`](../sdk/schema/model.schema.json). Sie sagen, *welche*
+Felder es gibt — was sie bedeuten, steht nur hier.
+
 > **Warum es das gibt.** Ein externer Entwickler hat versucht, aus dem
 > öffentlichen Vertrag heraus einen Renderer zu bauen — ohne eine Zeile
 > des mitgelieferten zu übernehmen. Es ging. Aber an sechs Stellen musste

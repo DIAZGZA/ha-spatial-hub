@@ -117,6 +117,11 @@ stranger's code — so they cannot quietly rot.
 [Provider API reference](../docs/PROVIDER_API.md) — nodes, edges, states,
 actions, history, custom icons, capabilities, diagnostics.
 
+[`schema/`](schema/) — JSON Schema for what you return and for what the
+hub delivers, plus TypeScript types if you are writing a renderer. Useful
+before the first run; the hub's warnings tell you the same things after
+it.
+
 ## If you would rather not
 
 That is a completely reasonable answer, and it costs your users nothing:

@@ -2189,3 +2189,53 @@ speichert, dass er die Sichtbarkeit am Provider aufhängt und nicht am
 `layer_id`, und dass seine README ihre eigenen Lücken nennt. Bild aus
 `tools/preview_renderer.mjs`, echt, in `docs/images/kimi_renderer.png`.
 395 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## 3e96a71 — Schema und Typen, weil vier Leute unabhängig danach gefragt haben
+
+**Anlass:** Ein Wunsch ist ein Wunsch. Vier voneinander unabhängige
+externe Entwickler, die denselben Satz sagen, sind ein Mangel. ChatGPT,
+DeepSeek, Gemini und Kimi haben alle nach maschinenlesbaren Typen
+gefragt — der eine, um sein Modell zu prüfen, der andere, um seinen
+Renderer zu tippen.
+
+**Was dazukam:** `sdk/schema/` mit drei Dateien.
+
+`model.schema.json` beschreibt, was der Hub liefert. `provider.schema.json`
+beschreibt, was eine Integration zurückgeben darf — und das ist bewusst
+ein **zweites** Schema, kein Zweig im ersten: Auf der Provider-Seite gibt
+es keine Präfixe, kein `provider_id`, keine `entities` und keine
+aufgelösten Positionen. Ein Schema für beide Seiten wäre für keine
+richtig. Es kodiert außerdem die beiden Fehler, die fremde Provider
+tatsächlich gemacht haben: eine nackte Liste hält nur Knoten (`return
+nodes + edges` fällt durch), und ein Provider kann kein `provider_id`
+behaupten.
+
+`spatial-hub.d.ts` sind dieselben Typen für Renderer — ohne Build, ohne
+Abhängigkeit, eine Datei danebenlegen.
+
+**Was ausdrücklich nicht darin steht:** die Bedeutung. Dass `position`
+die Mitte eines Kastens ist und nicht seine Ecke, dass Kante `i` von
+Ecke `i` zu Ecke `i+1` läuft, dass ein Renderer, der auf `0…1` klemmt,
+den Garten abschneidet — nichts davon ist ein Typ. Widersprechen sich
+Prosa und Schema, gilt die Prosa. Das steht in der README daneben, damit
+niemand das Schema für die Abkürzung um den Vertrag herum hält.
+
+**Prüfung:** `tests/test_schema.py`, 27 Tests in drei Richtungen. Das
+Demo-Haus — durch den echten Hub gebaut, mit drei Etagen,
+Außenbereichen, L-förmigem Zimmer, Türen, Fenstern, geankerten Knoten
+und zwei Symbolsätzen — validiert gegen das Modell-Schema. Jeder
+Feldname aus den Tabellen von `SPECIFICATION.md` muss im Schema
+existieren. Und die TypeScript-Interfaces tragen Feld für Feld dasselbe
+wie die JSON-Definitionen, in beide Richtungen.
+
+Die zweite Richtung ist die wichtigste: Sie ist der Grund, warum diese
+Dateien nicht das übliche Schicksal generierter Typen haben. Wer ein
+Feld dokumentiert und das Schema vergisst, wird rot.
+
+`jsonschema` steht jetzt in `requirements_test.txt`, aus demselben Grund
+wie `voluptuous`: Eine Zusage, die nur der eigene Parser liest, ist
+keine. Fehlt das Paket, überspringt sich der Test statt rot zu werden.
+
+423 Python-Tests, 389 Node-Tests, alle grün.

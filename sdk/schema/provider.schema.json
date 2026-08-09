@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chance-konstruktion/ha-spatial-hub/sdk/schema/provider.schema.json",
+  "title": "Spatial Hub Provider Data",
+  "description": "Was die `data`-Funktion einer Integration zurueckgeben darf. Das ist die ANDERE Seite von model.schema.json: hier stehen Kennungen OHNE Praefix, es gibt kein provider_id, und der Hub ergaenzt alles Uebrige. Prosa in docs/SPECIFICATION.md und docs/PROVIDER_API.md.",
+
+  "oneOf": [
+    {
+      "$ref": "#/$defs/BareList",
+      "title": "Nur Knoten"
+    },
+    {
+      "$ref": "#/$defs/Envelope",
+      "title": "Knoten und Kanten"
+    }
+  ],
+
+  "$defs": {
+
+    "BareList": {
+      "type": "array",
+      "description": "Eine nackte Liste haelt KNOTEN, sonst nichts. `return nodes + edges` ist der Fehler, um den es geht -- der Hub sieht dann Kanten, wo er Geraete erwartet, verwirft sie und sagt es in den Warnungen.",
+      "items": { "$ref": "#/$defs/NodeOrEntityId" }
+    },
+
+    "Envelope": {
+      "type": "object",
+      "description": "Sobald es Kanten gibt, brauchen sie ihre eigene Tuer.",
+      "additionalProperties": false,
+      "properties": {
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/NodeOrEntityId" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/Edge" } }
+      }
+    },
+
+    "NodeOrEntityId": {
+      "description": "Eine nackte Entity-ID ist ein vollstaendiger Node. \"light.kitchen\" ist gleichwertig zu {\"id\": \"light.kitchen\", \"entity_id\": \"light.kitchen\"}; Name, Bereich, Etage, Icon, Geraet und Zustand kommen aus Home Assistant.",
+      "anyOf": [
+        { "type": "string", "pattern": "^[a-z_]+\\.[A-Za-z0-9_]+$" },
+        { "$ref": "#/$defs/Node" }
+      ]
+    },
+
+    "Position": {
+      "type": "object",
+      "description": "Normalisierte Etagen-Koordinaten. Ein Provider SOLL keine Position angeben, wenn er sie nicht wirklich weiss -- der Hub setzt den Node dann in die Mitte seines Bereichs.",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" }
+      }
+    },
+
+    "Anchor": {
+      "type": "object",
+      "description": "Naehe statt Ort. Nur wirksam, wenn der Node KEINE eigene position hat.",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Ein EIGENER Node dieses Providers, ohne Praefix. Fremde Nodes koennen beim naechsten Refresh verschwunden sein."
+        },
+        "weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Relativ und einheitenlos; groesser heisst naeher. RSSI, LQI, Linkrate -- alles erlaubt, solange groesser naeher heisst."
+        }
+      }
+    },
+
+    "Action": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "description": "Der Hub fuehrt nichts aus. Er reicht diese id an dich zurueck." },
+        "label": { "type": "string" },
+        "icon": { "type": "string" },
+        "confirm": { "type": "boolean" }
+      }
+    },
+
+    "Node": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Eindeutig BEI DIR, ohne Praefix. Der Hub stellt `deine_domain:` voran."
+        },
+        "label": { "type": "string", "description": "Leer heisst: aus Home Assistant." },
+        "area_id": { "type": ["string", "null"] },
+        "floor_id": { "type": ["string", "null"] },
+        "position": { "anyOf": [{ "$ref": "#/$defs/Position" }, { "type": "null" }] },
+        "state": { "type": "string" },
+        "icon": { "type": "string" },
+        "color": { "type": "string" },
+        "entity_id": { "type": ["string", "null"] },
+        "device_id": { "type": ["string", "null"], "description": "Der Hub fuellt es aus der Registry, wenn du es weglaesst." },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/Action" } },
+        "anchors": { "type": "array", "items": { "$ref": "#/$defs/Anchor" } },
+        "layer_id": { "type": "string", "description": "Eine deiner eigenen Ebenen. Leer heisst die Standardebene." },
+        "metadata": { "type": "object", "description": "Frei; landet im Popup." }
+      },
+      "not": {
+        "anyOf": [
+          { "required": ["provider_id"] },
+          { "required": ["source"] },
+          { "required": ["target"] }
+        ]
+      }
+    },
+
+    "Edge": {
+      "type": "object",
+      "required": ["source", "target"],
+      "properties": {
+        "id": { "type": "string" },
+        "source": { "type": "string", "description": "Deine eigene Node-ID, OHNE Praefix." },
+        "target": { "type": "string", "description": "Deine eigene Node-ID, OHNE Praefix." },
+        "label": { "type": "string" },
+        "value": { "type": ["number", "null"] },
+        "quality": { "type": "string", "enum": ["good", "fair", "poor", "unknown"] },
+        "color": { "type": "string" },
+        "width": { "type": "number" },
+        "directed": { "type": "boolean" },
+        "dashed": { "type": "boolean" },
+        "animated": { "type": "boolean" },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/Action" } },
+        "layer_id": { "type": "string" },
+        "metadata": { "type": "object" }
+      },
+      "not": { "required": ["provider_id"] }
+    }
+  }
+}
