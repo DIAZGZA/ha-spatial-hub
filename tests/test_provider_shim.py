@@ -16,7 +16,8 @@ from custom_components.spatial_hub.storage import LayoutStore
 
 from conftest import FakeArea, FakeEntity
 
-_SHIM = Path(__file__).resolve().parents[1] / "sdk" / "spatial_hub_provider.py"
+ROOT = Path(__file__).resolve().parents[1]
+_SHIM = ROOT / "sdk" / "spatial_hub_provider.py"
 _spec = importlib.util.spec_from_file_location("spatial_hub_provider", _SHIM)
 shim = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(shim)
@@ -301,3 +302,65 @@ def test_the_flat_form_wins_a_collision():
 
     result = node("a", metadata={"rssi": -61}, rssi=-42)
     assert result["metadata"] == {"rssi": -42}
+
+
+def test_the_shim_carries_every_capability_the_specification_names():
+    """Sechs statt sieben, und die siebte war nirgends zu sehen.
+
+    Ein unabhaengiger Provider hat die Liste im Shim gezaehlt, sie gegen
+    die Spezifikation gehalten und `animation` vermisst. Er hatte recht:
+    der Hub kennt die Faehigkeit, der Shim nannte sie nicht, und wer nur
+    den Shim liest, haelt sechs fuer vollstaendig.
+    """
+    import re
+
+    from sdk.spatial_hub_provider import SpatialHubProvider
+
+    text = (ROOT / "docs" / "SPECIFICATION.md").read_text()
+    line = next(one for one in text.splitlines() if "`custom_icons`" in one
+                or ("`nodes` ·" in one))
+    named = set(re.findall(r"`(\w+)`", line + text.split("## Capabilities", 1)[1]
+                           .split("## ", 1)[0]))
+
+    provider = SpatialHubProvider(None, "acme", "Acme", data=lambda: [])
+    offered = set(provider._registration["capabilities"])
+
+    for capability in ("nodes", "edges", "history", "animation", "popup",
+                       "actions", "custom_icons"):
+        assert capability in named, f"{capability} fehlt in der Spezifikation"
+        assert capability in offered, f"{capability} fehlt im Shim"
+
+
+def test_the_specification_imports_areakind_from_where_a_provider_has_it():
+    """Ein Provider hat keine `const.py` -- er hat seine Kopie.
+
+    Die Zeile `from .const import AreaKind` ist im Hub richtig und in
+    einer fremden Integration eine Sackgasse. Ein unabhaengiger Provider
+    hat danach gesucht und nichts gefunden.
+    """
+    text = (ROOT / "docs" / "SPECIFICATION.md").read_text()
+    block = text.split("MÜSSEN gegen Konstanten vergleichen", 1)[1][:600]
+    assert "from .spatial_hub_provider import AreaKind" in block
+    assert "im Hub selbst" in block
+
+
+def test_zero_is_a_measurement_not_a_missing_value():
+    """`if value` hat die Null mitgenommen.
+
+    Ein unabhaengiger Provider hat einen gestoerten Bewaesserungskreis
+    mit `value=0.0` gemeldet -- null Liter pro Minute, die praezise
+    Aussage ueber genau diesen Kreis -- und sie kam nie an. Er hat es
+    selbst im Shim gefunden und aufgeschrieben, obwohl sein Code lief.
+    """
+    from sdk.spatial_hub_provider import edge, node
+
+    broken = edge("valve", "zone-3", value=0.0, width=0.0)
+    assert broken["value"] == 0.0
+    assert broken["width"] == 0.0
+
+    # Und was wirklich nicht gesagt wurde, steht weiterhin nicht da.
+    quiet = edge("a", "b")
+    assert "value" not in quiet and "label" not in quiet
+
+    plain = node("a")
+    assert set(plain) == {"id"}, "ein Knoten ohne Angaben bleibt nackt"

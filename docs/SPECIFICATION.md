@@ -154,9 +154,18 @@ Eine Scheibe des Grundrisses, einzeln schaltbar.
 | `visible` | bool | Nutzerentscheidung, wird gespeichert |
 | `provider_id` | string | Eigentümer; vom Hub gesetzt |
 
-Ein Provider ohne eigenen Layer bekommt einen. Nodes tragen keinen Layer,
-sie gehören ihrem Provider: Ein Provider verschwindet vom Plan, wenn **alle**
-seine Layer unsichtbar sind — nie halb, nie geraten.
+Ein Provider ohne eigenen Layer bekommt einen.
+
+Ein Node **trägt** einen `layer_id` — er sagt, zu welcher Gruppe innerhalb
+seines Providers er gehört. Über seine Sichtbarkeit entscheidet er nicht:
+Ein Provider verschwindet vom Plan, wenn **alle** seine Layer unsichtbar
+sind — nie halb, nie geraten. Zugehörigkeit und Sichtbarkeit sind zwei
+Fragen, und nur die erste beantwortet der `layer_id`.
+
+> Hier stand „Nodes tragen keinen Layer", und das war im selben Dokument
+> falsch: § Node führt das Feld auf, und der Hub setzt es. Gemeint war der
+> zweite Satz. Zwei unabhängige Entwickler haben den Widerspruch gemeldet,
+> und einer hat vorher die Sichtbarkeitsregel falsch gebaut.
 
 ## § Position
 
@@ -589,11 +598,18 @@ Eine Etage, die dadurch leer wird, verschwindet mit ihnen.
 Implementierungen MÜSSEN gegen Konstanten vergleichen, nicht gegen Literale:
 
 ```python
-from .const import AreaKind
+from .spatial_hub_provider import AreaKind   # als Provider: aus deiner Kopie
+from .const import AreaKind                  # im Hub selbst
 
 if area["kind"] is AreaKind.OUTDOOR:      # richtig
 if area["kind"] == "outside":             # der Fehler, um den es geht
 ```
+
+> Hier stand nur die zweite Zeile, und ein unabhängiger Provider hat
+> vergeblich nach einer `const.py` gesucht, die es in seiner Integration
+> gar nicht gibt. Er hat recht gehabt: Ein Provider importiert **nichts**
+> aus dem Hub — das ist der ganze Sinn der Kopie. Sein `AreaKind` steht
+> in der Datei, die er kopiert hat.
 
 Der Hub rät die Art aus dem Bereichsnamen (deutsch und englisch,
 umlautunempfindlich). Die Vermutung ist billig, falsch zu sein: Ein Klick im

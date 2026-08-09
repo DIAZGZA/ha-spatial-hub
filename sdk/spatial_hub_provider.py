@@ -290,7 +290,8 @@ def node(
         "color": color,
         "position": position,
     }
-    result.update({key: value for key, value in optional.items() if value})
+    result.update({key: value for key, value in optional.items()
+                   if value not in (None, "")})
     if actions:
         result["actions"] = list(actions)
     if anchors:
@@ -361,7 +362,15 @@ def edge(
         "color": color,
         "width": width,
     }
-    result.update({key: value for key, value in optional.items() if value})
+    # Nur `None` und der Leerstring gelten als "nicht gesagt".
+    #
+    # Vorher stand hier `if value`, und damit fiel die Null mit heraus.
+    # Ein unabhaengiger Provider hat einen gestoerten Bewaesserungskreis
+    # mit `value=0.0` gemeldet -- null Liter pro Minute, die praezise
+    # Aussage ueber genau diesen Kreis -- und sie kam nie an. Eine Null
+    # ist ein Messwert, kein fehlender Wert.
+    result.update({key: value for key, value in optional.items()
+                   if value not in (None, "")})
     result.update({"directed": directed, "dashed": dashed, "animated": animated})
     # Wie bei :func:`node`: ein ausdrueckliches `metadata=` wird ausgepackt.
     extra = dict(metadata.pop("metadata", None) or {})
@@ -434,6 +443,15 @@ class SpatialHubProvider:
                 "history": history is not None,
                 "actions": action is not None,
                 "custom_icons": bool(icon_set),
+                # Die siebte, und die einzige, die sich aus nichts ableiten
+                # laesst: ob deine Kanten sich bewegen sollen, weiss nur
+                # dein Kabel. Sie stand hier lange gar nicht, obwohl die
+                # Spezifikation sie auffuehrt -- ein unabhaengiger Provider
+                # hat die Liste gezaehlt, sechs gefunden und gefragt, wo
+                # die siebte geblieben ist. Sie steht jetzt da, damit die
+                # Liste vollstaendig ist und `animation=True` als
+                # Ueberschreibung sichtbar wird.
+                "animation": False,
                 **(capabilities or {}),
             },
             "layers": layers or [],

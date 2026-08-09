@@ -824,3 +824,49 @@ def test_the_specification_points_renderers_at_the_right_page():
     row = next(line for line in text.splitlines()
                if line.startswith("| `source`, `target` |"))
     assert "RENDERER.md § Kennungen" in row
+
+
+def test_a_node_does_carry_a_layer_it_just_does_not_decide_with_it():
+    """Ein Dokument, das sich selbst widerspricht, gewinnt keinen Streit.
+
+    § Node fuehrt `layer_id` auf, der Hub setzt es -- und § Layer sagte
+    "Nodes tragen keinen Layer". Gemeint war die Sichtbarkeit, nicht die
+    Zugehoerigkeit. Zwei unabhaengige Entwickler haben es gemeldet, einer
+    hatte vorher die Sichtbarkeitsregel falsch gebaut.
+    """
+    from custom_components.spatial_hub.models import Node
+
+    text = (ROOT / "docs" / "SPECIFICATION.md").read_text()
+    assert "Nodes tragen keinen Layer" not in text.split("> Hier stand", 1)[0]
+    assert "Zugehörigkeit und Sichtbarkeit sind zwei" in text
+
+    assert "layer_id" in Node(id="a").as_dict(), "das Feld gibt es wirklich"
+
+
+def test_the_contract_names_the_fields_the_hub_adds_to_an_area():
+    """Drei Felder, die im Modell stehen und in keiner Tabelle.
+
+    `outdoor`, `surface` und `auto` legt der Hub beim Zusammenbauen dazu.
+    Drei unabhaengige Entwickler haben sie als "unbekannte Felder"
+    gemeldet, und einer hat deshalb nach der falschen Stelle gesucht, um
+    zu erfahren, welcher Bereich draussen liegt. Ein Feld, das dasteht
+    und nirgends erklaert wird, kostet jeden Leser dieselbe Minute.
+    """
+    import json
+    import subprocess
+
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("### Drei Felder an Bereichen", 1)[1].split("### ", 1)[0]
+    for field in ("`outdoor`", "`surface`", "`auto`"):
+        assert field in section
+
+    raw = subprocess.run(
+        ["python3", str(ROOT / "tools" / "demo_house.py")],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    areas = json.loads(raw)["areas"]
+    assert any(area.get("outdoor") for area in areas), "sonst beschreibt der Text nichts"
+    assert all(area.get("kind") == "outdoor"
+               for area in areas if area.get("outdoor")), (
+        "outdoor sagt dasselbe wie kind -- sonst stimmt der Text nicht mehr"
+    )

@@ -187,6 +187,22 @@ werden müsste.
 | `hidden` | **nein** | Was der Benutzer ausgeblendet hat — siehe unten, es ist kein Filter |
 | `custom_layers`, `custom_layers_are_default` | **nein** | Editor-Sache, siehe unten |
 
+### Drei Felder an Bereichen, die keiner Tabelle entstammen
+
+Der Hub legt sie beim Zusammenbauen dazu. Sie stehen im Modell, in keiner
+Spezifikationstabelle, und drei unabhängige Entwickler haben sie als
+„unbekannte Felder" gemeldet — einer hat deshalb an der falschen Stelle
+nachgesehen, welcher Bereich draußen liegt.
+
+| Feld | Was es sagt |
+|---|---|
+| `outdoor` | `true` an jedem Bereich mit `kind == "outdoor"`. **Dasselbe zweimal**, aus Bequemlichkeit für die Hausansicht. Frag nach `kind`, nicht danach. |
+| `surface` | Was draußen unter den Füßen liegt: `lawn`, `paved`, `water`. Aus dem Namen geraten, vom Benutzer überschreibbar. Drinnen bedeutungslos. |
+| `auto` | `false`, sobald jemand diesen Bereich selbst verschoben hat. Bei Geräten heißt dasselbe Feld `metadata.auto_position`. |
+
+Keins davon musst du zeichnen. Sie stehen hier, damit niemand mehr rät,
+ob sie etwas bedeuten, das er übersieht.
+
 ### `hidden` ist eine Quittung, keine Aufgabe
 
 Der Name führt in die Irre, und deshalb steht es hier ausdrücklich:

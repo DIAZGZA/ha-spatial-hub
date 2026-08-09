@@ -2043,3 +2043,70 @@ Bild bekommen hat.
 `tests/test_provider_shim.py`.
 
 **Geprüft** 389 Node-Tests, 377 Python-Tests grün (vorher 375).
+
+---
+
+## Vier fremde Modelle an einem Tag — DeepSeek, Gemini (Flash und Pro), Kimi
+
+Der erste Durchgang, in dem der Vertrag nicht gegen ein Modell geprüft wurde,
+sondern gegen vier. Fünf Ergebnisse: drei Provider, drei Renderer.
+
+### Was durchlief
+
+| | Provider | Renderer |
+|---|---|---|
+| DeepSeek | 9 Knoten, 5 Kanten, sauber | stürzt ab (`el is not defined`, eigener Scope-Fehler) |
+| Gemini 3.1 Pro | 9 Knoten, 5 Kanten, sauber | zeichnet, ein Symbol sprengt das Bild |
+| Gemini 3.6 Flash | — | **zeichnet Türen und Fenster** |
+| Kimi K2.6 | 9 Knoten, 5 Kanten, sauber | — |
+
+**Alle drei Provider liefen fehlerfrei durch den echten Registry-Code.** Gemini
+zitiert die Runde-8-Reparatur wörtlich im Kommentar („Sobald Edges existieren,
+MUSS ein Dict zurückgegeben werden"). Geminis Flash-Renderer ist der erste von
+zwölf Läufen, der Türen und Fenster wirklich ins Bild bringt — der Abschnitt
+aus Runde 9 wirkt. Und er hat die Schrift in Etagen-Einheiten bemessen
+(`font-size: 0.022px`), also auch die Falle aus Runde 6 vermieden.
+
+### Fünf neue Funde
+
+**1 — Die Null verschwand.** Kimi hat den Shim *gelesen*, nicht nur benutzt:
+`result.update({... if value})` streicht `value=0.0`. Sein gestörter
+Bewässerungskreis meldete null Liter pro Minute — die präziseste Aussage über
+genau diesen Kreis — und sie kam nie an. Jetzt gilt nur noch `None` und der
+Leerstring als „nicht gesagt". Sein Code lief trotzdem; er hat es gemeldet,
+weil er nachgesehen hat.
+
+**2 — Die siebte Fähigkeit.** `animation` steht in der Spezifikation und stand
+im Shim nicht. **Kimi und Gemini haben das unabhängig voneinander gemeldet** —
+zwei Modelle, dieselbe Stelle, also ein Vertragsfehler und keine Marotte.
+
+**3 — Eine Schachtel zu viel.** DeepSeek schreibt `node(..., metadata={...})`
+statt flacher Schlüsselwörter; der Block landete in `metadata.metadata`.
+`node()` und `edge()` packen ein ausdrückliches `metadata=` jetzt aus.
+
+**4 — `from .const import AreaKind`.** Die Spezifikation verlangt den Vergleich
+gegen Konstanten und zeigte einen Import, den es in einer fremden Integration
+nicht gibt. Gemini hat vergeblich nach der `const.py` gesucht. Ein Provider
+importiert **nichts** aus dem Hub — das ist der Sinn der Kopie.
+
+**5 — „Nodes tragen keinen Layer".** Ein Selbstwiderspruch im selben Dokument:
+§ Node führt `layer_id` auf, der Hub setzt es, und § Layer bestritt seine
+Existenz. Gemeint war die Sichtbarkeit. Zwei unabhängige Entwickler haben es
+gemeldet, einer hatte vorher die Regel falsch gebaut.
+
+**Dazu** drei Felder an Bereichen, die im Modell stehen und in keiner Tabelle:
+`outdoor` (dasselbe wie `kind`, aus Bequemlichkeit), `surface`, `auto`. Drei
+Entwickler haben sie als „unbekannte Felder" gemeldet.
+
+### Was das über das Verfahren sagt
+
+Haiku hat in zwei Provider-Runden flache Schlüsselwörter benutzt und wäre über
+Fund 3 nie gestolpert. Er hat den Shim benutzt und nicht gelesen, also Fund 1
+nie gesehen. **Zwanzig weitere Haiku-Runden hätten diese beiden nicht
+gefunden.** Ein anderer Anbieter ist keine Wiederholung.
+
+**Geändert** `sdk/spatial_hub_provider.py` (+ beide Beispielkopien),
+`docs/SPECIFICATION.md`, `docs/RENDERER.md`, `tests/test_provider_shim.py`,
+`tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 382 Python-Tests grün (vorher 377).
