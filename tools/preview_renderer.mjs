@@ -19,11 +19,24 @@ import { chromium } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const [page_path, model_path, out, floor, log] = process.argv.slice(2);
+const flags = process.argv.slice(2).filter((one) => one.startsWith("--"));
+const [page_path, model_path, out, floor, log] =
+  process.argv.slice(2).filter((one) => !one.startsWith("--"));
 if (!page_path || !model_path || !out) {
-  console.error("usage: preview_renderer.mjs <index.html> <model.json> <out.png>");
+  console.error(
+    "usage: preview_renderer.mjs <index.html> <model.json> <out.png> [etage] [protokoll] [--drag]",
+  );
   process.exit(2);
 }
+
+// `--drag` zieht ein Geraet ueber den Plan, bevor abfotografiert wird.
+//
+// Ohne das ist die Schreibseite unpruefbar: Ein Editor, der nie
+// angefasst wird, sendet nie etwas, und ein leeres Protokoll sieht
+// genauso aus wie ein fehlerfreies. Gezogen wird mit echten
+// Zeigerereignissen -- nicht mit einem Haken, den ein Renderer eigens
+// fuer den Prueftisch einbauen muesste.
+const drag = flags.includes("--drag");
 
 const model = JSON.parse(readFileSync(model_path, "utf8"));
 
@@ -129,6 +142,32 @@ if (first) {
     console.error("[hinweis] .node liess sich nicht anklicken — Bild ohne Auswahl");
   }
 }
+// Ziehen, falls verlangt -- nach der Auswahl, weil manche Editoren erst
+// beim ausgewaehlten Gegenstand einen Anfasser zeigen.
+if (drag) {
+  const target = await page.$(".node");
+  if (!target) {
+    console.error("[hinweis] kein .node zum Ziehen gefunden");
+  } else {
+    const box = await target.boundingBox();
+    if (!box) {
+      console.error("[hinweis] .node hat keine Flaeche — nichts zu ziehen");
+    } else {
+      const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      // In mehreren Schritten: ein einzelner Sprung sieht fuer viele
+      // Zieh-Implementierungen wie gar keine Bewegung aus.
+      for (const step of [0.25, 0.5, 0.75, 1]) {
+        await page.mouse.move(from.x + 90 * step, from.y + 60 * step);
+        await page.waitForTimeout(30);
+      }
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+    }
+  }
+}
+
 await page.waitForTimeout(200);
 
 await page.screenshot({ path: out, fullPage: true });

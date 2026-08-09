@@ -2280,3 +2280,34 @@ Dazu drei Läufe gegen die drei Renderer im Repo, die alle sauber sein
 müssen.
 
 441 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## e930b6e — Der Prüfstand kann jetzt ziehen
+
+**Anlass:** Stufe 3 des Renderer-Vertrags — das Zurückschreiben — ist
+die einzige Hälfte, die noch nie ein Außenstehender gelesen hat.
+Vierzehn fremde Läufe haben ausschließlich gelesen. Das lag nicht an den
+Modellen, sondern am Prüfstand: `preview_renderer.mjs` klickt sich
+durch, aber es fasst nichts an, und ein Editor, den niemand anfasst,
+sendet nie etwas. Ein leeres Protokoll sieht dann genauso aus wie ein
+fehlerfreies.
+
+**Was dazukam:** `--drag`. Der Prüfstand zieht ein Gerät mit echten
+Zeigerereignissen über den Plan — gedrückt halten, in vier Schritten
+bewegen, loslassen. In mehreren Schritten, weil ein einzelner Sprung für
+viele Zieh-Implementierungen wie gar keine Bewegung aussieht. Kein
+Sonderweg, den ein fremder Renderer eigens einbauen müsste.
+
+Damit schließt sich die Kette, die schon dalag: `--drag` erzeugt die
+Befehle, das Protokoll schreibt sie mit, und `tools/check_writes.py`
+hält sie gegen die **echten** voluptuous-Schemata aus `websocket.py` —
+dieselben, die in einer Installation urteilen.
+
+**Prüfung:** Gegen `examples/kimi_renderer/` gelaufen. Er ist ein
+Stufe-2-Renderer, schreibt also nichts zurück, und genau das steht im
+Protokoll: `spatial_hub/model` und `spatial_hub/subscribe`, sonst
+nichts, beide gültig. Ein leeres Ergebnis, das man lesen kann — vorher
+war es nicht unterscheidbar von einem ungeprüften.
+
+441 Python-Tests, 389 Node-Tests, alle grün.
