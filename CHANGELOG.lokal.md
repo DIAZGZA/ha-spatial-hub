@@ -1548,3 +1548,46 @@ Socket + echtes Demo-Modell → Bild), `docs/images/chatgpt_renderer.png`.
 
 **Geprüft** 389 Node-Tests, 353 Python-Tests grün (vorher 343). Bild aus dem
 echten Demo-Modell erzeugt und angesehen.
+
+## 174afea — Der Vertrag zeigte auf ein Feld, das es nicht gab
+
+**Gefunden** Ein Haiku-Subagent, eingesperrt in ein Verzeichnis mit genau
+drei Dateien (`RENDERER.md`, `SPECIFICATION.md`, ein echtes Modell), sollte
+einen Renderer bauen. Kein Repo, kein eingebauter Renderer, kein Web — der
+Test, den ChatGPT nicht bestehen *konnte*, weil er alles sehen durfte.
+
+**Ursache** `docs/RENDERER.md` erklärte die Sichtbarkeitsregel an
+`node.provider_id`. Dieses Feld gibt es auf der Leitung nicht — es lag in
+`metadata`. Wer den Abschnitt wörtlich befolgt, vergleicht gegen
+`undefined`, bekommt für jedes Gerät „unsichtbar" und zeichnet **einen
+leeren Grundriss**. Derselbe Abschnitt behauptete zudem, ein Node trage
+*kein* `layer_id` — er trägt eines, und ein Provider darf es pro Gerät
+setzen (`registry.py` liest `raw.get("layer_id")`).
+
+Aufgefallen ist es nicht als Beschwerde: Haiku hat im Beispielmodell
+nachgesehen und stillschweigend `node.metadata.provider_id` geschrieben. So
+überleben Dokumentationsfehler — sie werden umgangen, nicht gemeldet.
+
+**Behoben** Am Modell, nicht am Text. `provider_id` und `layer_id` sind
+jetzt echte Felder an `Node` und `Edge` (`models.py`), gesetzt in
+`registry.py`; die Kopien in `metadata` bleiben für alles, was sie dort
+gefunden hat. `RENDERER.md` und `SPECIFICATION.md` sagen jetzt beides
+richtig, samt Hinweis, dass `layer_id` zum Ordnen dient und **nicht** zum
+Ausblenden.
+
+Dazu die halbe Reparatur von `82677b2` ganz gemacht: `layer_id` war aus dem
+Conformance-Kit geflogen, weil es in der Spezifikation fehlte. Es fehlte
+dort — also gehörte es dort hin, nicht aus dem Prüfstand heraus.
+
+Und der Prüftisch selbst hatte einen: `tools/preview_renderer.mjs` kannte
+nur `addEventListener` und wies damit einen völlig richtigen Renderer ab,
+der `socket.onmessage` benutzt.
+
+**Geändert** `models.py`, `registry.py`, `docs/RENDERER.md`,
+`docs/SPECIFICATION.md`, `sdk/spatial_hub_conformance.py`,
+`tests/test_specification.py`, `tools/preview_renderer.mjs`.
+
+**Geprüft** 389 Node-Tests, 355 Python-Tests grün (vorher 353 — zwei neue:
+jedes im Vertrag genannte Feld muss existieren, und die Sichtbarkeitsregel
+muss an einem echten Modell ein Gerät übriglassen). Am Demo-Haus
+nachgerechnet: vorher 0 von 13 Geräten sichtbar, jetzt 13 von 13.
