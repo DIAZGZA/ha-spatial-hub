@@ -71,10 +71,15 @@ _KNOWN_KEYS = {
 _NODE_KEYS = {
     "id", "label", "area_id", "floor_id", "position", "state", "icon",
     "color", "entity_id", "device_id", "actions", "anchors", "metadata",
+    # Auf welcher der eigenen Ebenen dieses Ding liegt. Das *darf* ein
+    # Provider setzen, und der Hub liest es -- es einmal gestrichen zu
+    # haben, weil es in der Spezifikation fehlte, war die falsche
+    # Haelfte der Reparatur: fehlte es dort, gehoerte es dort hin.
+    "layer_id",
 }
 _EDGE_KEYS = {
     "id", "source", "target", "label", "value", "quality", "color", "width",
-    "directed", "dashed", "animated", "actions", "metadata",
+    "directed", "dashed", "animated", "actions", "metadata", "layer_id",
 }
 
 

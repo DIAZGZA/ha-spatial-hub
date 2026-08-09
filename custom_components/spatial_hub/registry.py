@@ -299,6 +299,17 @@ class Provider:
             for anchor in getattr(item, "anchors", ()):
                 anchor.id = f"{self.id}:{anchor.id}"
             layer_id = str(raw.get("layer_id") or "") or self.default_layer_id
+            # An beiden Stellen, und das ist Absicht.
+            #
+            # Oben, weil der Vertrag dorthin zeigt und die
+            # Sichtbarkeitsregel daran haengt; in `metadata`, weil dort
+            # bisher die einzige Fassung stand und ein Renderer, der sie
+            # gefunden hat, weiterlaufen soll. Der Provider setzt weder
+            # das eine noch das andere: seinen eigenen Namen kann er
+            # nicht faelschen, und die Ebene wird gegen seine eigenen
+            # geprueft.
+            item.provider_id = self.id
+            item.layer_id = layer_id
             item.metadata = {**item.metadata, "layer_id": layer_id,
                              "provider_id": self.id}
             items.append(item)

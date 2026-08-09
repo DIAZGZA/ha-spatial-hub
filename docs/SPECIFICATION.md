@@ -65,10 +65,17 @@ Ein Ding, das irgendwo sitzt: ein Adapter, eine Lampe, ein Bett, ein Sensor.
 | `device_id` | string \| null | — | das Gerät dahinter; der Hub füllt es aus der Registry |
 | `actions` | Action[] | — | siehe § Action |
 | `anchors` | Anchor[] | — | siehe § Anchor; nur wirksam ohne eigene `position` |
+| `layer_id` | string | — | auf welcher der eigenen Ebenen dieses Gerät liegt; leer heißt die Standardebene |
 | `metadata` | object | — | frei; landet im Popup |
 
-Vom Hub ergänzt: `entities` (die Entitäten des Geräts) sowie `scale`,
-`rotation` und `label_offset` aus der Nutzeranordnung.
+Vom Hub ergänzt: `provider_id` (wer es geliefert hat — ein Provider kann
+seinen eigenen Namen nicht fälschen), `entities` (die Entitäten des
+Geräts) sowie `scale`, `rotation` und `label_offset` aus der
+Nutzeranordnung. `layer_id` wird ergänzt, wenn der Provider keine nennt.
+
+Beide stehen zusätzlich in `metadata`, wo sie bis Version 1.1 allein
+standen. Neu geschriebene Renderer nehmen die oberen; die Kopien bleiben,
+damit niemand bricht, der sie dort gefunden hat.
 
 ### Was ein Gerät gerade sagt
 
@@ -127,6 +134,7 @@ Eine Beziehung zwischen zwei Nodes: eine Verbindung, ein Fluss, ein Weg.
 | `dashed` | bool | — | gestrichelt; die Konvention für Schätzungen |
 | `animated` | bool | — | Fluss-Animation |
 | `actions` | Action[] | — | siehe § Action |
+| `layer_id` | string | — | auf welcher der eigenen Ebenen diese Verbindung liegt |
 | `metadata` | object | — | frei |
 
 `quality` ist die einzige Aussage über Güte. Eine Kante zwischen zwei Nodes,

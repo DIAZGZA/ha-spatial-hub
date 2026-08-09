@@ -181,6 +181,20 @@ class Node:
     # ``discovery.async_resolve_anchors``.
     anchors: list[Anchor] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Wer diesen Eintrag geliefert hat, und auf welcher Ebene er liegt.
+    #
+    # Beides setzt der Hub bei der Anmeldung, nicht der Provider -- er
+    # kann seinen eigenen Namen nicht faelschen. Sie standen bisher nur
+    # in `metadata`, und das war eine Falle: `metadata` ist ausdruecklich
+    # freier Raum fuer den Provider, also sucht dort niemand nach einer
+    # Angabe, die der Vertrag zusagt. Ein fremder Renderer schrieb
+    # `node.provider_id`, wie es im Vertrag steht, bekam `undefined`, und
+    # nichts war mehr sichtbar -- die Sichtbarkeitsregel haengt genau
+    # daran. In `metadata` stehen sie weiterhin, damit niemand bricht,
+    # der sie dort gefunden hat.
+    provider_id: str = ""
+    layer_id: str = ""
+
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Node:
@@ -226,6 +240,8 @@ class Node:
             "device_id": self.device_id,
             "actions": [action.as_dict() for action in self.actions],
             "anchors": [anchor.as_dict() for anchor in self.anchors],
+            "provider_id": self.provider_id,
+            "layer_id": self.layer_id,
             "metadata": self.metadata,
         }
 
@@ -247,6 +263,10 @@ class Edge:
     animated: bool = False
     actions: list[Action] = field(default_factory=list)
     metadata: dict[str, Any] = field(default_factory=dict)
+    # Wie beim Node, und aus demselben Grund: vom Hub gesetzt, im
+    # Vertrag zugesagt, also auch dort, wo der Vertrag hinzeigt.
+    provider_id: str = ""
+    layer_id: str = ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Edge:
@@ -289,6 +309,8 @@ class Edge:
             "dashed": self.dashed,
             "animated": self.animated,
             "actions": [action.as_dict() for action in self.actions],
+            "provider_id": self.provider_id,
+            "layer_id": self.layer_id,
             "metadata": self.metadata,
         }
 

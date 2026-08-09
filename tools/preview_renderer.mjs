@@ -45,14 +45,31 @@ await page.addInitScript((payload) => {
     constructor() {
       this.readyState = 1;
       this.listeners = {};
-      // Home Assistant meldet sich zuerst, nicht der Client.
-      setTimeout(() => this.emit({ type: "auth_required" }), 10);
+      // Home Assistant meldet sich zuerst, nicht der Client -- aber
+      // erst, nachdem der Aufrufer seine Handler setzen konnte. `onopen`
+      // gehoert dazu: wer dort sendet, sendet sonst ins Leere.
+      setTimeout(() => {
+        for (const fn of this.listeners.open || []) fn({ type: "open" });
+        if (typeof this.onopen === "function") this.onopen({ type: "open" });
+        this.emit({ type: "auth_required" });
+      }, 10);
     }
+    // Beide Wege, und das ist keine Bequemlichkeit.
+    //
+    // `addEventListener("message", …)` und `socket.onmessage = …` sind
+    // dieselbe API, und beide sind ueblich. Der Prueftisch kannte nur
+    // den ersten -- und hat damit einen voellig richtigen Renderer
+    // abgewiesen, der den zweiten benutzte. Ein Werkzeug, das nur eine
+    // von zwei gueltigen Schreibweisen versteht, misst den Renderer
+    // nicht, sondern sich selbst.
     addEventListener(kind, fn) { (this.listeners[kind] ||= []).push(fn); }
+    removeEventListener(kind, fn) {
+      this.listeners[kind] = (this.listeners[kind] || []).filter((one) => one !== fn);
+    }
     emit(message) {
-      for (const fn of this.listeners.message || []) {
-        fn({ data: JSON.stringify(message) });
-      }
+      const event = { data: JSON.stringify(message), type: "message" };
+      for (const fn of this.listeners.message || []) fn(event);
+      if (typeof this.onmessage === "function") this.onmessage(event);
     }
     send(raw) {
       const message = JSON.parse(raw);
@@ -86,7 +103,7 @@ await page.waitForFunction(
 );
 // Eine bestimmte Etage, falls genannt -- der Garten liegt nicht im Keller.
 if (floor) {
-  await page.click(`#floors button[data-floor="${floor}"]`);
+  await page.click(`button[data-floor="${floor}"]`);
   await page.waitForTimeout(150);
 }
 // Ein Geraet auswaehlen, damit der Inspektor auf dem Bild etwas zeigt.

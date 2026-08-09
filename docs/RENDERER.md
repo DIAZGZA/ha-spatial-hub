@@ -209,8 +209,17 @@ und deshalb steht sie hier als ausdrückliche Regel:
 > **Ein Node gehört zur Sichtbarkeit seines Providers, nicht zu einer
 > einzelnen Ebene.**
 
-Ein Node trägt **kein** `layer_id`. Er trägt `provider_id`, und ein
-Provider kann mehrere Ebenen haben.
+Ein Node trägt `provider_id` **und** `layer_id`, beide vom Hub gesetzt.
+Für die Sichtbarkeit zählt nur das erste, und das ist der Punkt: ein
+Provider kann mehrere Ebenen haben, aber seine Geräte gehen nicht mit
+einer einzelnen davon unter.
+
+> Beide standen bis Version 1.1 nur in `metadata`. Ein unabhängiger
+> Renderer, der diesen Abschnitt wörtlich befolgt hat, bekam
+> `undefined` und zeichnete **nichts** — die Sichtbarkeitsregel hängt
+> genau an diesem Feld. Sie stehen jetzt dort, wo dieser Vertrag
+> hinzeigt; in `metadata` bleiben sie zusätzlich stehen, damit niemand
+> bricht, der sie dort gefunden hat.
 
 ```
 Provider „acme"
@@ -226,9 +235,12 @@ const visible = (node) =>
   layers.some((layer) => layer.provider_id === node.provider_id && layer.visible);
 ```
 
-Ebenen ordnen und benennen also, was ein Provider mitbringt — sie
-zerteilen seine Geräte nicht. Wer eine feinere Aufteilung braucht, hat
-zwei Provider.
+`layer_id` sagt, auf welcher seiner Ebenen ein Gerät liegt — ein Provider
+darf das pro Gerät angeben, und der Hub trägt es weiter. Es ist ein
+Hinweis zum Ordnen und Beschriften, **nicht** zum Ausblenden: eine
+ausgeschaltete Ebene nimmt ihre Geräte nicht mit, solange eine andere
+Ebene desselben Providers sichtbar ist. Wer wirklich getrennt schalten
+will, hat zwei Provider.
 
 `z_index` und `opacity` einer Ebene gelten für alles, was von diesem
 Provider kommt. Bei mehreren sichtbaren Ebenen SOLL der Renderer den

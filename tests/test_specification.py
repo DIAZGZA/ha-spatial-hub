@@ -353,3 +353,59 @@ def test_the_renderer_contract_promises_only_what_the_hub_delivers():
         "icon_set": {"x": {"svg": '<svg onload="x()"><path d="M0 0"/></svg>'}},
     })
     assert "onload" not in provider.icon_set["x"]["svg"]
+
+
+def test_every_field_the_renderer_contract_points_at_really_exists():
+    """Ein Vertrag, der auf ein Feld zeigt, das es nicht gibt, ist
+    schlimmer als einer, der schweigt.
+
+    Er stand hier: § Ebenen und Sichtbarkeit erklaerte die
+    Sichtbarkeitsregel an `node.provider_id` -- und das Feld gab es auf
+    der Leitung nicht, es lag in `metadata`. Wer den Abschnitt woertlich
+    befolgte, verglich gegen `undefined`, bekam fuer jedes Geraet
+    "unsichtbar" und zeichnete einen leeren Grundriss. Gefunden hat das
+    ein kleines Modell, das den Vertrag zum ersten Mal gelesen und
+    danebengelegt hat, was wirklich ankommt.
+
+    Geprueft wird deshalb jedes `node.…` und `edge.…`, das im Vertrag
+    als Code steht, gegen das, was der Hub tatsaechlich ausliefert.
+    """
+    from custom_components.spatial_hub.models import Edge, Node
+
+    real = {
+        "node": set(Node.from_dict({"id": "x"}).as_dict()),
+        "edge": set(Edge.from_dict({"source": "a", "target": "b"}).as_dict()),
+    }
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    pointed = set(re.findall(r"\b(node|edge)\.([a-z_]+)", text))
+    assert pointed, "der Vertrag zeigt auf gar nichts -- dann stimmt der Test nicht"
+
+    missing = sorted(
+        f"{kind}.{name}" for kind, name in pointed if name not in real[kind]
+    )
+    assert not missing, f"im Vertrag genannt, aber nicht ausgeliefert: {missing}"
+
+
+def test_the_visibility_rule_actually_shows_something():
+    """Und die Regel selbst, an einem echten Modell durchgerechnet.
+
+    Namen zu vergleichen haette den Fehler nicht gefunden: `provider_id`
+    *stand* ja ueberall, nur an der falschen Stelle. Was ihn findet, ist
+    die Frage, ob am Ende ein Geraet uebrig bleibt.
+    """
+    from custom_components.spatial_hub.models import Layer, Node
+
+    node = Node.from_dict({"id": "acme:lamp"})
+    node.provider_id = "acme"
+    layer = Layer.from_dict({"id": "acme", "name": "Acme"}, provider_id="acme")
+
+    served = node.as_dict()
+    visible = [
+        one
+        for one in [served]
+        if any(
+            other["provider_id"] == one["provider_id"] and other["visible"]
+            for other in [layer.as_dict()]
+        )
+    ]
+    assert visible, "die Regel aus dem Vertrag blendet alles aus"
