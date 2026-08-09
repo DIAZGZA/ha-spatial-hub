@@ -250,6 +250,30 @@ Die Ausnahme ist Absicht: die Kontur eines Raumes soll ihre Form
 behalten, wenn er größer gezogen wird, und eine Tür soll dort bleiben,
 wo sie war.
 
+### Wer in Etagen-Einheiten zeichnet, muss alles darin messen
+
+Ein Renderer, der die Koordinaten direkt als SVG-`viewBox` benutzt
+(`viewBox="-0.4 -0.4 1.8 1.8"` — naheliegend und richtig), hat damit
+festgelegt: **eine Einheit ist das ganze Haus.** Jede weitere Länge muss
+dann in diesen Einheiten stehen, nicht in Pixeln.
+
+Die Falle ist die Schrift. `font-size: 13px` im Stylesheet wird im SVG
+zu *dreizehn Einheiten* — dreizehnmal so hoch wie das Haus. Auf dem Bild
+bleiben ein paar riesige graue Kurven übrig, und es sieht nach einem
+kaputten Grundriss aus, obwohl der Grundriss stimmt.
+
+```css
+.raumname { font-size: 0.035px; }   /* nicht 13px */
+```
+
+Dasselbe gilt für `stroke-width`, Radien und Abstände. Wer das nicht
+will, zeichnet in Pixeln und rechnet die Koordinaten selbst um — beides
+ist richtig, **gemischt ist beides falsch**.
+
+> Ein unabhängiger Renderer ist genau hier gescheitert: Rechtecke,
+> Linien und Symbole hatte er in Etagen-Einheiten, die Beschriftung kam
+> aus dem Stylesheet in `px`. Sie hat alles andere zugedeckt.
+
 ### Jedes Gerät hat eine Position
 
 `node.position` ist auf der Leitung **nie `null`**. Die Spezifikation

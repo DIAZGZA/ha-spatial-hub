@@ -1717,3 +1717,39 @@ Ecke statt den Platz zu nutzen. Beides Darstellungsfehler *seines* Renderers.
 **Geändert** `docs/RENDERER.md` (§ Transport), `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 361 Python-Tests grün (vorher 360).
+
+---
+
+## Runde 5 — der Grundriss stimmte, die Schrift hat ihn zugedeckt
+
+Fünfter Durchgang, mit dem Handschlag aus Runde 4 im Vertrag. Der Handschlag
+saß auf Anhieb, die Etagenknöpfe waren repariert — und das Bild zeigte einen
+großen dunkelgrauen Klumpen mit welligen Rändern.
+
+**Es waren Buchstaben.** Der Renderer nimmt die normierten Koordinaten
+direkt als `viewBox="-0.4 -0.4 1.8 1.8"` — der naheliegende und richtige Weg.
+Damit ist eine Einheit das ganze Haus. Rechtecke, Linien und Symbole hatte er
+korrekt in diesen Einheiten (`stroke-width: 0.01`, Symbol `0.03`); die
+Beschriftung kam aus dem Stylesheet mit `font-size: 13px` — **dreizehnmal so
+hoch wie das Haus.** Übrig blieben ein paar riesige graue Kurven.
+
+Sein Grundriss war fehlerfrei. Man sah ihn nur nicht.
+
+Neuer Abschnitt in § Koordinaten: **„Wer in Etagen-Einheiten zeichnet, muss
+alles darin messen"** — mit der Schrift als benannter Falle, dem Hinweis auf
+`stroke-width` und Radien, und der Regel dahinter: in Pixeln rechnen ist
+genauso richtig, **gemischt ist beides falsch**.
+
+**Auch der Prüftisch war zu streng.** `preview_renderer.mjs` starb, weil sich
+sein `.node` nicht anklicken ließ (eine SVG-Fläche lag darüber). Ein
+Klickfehler ist kein Zeichenfehler — der Klick darf jetzt scheitern, das Bild
+wird trotzdem gemacht. Sonst wirft man ein fertiges Haus weg, weil eine
+Klinke klemmt. Dieselbe Lektion wie damals bei `onmessage`.
+
+**Fehlalarm im statischen Prüfer** `Math.max(0.003, edge.width / 100)` ist
+kein Abschneiden von Koordinaten, sondern eine Mindest-Strichstärke.
+
+**Geändert** `docs/RENDERER.md` (§ Koordinaten), `tools/preview_renderer.mjs`,
+`tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 362 Python-Tests grün (vorher 361).

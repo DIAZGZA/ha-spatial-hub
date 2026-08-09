@@ -107,8 +107,20 @@ if (floor) {
   await page.waitForTimeout(150);
 }
 // Ein Geraet auswaehlen, damit der Inspektor auf dem Bild etwas zeigt.
+//
+// Und wenn das nicht geht, ist das Bild trotzdem faellig. Ein Renderer,
+// dessen Grundriss steht, dessen Symbol aber unter einer SVG-Flaeche
+// liegt, hat einen Klickfehler -- kein Zeichenfehler. Den Prueftisch
+// daran sterben zu lassen hiesse, ein fertiges Haus wegzuwerfen, weil
+// eine Klinke klemmt.
 const first = await page.$(".node");
-if (first) await first.click();
+if (first) {
+  try {
+    await first.click({ timeout: 2000 });
+  } catch {
+    console.error("[hinweis] .node liess sich nicht anklicken — Bild ohne Auswahl");
+  }
+}
 await page.waitForTimeout(200);
 
 await page.screenshot({ path: out, fullPage: true });

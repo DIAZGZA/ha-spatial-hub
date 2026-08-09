@@ -552,3 +552,23 @@ def test_the_contract_shows_the_handshake_it_only_named():
         assert piece in section, f"{piece} fehlt im Handschlag"
     assert "/api/websocket" in section
     assert "keine `id`" in section, "dass `auth` ohne `id` faehrt, ist die Falle"
+
+
+def test_the_contract_warns_that_a_viewbox_measures_everything():
+    """Der Grundriss war richtig; die Schrift hat ihn zugedeckt.
+
+    Wer die normierten Koordinaten direkt als `viewBox` nimmt -- der
+    naheliegende Weg -- hat damit gesagt: eine Einheit ist das ganze Haus.
+    `font-size: 13px` aus dem Stylesheet wird dann zu dreizehn Einheiten.
+    Ein unabhaengiger Renderer hatte Rechtecke, Linien und Symbole korrekt
+    in Etagen-Einheiten und die Beschriftung in Pixeln; uebrig blieb eine
+    graue Flaeche. Der Vertrag sagte, dass Koordinaten normiert sind, und
+    nicht, was daraus fuer alle anderen Laengen folgt.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("## § Koordinaten", 1)[1].split("## §", 1)[0]
+
+    assert "### Wer in Etagen-Einheiten zeichnet" in section
+    assert "font-size" in section, "die Falle wird nicht benannt"
+    assert "viewBox" in section
+    assert "stroke-width" in section, "sie betrifft nicht nur die Schrift"
