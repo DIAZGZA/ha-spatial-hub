@@ -26,6 +26,21 @@ you never call register/unregister/notify yourself.
 A bare entity id is a full node: Home Assistant already knows its name,
 area, icon and state, so the hub fills those in. Use :func:`node` and
 :func:`edge` when you have more to say than an entity id.
+
+What ``data`` returns
+---------------------
+
+Two shapes, and the difference matters::
+
+    data=lambda: [ … ]                       # a list of NODES. Only nodes.
+    data=lambda: {"nodes": [ … ],            # nodes and edges
+                  "edges": [ … ]}
+
+There is no room for an edge in the bare list, and ``return nodes + edges``
+is therefore wrong -- an independent provider wrote exactly that, and its
+seven links arrived as seven devices that do not exist. The hub now says
+so instead of drawing them, but it says so afterwards. The moment you have
+a single edge, return the dict.
 """
 
 from __future__ import annotations
@@ -142,6 +157,25 @@ def spatial_provider(
     to from their popups. Both are optional and neither is interpreted --
     the hub decides *where* things are drawn, you decide what they look
     like, and Home Assistant stays the source of the data.
+
+    ``action`` and ``history`` are called back by the hub, so their shape
+    is not yours to choose. It used to be written down nowhere, and an
+    independent provider had to guess it::
+
+        def action(kind, item_id, action_id, data) -> dict:
+            # kind      "node" or "edge"
+            # item_id   YOUR id, without the provider prefix
+            # data      whatever the renderer sent along, often {}
+            return {"success": True, "message": "…"}
+
+        def history(kind, item_id, hours) -> list:
+            return [{"t": "2026-01-01T00:00:00Z", "value": 1.0}, …]
+
+    Both may be async. Anything but a dict from ``action`` counts as
+    plain success; anything but a list from ``history`` counts as no
+    history. Raising is safe -- it costs this one call, nothing else.
+    The ``message`` is shown to the user, so write it for them: the hub
+    passes it through untouched and never invents one.
     """
     provider = SpatialHubProvider(
         hass,

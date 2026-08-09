@@ -242,3 +242,31 @@ def test_what_you_state_still_wins_over_what_was_inferred(hass):
     )
     found = hass.data[shim.DATA_PROVIDERS]["demo"]["capabilities"]
     assert found["actions"] is False
+
+
+def test_the_shim_says_how_the_hub_calls_back():
+    """Zwei Rueckrufe, deren Form nicht dem Provider gehoert.
+
+    `action` und `history` ruft der Hub auf, nicht der Provider -- ihre
+    Signatur ist also Vertrag und stand trotzdem nirgends. Ein
+    unabhaengiger Provider hat sie erraten und richtig geraten. Das
+    naechste Mal geht es anders aus.
+
+    Der Test bindet den Text an den echten Aufruf in `hub.py`: wer dort
+    ein Argument hinzufuegt, faellt hier auf.
+    """
+    import inspect
+    from pathlib import Path
+
+    from custom_components.spatial_hub import hub as hub_module
+
+    shim = Path(__file__).resolve().parents[1] / "sdk" / "spatial_hub_provider.py"
+    text = shim.read_text()
+
+    assert "def action(kind, item_id, action_id, data) -> dict:" in text
+    assert "def history(kind, item_id, hours) -> list:" in text
+    assert "without the provider prefix" in text, "der Praefix ist die Falle"
+
+    source = inspect.getsource(hub_module)
+    assert "provider.action_fn(kind, local_id, action_id, data)" in source
+    assert "provider.history_fn(kind, local_id, hours)" in source

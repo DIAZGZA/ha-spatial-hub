@@ -24,6 +24,7 @@ import asyncio
 import importlib.util
 import json
 import sys
+import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +39,65 @@ from custom_components.spatial_hub.registry import (  # noqa: E402
 )
 
 core = sys.modules["homeassistant.core"]
+
+
+def _stub_update_coordinator() -> None:
+    """`DataUpdateCoordinator` nachreichen, weil jede Integration ihn hat.
+
+    Der Prueftisch der Tests braucht ihn nie -- der Hub importiert ihn
+    nicht. Eine fremde Integration schon, und zwar fast immer: er ist der
+    uebliche Weg, an Daten zu kommen. Er hier zu fehlen hiesse, jeden
+    ehrlichen Provider an der Tuer abzuweisen und den Fehler bei ihm zu
+    suchen.
+    """
+    name = "homeassistant.helpers.update_coordinator"
+    if name in sys.modules:
+        return
+    module = types.ModuleType(name)
+
+    class DataUpdateCoordinator:
+        def __init__(self, hass, logger=None, *, name="", update_interval=None,
+                     update_method=None, **_kwargs) -> None:
+            self.hass = hass
+            self.name = name
+            self.update_interval = update_interval
+            self.update_method = update_method
+            self.data = None
+            self._listeners: list = []
+
+        def async_add_listener(self, listener, context=None):
+            self._listeners.append(listener)
+            return lambda: self._listeners.remove(listener)
+
+        async def _async_update_data(self):
+            return self.data
+
+        async def async_config_entry_first_refresh(self):
+            await self.async_refresh()
+
+        async def async_refresh(self):
+            self.data = (
+                await self.update_method()
+                if self.update_method
+                else await self._async_update_data()
+            )
+            for listener in list(self._listeners):
+                listener()
+
+        async def async_request_refresh(self):
+            await self.async_refresh()
+
+    class UpdateFailed(Exception):
+        pass
+
+    module.DataUpdateCoordinator = DataUpdateCoordinator
+    module.UpdateFailed = UpdateFailed
+    module.CoordinatorEntity = object
+    sys.modules[name] = module
+    sys.modules["homeassistant.helpers"].update_coordinator = module
+
+
+_stub_update_coordinator()
 
 
 class _Entry:

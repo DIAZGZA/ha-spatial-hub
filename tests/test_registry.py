@@ -142,3 +142,46 @@ def test_load_providers_skips_the_invalid_ones(hass):
     }
     providers = async_load_providers(hass)
     assert set(providers) == {"demo"}
+
+
+@pytest.mark.asyncio
+async def test_an_edge_in_the_bare_list_is_named_not_drawn():
+    """`return nodes + edges` is the obvious thing to write, and wrong.
+
+    A bare list is a list of nodes -- there is nowhere in it for an edge to
+    sit. An independent provider, built from the specification alone, wrote
+    exactly that, and its seven links arrived as seven devices that do not
+    exist. Nothing complained: an edge dict has an id and a label, so it
+    passes as a node. A phantom device on the plan is worse than a missing
+    connection, because the connection is visibly absent and the device is
+    not.
+    """
+    provider = Provider.from_registration(
+        _registration(
+            data=lambda: [
+                {"id": "router"},
+                {"id": "peer"},
+                {"id": "router__peer", "source": "router", "target": "peer"},
+            ]
+        )
+    )
+    result = await provider.async_fetch()
+
+    assert [node.id for node in result.nodes] == ["demo:router", "demo:peer"]
+    assert len(result.warnings) == 1
+    assert "router__peer" in result.warnings[0]
+    assert '"edges"' in result.warnings[0], "sag ihm, wohin die Kante gehoert"
+
+
+@pytest.mark.asyncio
+async def test_a_node_may_still_mention_source_in_its_metadata():
+    """Die Regel greift am Knoten selbst, nicht an allem, was so heisst."""
+    provider = Provider.from_registration(
+        _registration(
+            data=lambda: {"nodes": [{"id": "a", "metadata": {"source": "x",
+                                                             "target": "y"}}]}
+        )
+    )
+    result = await provider.async_fetch()
+    assert [node.id for node in result.nodes] == ["demo:a"]
+    assert not result.warnings

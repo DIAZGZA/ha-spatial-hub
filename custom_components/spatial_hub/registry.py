@@ -280,6 +280,25 @@ class Provider:
                     f"{kind} entry of type {type(raw).__name__} ignored"
                 )
                 continue
+            # An edge that took the wrong door.
+            #
+            # `data()` may return a bare list, and then it is a list of
+            # *nodes* -- there is nowhere in it for an edge to sit. An
+            # independent provider wrote `return nodes + edges`, which is
+            # the obvious thing to write, and its seven links arrived here
+            # as seven devices that do not exist. Nothing complained: an
+            # edge dict has an id and a label, so it passes as a node.
+            #
+            # Only an edge has both `source` and `target`. Saying so costs
+            # one line and turns a phantom device into a sentence the
+            # developer can act on.
+            if kind == "node" and "source" in raw and "target" in raw:
+                result.warnings.append(
+                    f"dropped node {raw.get('id')!r}: it has source and target, "
+                    "so it is an edge -- a bare list holds nodes only, return "
+                    '{"nodes": [...], "edges": [...]} instead'
+                )
+                continue
             try:
                 item = model.from_dict(raw)
             except (SpatialError, TypeError, ValueError) as err:

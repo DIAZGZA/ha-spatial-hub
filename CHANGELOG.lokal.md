@@ -1816,3 +1816,53 @@ sinnvolle Schritt für diese Reihe.
 **Geändert** `docs/RENDERER.md` (§ Kennungen), `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 363 Python-Tests grün (vorher 362).
+
+---
+
+## Runde 8 — die andere Hälfte des Vertrags, zum ersten Mal geprüft
+
+Sieben Runden hatten nur Renderer getestet. `SPECIFICATION.md` ist aber in
+erster Linie für Provider-Entwickler geschrieben, und die hatte noch niemand
+simuliert. Erst musste dafür ein Werkzeug her: **`tools/check_provider.py`**
+lädt eine fremde Integration wirklich — ihr `async_setup_entry` läuft, die
+Anmeldung landet im echten `hass.data`, der echte Registry-Code holt die Daten.
+
+Aufgabe: eine fiktive Funknetz-Integration mit sechs Repeatern, vier
+Batteriesensoren **ohne feste Position** (also `anchors`), einer
+bestätigungspflichtigen Aktion, eigenen Symbolen und einem Coordinator.
+
+**Fund 1 — sieben Geräte, die es nicht gibt.** Er schrieb
+`return nodes + edges`. Das ist das Naheliegende, und es ist falsch: eine
+flache Liste ist eine Liste von *Knoten*, für eine Kante ist darin kein Platz.
+Der Hub las die sieben Verbindungen als sieben Repeater — **ohne ein Wort**.
+Ein Kantendict hat `id` und `label`, also geht es als Knoten durch.
+
+Das ist genau die Fehlerklasse, für die dieser Prüftisch gebaut wurde: ein
+Renderer, der etwas falsch versteht, zeichnet es falsch; ein Provider, der
+etwas falsch versteht, gibt es dem Hub, und der rechnet damit weiter. Ein
+Phantomgerät ist schlimmer als eine fehlende Verbindung — die fehlende sieht
+man, das Phantom nicht.
+
+Der Hub sagt es jetzt: nur eine Kante hat `source` **und** `target`, das reicht
+als Erkennung. Sie wird verworfen statt gezeichnet, mit dem Satz, der die
+Reparatur enthält. Und der Shim sagt es *vorher*, in einem neuen Abschnitt
+„What `data` returns".
+
+**Fund 2 — die Rückrufe hatten keine dokumentierte Form.** `action` und
+`history` ruft der **Hub** auf, ihre Signatur ist also Vertrag. Sie stand
+nirgends. Er hat `(kind, item_id, action_id, data)` geraten und exakt richtig
+geraten — Glück, kein Vertrag. Beide sind jetzt im Shim beschrieben, samt der
+Falle: `item_id` kommt **ohne** Provider-Präfix an. Ein Test bindet den Text an
+den echten Aufruf in `hub.py`.
+
+**Prüftisch nachgebessert** Das Home-Assistant-Doppel kannte
+`DataUpdateCoordinator` nicht — den importiert jede echte Integration. Ihn
+fehlen zu lassen hieße, jeden ehrlichen Provider an der Tür abzuweisen und den
+Fehler bei ihm zu suchen.
+
+**Geändert** `custom_components/spatial_hub/registry.py`,
+`sdk/spatial_hub_provider.py` (+ beide Beispielkopien),
+`tools/check_provider.py`, `tools/README.md`, `tests/test_registry.py`,
+`tests/test_provider_shim.py`.
+
+**Geprüft** 389 Node-Tests, 366 Python-Tests grün (vorher 363).
