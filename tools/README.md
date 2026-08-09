@@ -147,3 +147,21 @@ Wohnung, weil er dieselbe Anordnung bekam wie ein Garten; und der Raumname
 stand genau dort, wo die Automatik das erste Gerät hinsetzt, sodass
 „Adapter Arbeitszimmer" quer über „Arbeitszimmer" lag. Nichts davon ist
 eine falsche Einzelentscheidung — genau wie bei `live_check.py` oben.
+
+## `check_provider.py`
+
+Einen fremden Provider laufen lassen, ohne Home Assistant zu starten.
+
+```
+python3 tools/check_provider.py examples/minimal_provider
+```
+
+Das Gegenstück zu `preview_renderer.mjs`, für die andere Hälfte des
+Vertrags — und die wichtigere: ein Renderer, der etwas falsch versteht,
+zeichnet es falsch; ein Provider, der etwas falsch versteht, gibt es dem
+Hub, und der rechnet damit weiter.
+
+Die Integration wird wirklich geladen. Ihr `async_setup_entry` läuft gegen
+ein Home-Assistant-Doppel, die Anmeldung landet im echten
+`hass.data["spatial_hub_providers"]`, und der **echte** Registry-Code holt
+die Daten ab. Was hier auffällt, fällt in einer Installation auch auf.
