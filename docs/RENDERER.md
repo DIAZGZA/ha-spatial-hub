@@ -137,8 +137,37 @@ werden müsste.
 | `theme` | nein | Farben und Formen; ohne sie eigene wählen |
 | `icon_sets` | nein | Eigene Symbole der Provider, siehe § Symbole |
 | `shapes` | nein | Freie Formen im Grundriss |
-| `hidden` | nein | Was der Benutzer ausgeblendet hat |
+| `hidden` | **nein** | Was der Benutzer ausgeblendet hat — siehe unten, es ist kein Filter |
 | `custom_layers`, `custom_layers_are_default` | **nein** | Editor-Sache, siehe unten |
+
+### `hidden` ist eine Quittung, keine Aufgabe
+
+Der Name führt in die Irre, und deshalb steht es hier ausdrücklich:
+
+> **Was ausgeblendet ist, steht gar nicht erst in `nodes` und `areas`.**
+> Der Hub hat es beim Zusammenbauen entfernt.
+
+`hidden` ist die *Liste dessen, was fehlt* — nicht die Liste dessen, was
+ein Renderer noch herausfiltern müsste:
+
+```json
+{ "nodes": [ { "id": "demo:alt", "label": "Altes Gerät" } ],
+  "areas": [ { "id": "keller",  "name": "Keller" } ] }
+```
+
+Nur `id` und ein Name, sonst nichts — der Rest wäre ja gerade das, was
+niemand sehen soll.
+
+**Ein Renderer, der nur anzeigt, ignoriert das Feld vollständig.** Es
+steht im Modell, damit ein Editor einen Knopf „wieder einblenden"
+anbieten kann, ohne einen zweiten Befehl zu brauchen. Wer versucht,
+`nodes` gegen `hidden` zu filtern, tut Arbeit, die schon getan ist.
+
+> Diese Zeile stand vorher unter Stufe 1 als „`hidden` beachten". Ein
+> unabhängiger Renderer las die Tabellenzeile, fand im Beispielmodell
+> zwei leere Listen und konnte nicht entscheiden, was zu tun ist. Ein
+> Feld, dessen Form nirgends steht und das im Beispiel leer ist, ist
+> nicht dokumentiert, sondern nur erwähnt.
 
 ### `custom_layers` gehört dem Editor
 
@@ -186,6 +215,28 @@ Das gilt für **alle** Ortsangaben im Modell, mit einer Ausnahme:
 Die Ausnahme ist Absicht: die Kontur eines Raumes soll ihre Form
 behalten, wenn er größer gezogen wird, und eine Tür soll dort bleiben,
 wo sie war.
+
+### Jedes Gerät hat eine Position
+
+`node.position` ist auf der Leitung **nie `null`**. Die Spezifikation
+erlaubt einem *Provider*, sie wegzulassen — der Hub setzt dann selbst
+eine: Mitte des Bereichs, sonst Mitte der Etage, mehrere Geräte
+nebeneinander statt aufeinander. Was der Renderer bekommt, ist bereits
+platziert.
+
+Der Hub vermerkt das mit `metadata.auto_position: true`. Ein Renderer
+DARF das benutzen, um geratene Orte zurückhaltender zu zeichnen. Er DARF
+solche Geräte **nicht** weglassen — ein Gerät, das im Haus ist, aber
+nicht im Bild, ist der schlimmere Fehler.
+
+### Kanten über Etagengrenzen
+
+Eine Etagenansicht zeigt eine Etage. Liegt nur *ein* Ende einer Kante
+auf der gezeigten Etage, SOLL der Renderer sie weglassen oder am Rand
+andeuten — eine Linie, die ins Nichts läuft, behauptet eine Nähe, die
+es nicht gibt. In einer gestapelten Ansicht, die mehrere Etagen
+gleichzeitig zeigt, wird sie ganz normal gezeichnet: dort sind beide
+Enden sichtbar.
 
 ### `z` ist ein Hinweis, kein Maß
 
@@ -292,7 +343,10 @@ Die Reihenfolge beim Zeichnen eines Node:
 2. `node.icon` — der MDI-Name
 3. Das Symbol des Providers
 
-Ein Renderer DARF Geräte **nicht** als anonyme Punkte zeichnen.
+Ein Renderer DARF Geräte **nicht** als anonyme Punkte zeichnen. Gemeint
+ist das Aussehen, nicht der Ort: ein Gerät bekommt ein Symbol, keinen
+namenlosen Kreis. Es ist **kein** Grund, ein Gerät wegzulassen — siehe
+§ Koordinaten, jedes Gerät im Modell hat eine Position.
 
 ### Das SVG ist sicher
 
@@ -361,9 +415,8 @@ Das Mindeste, das kein falsches Bild erzeugt.
 - Etagen, Bereiche, Geräte, Verbindungen zeichnen
 - Normierte Koordinaten, **einschließlich außerhalb von 0…1**
 - Sichtbarkeit nach § Ebenen
-- `hidden` beachten — was ausgeblendet ist, bleibt es
 - Unbekannte `state`-Werte wie `unknown` behandeln, nicht verwerfen
-- Geräte nie als anonyme Punkte
+- Jedes Gerät mit einem Symbol, nie als anonymer Punkt
 
 ### Stufe 2 — Grundriss
 

@@ -1636,3 +1636,54 @@ ersten Anlauf wirklich falsch macht.
 `docs/SPECIFICATION.md`, `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 357 Python-Tests grün (vorher 355 — zwei neue).
+
+---
+
+## Runde 3 — der Prüfer lag falscher als der Geprüfte
+
+Dritter Durchgang mit einem abgeschotteten Haiku-Subagenten, wieder nur
+`RENDERER.md`, `SPECIFICATION.md`, `beispiel-modell.json`. Die Reparatur aus
+Runde 2 hält: `node.provider_id` viermal, kein Umweg über `metadata`, kein
+Abschneiden bei 0…1, nur die zwei erlaubten Befehle.
+
+**Drei neue Löcher, alle im Vertrag.**
+
+**1 — `hidden` klang wie ein Filter und ist eine Quittung.** Das Feld hatte
+eine Tabellenzeile („Was der Benutzer ausgeblendet hat") und einen
+Stichpunkt unter Stufe 1 („`hidden` beachten"). Seine *Form* stand nirgends,
+und im Beispielmodell sind beide Listen leer. Der Renderer konnte also weder
+aus der Doku noch aus den Daten entscheiden, was zu tun ist, und ließ das
+Feld ganz weg. Das war zufällig richtig: der Hub entfernt Ausgeblendetes
+schon beim Zusammenbauen aus `nodes` und `areas`; `hidden` listet nur nach,
+was fehlt — `id` und ein Name, sonst nichts. Der Stichpunkt unter Stufe 1
+verlangte damit Arbeit, die längst getan war. Neuer Abschnitt
+„`hidden` ist eine Quittung, keine Aufgabe", Stichpunkt gestrichen.
+
+Bemerkenswert daran: mein eigener statischer Prüfer hat *dasselbe* falsch
+gesehen und dem Renderer eine fehlende Filterung angekreidet. Die Prüfung ist
+umgedreht — sie schlägt jetzt an, wenn jemand gegen `hidden` filtert.
+
+**2 — „nie als anonyme Punkte" wurde als Löschbefehl gelesen.** Der Satz
+steht in § Symbole und meint das Aussehen: ein Gerät bekommt ein Symbol,
+keinen namenlosen Kreis. Daneben erlaubt die Spezifikation `position: null`.
+Der Renderer hielt beides für einen Widerspruch und ließ Geräte ohne Position
+**weg**. Beides stimmt, nur nicht gleichzeitig: `null` darf beim *Provider*
+stehen, der Hub platziert vorher (`async_place_nodes`) — auf der Leitung hat
+jedes Gerät eine Position. Neuer Abschnitt „Jedes Gerät hat eine Position",
+samt `metadata.auto_position` als Hinweis auf geratene Orte und dem
+ausdrücklichen Verbot, solche Geräte wegzulassen.
+
+**3 — Kanten über Etagengrenzen waren ungeregelt.** Der Renderer hat sich
+richtig entschieden (nur zeichnen, wenn beide Enden auf der Etage liegen) und
+gemeldet, dass er raten musste. Steht jetzt da, mitsamt dem Gegenfall: in
+einer gestapelten Ansicht wird die Kante ganz normal gezeichnet.
+
+**Das Muster** Vier Läufe, jedes Mal weniger Funde, und keiner davon lag je
+im Code. Ein Feld, dessen Form nirgends steht und das im Beispiel leer ist,
+ist nicht dokumentiert, sondern nur erwähnt — das ist die Lehre aus Punkt 1.
+
+**Geändert** `docs/RENDERER.md`, `tests/test_specification.py` (drei neue
+Tests: `hidden` als Quittung, die Quittung verrät nichts, jedes Gerät steht
+irgendwo).
+
+**Geprüft** 389 Node-Tests, 360 Python-Tests grün (vorher 357).

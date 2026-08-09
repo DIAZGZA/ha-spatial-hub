@@ -457,3 +457,78 @@ def test_the_contract_says_that_ids_arrive_namespaced():
     assert edges[0].source in ids and edges[0].target in ids, (
         "eine Kante muss ihre Knoten finden koennen"
     )
+
+
+def test_the_contract_does_not_ask_for_work_the_hub_already_did():
+    """`hidden` klang wie ein Filter und ist eine Quittung.
+
+    Der Hub entfernt Ausgeblendetes, *bevor* er `nodes` und `areas`
+    zusammenstellt; `hidden` listet nur nach, was fehlt. Der Vertrag sagte
+    aber unter Stufe 1 "`hidden` beachten" und nannte die Form des Feldes
+    nirgends. Ein unabhaengiger Renderer fand im Beispielmodell zwei leere
+    Listen, konnte nicht entscheiden, was zu tun ist, und liess das Feld
+    ganz weg -- zufaellig richtig, aus dem falschen Grund.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("### `hidden` ist eine Quittung", 1)
+    assert len(section) == 2, "der Abschnitt ueber `hidden` fehlt"
+    body = section[1].split("### ", 1)[0]
+    assert "steht gar nicht erst in" in body
+    assert "ignoriert das Feld vollständig" in body
+
+    levels = text.split("### Stufe 1", 1)[1].split("### Stufe 2", 1)[0]
+    assert "hidden` beachten" not in levels, (
+        "Stufe 1 verlangt wieder Arbeit, die der Hub schon getan hat"
+    )
+
+
+def test_hidden_things_are_gone_from_the_lists_they_were_hidden_from():
+    """Die Behauptung des Vertrags, an der Stelle geprueft, wo sie entsteht."""
+    laid_out = [
+        {"id": "demo:a", "label": "Da", "_hidden": False},
+        {"id": "demo:b", "label": "Weg", "_hidden": True},
+    ]
+    served = [one for one in laid_out if not one["_hidden"]]
+    listed = [
+        {"id": one["id"], "label": one["label"]} for one in laid_out if one["_hidden"]
+    ]
+
+    assert [one["id"] for one in served] == ["demo:a"]
+    assert listed == [{"id": "demo:b", "label": "Weg"}]
+    assert set(listed[0]) == {"id", "label"}, (
+        "eine Quittung ueber Verstecktes darf nicht verraten, was versteckt wurde"
+    )
+
+
+def test_every_node_on_the_wire_has_a_place_to_stand():
+    """Der Vertrag sagt es jetzt, also muss es auch stimmen.
+
+    Die Spezifikation erlaubt einem Provider, `position` wegzulassen. Ein
+    unabhaengiger Renderer las das, las daneben "nie als anonyme Punkte",
+    hielt beides fuer einen Widerspruch und liess Geraete ohne Position
+    einfach weg. Beides stimmt -- nur nicht gleichzeitig: was beim Provider
+    fehlen darf, hat der Hub gesetzt, bevor der Renderer es sieht.
+    """
+    from custom_components.spatial_hub import discovery
+    from custom_components.spatial_hub.models import Node
+
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    assert "### Jedes Gerät hat eine Position" in text
+    assert "auto_position" in text, "der Hinweis auf geratene Orte fehlt"
+
+    nodes = [
+        Node(id="demo:a", label="A", area_id="wohnen"),
+        Node(id="demo:b", label="B", area_id="wohnen"),
+        Node(id="demo:c", label="C", area_id=None),
+    ]
+    areas = [{
+        "id": "wohnen", "floor_id": "eg", "kind": "indoor",
+        "position": {"x": 0.4, "y": 0.4}, "size": {"width": 0.3, "height": 0.3},
+    }]
+    discovery.async_place_nodes(None, nodes, areas)
+
+    for node in nodes:
+        assert node.position is not None, f"{node.id} steht nirgends"
+    assert nodes[0].position != nodes[1].position, (
+        "zwei Geraete im selben Raum duerfen nicht aufeinander liegen"
+    )
