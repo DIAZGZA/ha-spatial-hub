@@ -769,3 +769,58 @@ def test_the_contract_spells_out_every_command_that_writes():
 
     assert schemas["spatial_hub/action"][1], "action ist administratorpflichtig"
     assert schemas["spatial_hub/area/assign"][1]
+
+
+def test_the_contract_names_the_range_an_editor_may_write():
+    """Beim Lesen ist der geklemmte Garten unsichtbar, beim Schreiben kaputt.
+
+    Ein unabhaengiger Editor liess Geraete nach draussen ziehen und
+    Raeume nicht -- die Haelfte richtig, weil der Unterschied nirgends
+    stand und darum zweimal geraten werden musste. Der Test bindet den
+    Text an das Schema, das die Grenze wirklich zieht.
+    """
+    from custom_components.spatial_hub import websocket
+
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    assert "Klemme beim Ziehen nichts auf `0 … 1`" in text
+    assert "`-1 … 2`" in text
+
+    schema = websocket._POSITION_SCHEMA
+    for axis in ("x", "y"):
+        key = next(one for one in schema if str(one) == axis)
+        # voluptuous verpackt die Grenze; der Text darunter muss sie nennen.
+        assert "min=-1" in repr(schema[key]) and "max=2" in repr(schema[key]), (
+            "der Vertrag nennt -1 bis 2 -- das Schema muss dasselbe sagen"
+        )
+
+
+def test_the_contract_says_where_is_admin_comes_from():
+    """Eine Pruefung verlangen und die Quelle verschweigen.
+
+    § Transport sagt seit je, ein Renderer SOLL administratorpflichtige
+    Bedienelemente an `user.is_admin` weglassen. Woher der Wert kommt,
+    stand nirgends -- er ist nicht im Modell, weil er nicht dem Hub
+    gehoert. Ein unabhaengiger Editor hat die Pruefung darum ganz
+    weggelassen: "ich bekomme das Feld nicht vom Server". Damit zeigt er
+    jedem Gast Knoepfe, die zuverlaessig scheitern -- genau das, was der
+    Satz verhindern wollte.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("## § Transport", 1)[1].split("## §", 1)[0]
+    assert "auth/current_user" in section
+    assert "is_admin" in section
+
+
+def test_the_specification_points_renderers_at_the_right_page():
+    """Derselbe Satz ist fuer Provider wahr und fuer Renderer irrefuehrend.
+
+    Zwei unabhaengige Entwickler haben die Zeile als Widerspruch
+    gemeldet, der zweite sogar mit "SPECIFICATION ist ueberholt oder
+    falsch". Sie ist keins von beidem -- sie beschreibt die andere Seite.
+    Das musste in der Zeile selbst stehen, nicht nur auf der anderen
+    Seite.
+    """
+    text = (ROOT / "docs" / "SPECIFICATION.md").read_text()
+    row = next(line for line in text.splitlines()
+               if line.startswith("| `source`, `target` |"))
+    assert "RENDERER.md § Kennungen" in row

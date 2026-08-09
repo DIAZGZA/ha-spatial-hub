@@ -1955,3 +1955,46 @@ der Prüftisch hätte daraus „kaputter Provider" gemacht.
 `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 371 Python-Tests grün (vorher 369).
+
+---
+
+## Runde 10 — der erste Editor, und der erste Fehler, der etwas kaputt macht
+
+Punkt 3: die Schreibseite. Zum ersten Mal sollte jemand nicht nur zeichnen,
+sondern speichern. Der Editor läuft — Geräte und Räume ziehen, Inspektor mit
+Koordinateneingabe, „Zurücksetzen", `layout/set` und `layout/reset` in genau
+der dokumentierten Form, `null` als Rückwärtsgang verstanden.
+
+**Fund 1 — der geklemmte Garten, diesmal beim Schreiben.** Er begrenzt beim
+Ziehen die Geräte auf `-margin … 1+margin` (richtig) und die **Räume auf
+`0 … 1`** (falsch). Der Hub nimmt `-1 … 2` entgegen; eine Terrasse lässt sich
+in diesem Editor nicht nach draußen ziehen, und was gespeichert wird, ist eine
+Terrasse, die an der Hauswand klebt.
+
+Das ist dieselbe Klemme wie in ChatGPTs allererstem Renderer — aber die
+Wirkung ist eine andere: **beim Lesen ist der Garten nur unsichtbar, beim
+Schreiben ist er kaputt.** Er hat die Hälfte richtig gemacht, weil der
+Unterschied nirgends stand und darum zweimal geraten werden musste.
+
+**Fund 2 — eine Prüfung verlangen und die Quelle verschweigen.** § Transport
+sagt seit je, ein Renderer SOLL administratorpflichtige Bedienelemente an
+`user.is_admin` weglassen. Woher der Wert kommt, stand nirgends — er ist
+nicht im Modell, weil er nicht dem Hub gehört. Er hat die Prüfung deshalb
+ganz weggelassen: „ich bekomme das Feld nicht vom Server". Damit zeigt sein
+Editor jedem Gast Knöpfe, die zuverlässig scheitern — genau das, was der Satz
+verhindern wollte. Jetzt steht `auth/current_user` da, mit Antwortform.
+
+**Fund 3 — dieselbe Zeile zum zweiten Mal gemeldet.** `edge.source` „ohne
+Präfix": für einen Provider wahr, für einen Renderer irreführend. Runde 2
+hatte das schon gemeldet, ich hatte es in RENDERER.md § Kennungen erklärt —
+und dieser hier nennt die Spezifikation trotzdem „überholt oder falsch". Ein
+Hinweis auf der *anderen* Seite hilft nicht; der Verweis steht jetzt in der
+Zeile selbst.
+
+**Korrektur zur letzten Runde** Der Eintrag zu Runde 9 nannte 371 Python-Tests;
+tatsächlich waren es 372.
+
+**Geändert** `docs/RENDERER.md`, `docs/SPECIFICATION.md`,
+`tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 375 Python-Tests grün.

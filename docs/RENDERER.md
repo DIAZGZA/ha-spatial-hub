@@ -102,6 +102,19 @@ administratorpflichtig. Ein Renderer SOLL das an
 `user.is_admin` erkennen und die Bedienelemente weglassen — eine
 Schaltfläche, die zuverlässig scheitert, ist schlechter als keine.
 
+Woher der Wert kommt, stand hier lange nicht, und ein unabhängiger
+Editor hat die Prüfung deshalb ganz weggelassen — „ich bekomme das Feld
+nicht vom Server". Er ist nicht im Modell, denn er gehört nicht dem Hub:
+
+```jsonc
+{ "id": 3, "type": "auth/current_user" }
+// → { "result": { "id": "…", "name": "Jan", "is_admin": true } }
+```
+
+Das ist Home Assistants eigener Befehl, direkt nach `auth_ok` zu
+schicken. Der Hub ist daran nicht beteiligt und erfährt auch nichts
+davon.
+
 Ein Fehler ist **nie** ein Grund, das Modell zu verwerfen. Was gezeichnet
 ist, bleibt gezeichnet.
 
@@ -589,6 +602,18 @@ zweiter Befehl.
 
 `spatial_hub/layout/reset` wirft *alle* Überschreibungen eines
 Gegenstands weg und braucht nur `section` und `key`.
+
+**Klemme beim Ziehen nichts auf `0 … 1`.** Der Hub nimmt `-1 … 2`
+entgegen, und zwar für Bereiche genauso wie für Geräte — der Garten
+liegt außerhalb des Hauses, das ist ja gerade seine Definition. Wer beim
+Ziehen auf `0 … 1` begrenzt, macht aus einer Terrasse etwas, das an der
+Hauswand klebt, und **speichert das auch noch**: Beim Lesen wäre der
+Garten nur unsichtbar, beim Schreiben ist er kaputt.
+
+> Ein unabhängiger Editor hat genau die Hälfte davon richtig gemacht:
+> Geräte durfte man nach draußen ziehen, Räume nicht. Der Unterschied
+> stand nirgends, also musste er zweimal geraten werden, und einmal ging
+> es schief.
 
 > **Und die Regel, ohne die Bearbeiten schadet: niemals ungefragt
 > schreiben.** Was der Benutzer nicht angefasst hat, bekommt keinen
