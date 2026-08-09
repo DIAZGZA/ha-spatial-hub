@@ -190,6 +190,7 @@ werden müsste.
 | `icon_sets` | nein | Eigene Symbole der Provider, siehe § Symbole |
 | `shapes` | nein | Freie Formen im Grundriss |
 | `hidden` | **nein** | Was der Benutzer ausgeblendet hat — siehe unten, es ist kein Filter |
+| `user` | — | **gibt es nicht.** Wer der Benutzer ist, weiß Home Assistant, nicht der Hub — siehe § Transport |
 | `custom_layers`, `custom_layers_are_default` | **nein** | Editor-Sache, siehe unten |
 
 ### Drei Felder an Bereichen, die keiner Tabelle entstammen
@@ -381,6 +382,20 @@ Das gilt auch für `edge.source` und `edge.target` — sie nennen Nodes
 > Renderer-Entwickler ist darüber gestolpert und hat sich am
 > Beispielmodell orientiert, was richtig war.
 
+### Was ein Renderer nicht selbst herleiten muss
+
+Der Hub liefert **jedes Gerät fertig eingeordnet**: `area_id` und
+`floor_id` stehen an jedem Node, auch dort, wo der Provider nur einen
+Bereich genannt hat oder gar nichts. Dasselbe gilt für `position` —
+siehe § Koordinaten — und für `provider_id` und `layer_id`.
+
+Ein Renderer, der aus `area_id` die Etage nachschlägt, weil das Feld
+vielleicht fehlen könnte, baut einen Weg, den nie jemand geht. Ein
+unabhängiger Renderer hat genau das getan und es als Unklarheit gemeldet;
+hier ist die Antwort: **Wenn ein Feld im Modell steht, steht es an jedem
+Gegenstand.** Optional ist, was der Hub nicht wissen kann — `metres`,
+`plot`, `background` —, und das ist dann `null` und nicht abwesend.
+
 Ein Renderer soll das Präfix **nicht auseinandernehmen**, um den Provider
 zu ermitteln. Dafür gibt es `provider_id`. Die Kennung ist eine Kennung:
 undurchsichtig, stabil, und das Einzige, was Layout-Überschreibungen
@@ -450,6 +465,18 @@ sichtbar.
 ---
 
 ## § Symbole
+
+> **Das SVG hier ist sicher und darf ohne weitere Prüfung ins Dokument.**
+> Der Hub hat es bei der Anmeldung gesiebt. Einzelheiten weiter unten —
+> aber wer nur diese Zeile liest, hat genug gelesen.
+
+Der Satz steht bewusst vor allem anderen. Zwei unabhängige Renderer
+haben `icon_sets` **ganz weggelassen** und in ihren Notizen denselben
+Grund genannt: zu riskant, fremdes SVG ins eigene Dokument zu setzen.
+Beide hatten recht, vorsichtig zu sein, und beide haben eine Zusage
+übersehen, die dreißig Zeilen tiefer stand. Ein Grundriss ohne Symbole
+ist das Ergebnis, und der Vertrag verbietet ihn — es war also unsere
+Reihenfolge, nicht ihre Vorsicht.
 
 `icon_sets` enthält die eigenen Symbole der Provider, nach Provider-ID
 und darin nach Schlüssel:
@@ -706,6 +733,15 @@ Zwei Zeilen dieser Tabelle sind der Grund, dass sie hier steht: `size`
 bei einem Bereich und `visible` bei einer Ebene sind die beiden Felder,
 ohne die ein Editor nicht existieren kann — Größe ändern und Ebene
 ausschalten —, und beide waren nirgends als erlaubt genannt.
+
+**Ein Schreiben kommt als Ereignis zurück.** Nach einem angenommenen
+`layout/set` verschickt der Hub ein `{"reason": "layout"}` an alle
+Abonnenten — auch an den, der geschrieben hat. Das ist kein Fehler und
+kein Echo, das man unterdrücken müsste: Es ist die Bestätigung, dass der
+Zug gespeichert ist, und der zweite Bildschirm im Flur sieht ihn dadurch
+auch. Ein Editor SOLL seine eigene Anzeige trotzdem sofort bewegen und
+nicht auf das Ereignis warten — sonst hängt das Gerät eine Netzwerkrunde
+lang am alten Platz.
 
 **`null` ist der Rückwärtsgang.** `{"position": null}` löscht die
 Überschreibung und gibt den Gegenstand an die automatische Anordnung

@@ -89,3 +89,21 @@ Die rechte Spalte ist nicht das bessere Modell, sondern der bessere
 Vertrag. Jede Zeile, in der die beiden sich unterscheiden, ist ein
 Abschnitt, der zwischen ihnen geschrieben wurde — meistens, weil der
 linke ihn schmerzhaft vermisst hat.
+
+## Wenn du einen Editor schreibst
+
+[`kimi_editor/`](kimi_editor/) — **das einzige Beispiel hier, das
+zurückschreibt.** Auch von einem fremden Modell, in fünfzehn Minuten:
+Geräte ziehen, Räume verschieben und in der Größe ändern, zurücksetzen,
+Ebenen schalten, Kamera, Admin-Prüfung. Stufe 3.
+
+Er ist unrepariert übernommen, samt eines Symbols in Plakatgröße, das
+eine CSS-Regel in seinem eigenen Stilblock verursacht hat. Der Fehler
+steht in seiner README, und der Abschnitt, der ihn seither im Vertrag
+erklärt, ist ihm zu verdanken.
+
+Sein Lauf hat fünf Löcher gefunden — mehr als jeder andere, und eines
+davon lag im Hub selbst: Der lieferte Provider-Symbole mit
+kleingeschriebenen SVG-Namen aus (`viewbox` statt `viewBox`). Ein
+Browser repariert das stillschweigend, weshalb es dem eingebauten
+Renderer nie auffiel.

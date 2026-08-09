@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spatial Hub Editor — Stufe 3</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #1a1a1a; color: #e0e0e0; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  #toolbar {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+    background: #252525; border-bottom: 1px solid #333; flex-wrap: wrap; min-height: 48px;
+  }
+  #toolbar input, #toolbar button {
+    background: #333; color: #e0e0e0; border: 1px solid #444; border-radius: 4px;
+    padding: 6px 10px; font-size: 13px; outline: none;
+  }
+  #toolbar input:focus { border-color: #03a9f4; }
+  #toolbar button { cursor: pointer; background: #2a2a2a; }
+  #toolbar button:hover { background: #3a3a3a; border-color: #555; }
+  #toolbar button.active { background: #03a9f4; color: #000; border-color: #03a9f4; }
+  #floor-tabs { display: flex; gap: 4px; margin-left: auto; }
+  #layer-controls {
+    display: flex; gap: 8px; align-items: center; margin-left: 12px;
+    padding-left: 12px; border-left: 1px solid #444;
+  }
+  .layer-toggle {
+    display: flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer;
+    user-select: none; opacity: 0.9;
+  }
+  .layer-toggle input { cursor: pointer; }
+  #scene {
+    flex: 1; position: relative; overflow: hidden; background: #111;
+    cursor: grab;
+  }
+  #scene.panning { cursor: grabbing; }
+  #scene.dragging-node { cursor: move; }
+  #scene.dragging-area { cursor: move; }
+  #scene.resizing { cursor: nwse-resize; }
+  svg { display: block; width: 100%; height: 100%; }
+  .room-label {
+    font-size: 13px; fill: #ccc; text-anchor: middle; pointer-events: none;
+    font-weight: 500; text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+  }
+  .node-label {
+    font-size: 11px; fill: #ddd; text-anchor: middle; pointer-events: none;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.9);
+  }
+  .node { cursor: pointer; }
+  .node-circle {
+    stroke: #fff; stroke-width: 1.5; transition: r 0.15s;
+  }
+  .node:hover .node-circle { stroke-width: 2.5; }
+  .edge-line {
+    stroke-linecap: round; fill: none;
+  }
+  .wall {
+    fill: none; stroke: #888; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .wall.outdoor { stroke: #666; stroke-dasharray: 4 3; }
+  .room-fill {
+    stroke: none; transition: fill-opacity 0.2s;
+  }
+  .room-fill:hover { fill-opacity: 0.15; }
+  .door-opening, .window-opening { fill: #1a1a1a; stroke: none; }
+  .resize-handle {
+    fill: #03a9f4; stroke: #fff; stroke-width: 1; cursor: nwse-resize; opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .area-group:hover .resize-handle { opacity: 1; }
+  .area-group { cursor: move; }
+  #context-menu {
+    position: absolute; background: #2a2a2a; border: 1px solid #444; border-radius: 4px;
+    padding: 4px 0; min-width: 160px; display: none; z-index: 1000; box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  }
+  #context-menu div {
+    padding: 8px 16px; font-size: 13px; cursor: pointer; color: #e0e0e0;
+  }
+  #context-menu div:hover { background: #03a9f4; color: #000; }
+  #context-menu .sep { border-top: 1px solid #444; margin: 4px 0; padding: 0; pointer-events: none; }
+  #status {
+    position: absolute; bottom: 12px; left: 12px; font-size: 12px; color: #888;
+    background: rgba(0,0,0,0.6); padding: 4px 8px; border-radius: 4px; pointer-events: none;
+  }
+  .tooltip {
+    position: absolute; background: rgba(0,0,0,0.85); color: #fff; padding: 4px 8px;
+    border-radius: 4px; font-size: 12px; pointer-events: none; white-space: nowrap;
+    display: none; z-index: 100; border: 1px solid #444;
+  }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <input id="url" type="text" placeholder="ws://homeassistant:8123/api/websocket" style="width:260px;" value="">
+  <input id="token" type="password" placeholder="Long-Lived Access Token" style="width:200px;" value="">
+  <button id="connect">Verbinden</button>
+  <button id="fit">Fit</button>
+  <div id="floor-tabs"></div>
+  <div id="layer-controls"></div>
+</div>
+<div id="scene">
+  <svg id="svg-scene" xmlns="http://www.w3.org/2000/svg">
+    <g id="viewport"></g>
+  </svg>
+  <div id="context-menu"></div>
+  <div id="tooltip" class="tooltip"></div>
+  <div id="status">Bereit</div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // === State ===
+  let ws = null;
+  let model = null;
+  let currentFloorId = null;
+  let camera = { x: 0, y: 0, scale: 1 };
+  let isAdmin = false;
+  let drag = null; // {type, id, orig, startMouse, startWorld, handle}
+  let baseScale = 100;
+  let msgId = 1;
+  const pending = new Map();
+  const sceneEl = document.getElementById('scene');
+  const svgEl = document.getElementById('svg-scene');
+  const vpEl = document.getElementById('viewport');
+  const statusEl = document.getElementById('status');
+  const tooltipEl = document.getElementById('tooltip');
+  const contextMenu = document.getElementById('context-menu');
+
+  // === Helpers ===
+  function setStatus(t) { statusEl.textContent = t; }
+  function send(cmd, cb) {
+    const id = msgId++;
+    cmd.id = id;
+    pending.set(id, cb || (()=>{}));
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(cmd));
+  }
+
+  function worldToScreen(wx, wy) {
+    return {
+      x: (wx * baseScale) * camera.scale + camera.x,
+      y: (wy * baseScale) * camera.scale + camera.y
+    };
+  }
+  function screenToWorld(sx, sy) {
+    const rect = sceneEl.getBoundingClientRect();
+    const mx = sx - rect.left;
+    const my = sy - rect.top;
+    return {
+      x: ((mx - camera.x) / camera.scale) / baseScale,
+      y: ((my - camera.y) / camera.scale) / baseScale
+    };
+  }
+  function px(v) { return v * baseScale; }
+
+  function getFloor() {
+    return model && model.floors.find(f => f.id === currentFloorId);
+  }
+  function getMargin() {
+    const f = getFloor();
+    return (f && f.outdoor_margin != null) ? f.outdoor_margin : 0.28;
+  }
+  function getThemeColor(key, fallback) {
+    if (!model || !model.theme) return fallback;
+    const t = model.theme;
+    if (t.state_colors && t.state_colors[key]) return t.state_colors[key];
+    if (t.fallback && t.fallback.state_colors && t.fallback.state_colors[key]) return t.fallback.state_colors[key];
+    return fallback;
+  }
+  function getQualityColor(q) {
+    if (!model || !model.theme) return '#888';
+    const t = model.theme;
+    if (t.quality_colors && t.quality_colors[q]) return t.quality_colors[q];
+    if (t.fallback && t.fallback.quality_colors && t.fallback.quality_colors[q]) return t.fallback.quality_colors[q];
+    return '#888';
+  }
+  function isNodeVisible(node) {
+    if (!model || !node.provider_id) return true;
+    return model.layers.some(l => l.provider_id === node.provider_id && l.visible);
+  }
+  function getNodeColor(node) {
+    if (node.color) return node.color;
+    if (node.state) return getThemeColor(node.state, '#aaa');
+    return '#aaa';
+  }
+
+  // === WebSocket ===
+  document.getElementById('connect').addEventListener('click', () => {
+    const raw = document.getElementById('url').value.trim();
+    const token = document.getElementById('token').value.trim();
+    if (!raw || !token) { alert('URL und Token eingeben'); return; }
+    const url = raw.replace(/^http/, 'ws').replace(/\/$/, '') + '/api/websocket';
+    setStatus('Verbinde…');
+    ws = new WebSocket(url);
+    ws.onopen = () => {};
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'auth_required') {
+        ws.send(JSON.stringify({ type: 'auth', access_token: token }));
+      } else if (msg.type === 'auth_ok') {
+        setStatus('Authentifiziert');
+        send({ type: 'auth/current_user' }, (res) => {
+          if (res.success) isAdmin = !!res.result.is_admin;
+        });
+        loadModel();
+        send({ type: 'spatial_hub/subscribe' }, () => {});
+      } else if (msg.type === 'auth_invalid') {
+        setStatus('Auth fehlgeschlagen');
+        alert('Auth fehlgeschlagen: ' + (msg.message || ''));
+      } else if (msg.type === 'result') {
+        const cb = pending.get(msg.id);
+        if (cb) { cb(msg); pending.delete(msg.id); }
+      } else if (msg.type === 'event') {
+        loadModel();
+      }
+    };
+    ws.onerror = () => setStatus('WebSocket-Fehler');
+    ws.onclose = () => setStatus('Getrennt');
+  });
+
+  function loadModel() {
+    send({ type: 'spatial_hub/model' }, (res) => {
+      if (res.success) {
+        model = res.result;
+        if (!currentFloorId && model.floors && model.floors.length) {
+          currentFloorId = model.floors[0].id;
+        }
+        renderUI();
+        renderScene();
+        setStatus('Modell geladen');
+      } else {
+        setStatus('Modell-Fehler: ' + (res.error && res.error.message || 'Unbekannt'));
+      }
+    });
+  }
+
+  // === UI: Floor Tabs & Layers ===
+  function renderUI() {
+    if (!model) return;
+    const ft = document.getElementById('floor-tabs');
+    ft.innerHTML = '';
+    model.floors.forEach(f => {
+      const b = document.createElement('button');
+      b.textContent = f.name || f.id;
+      b.dataset.floor = f.id;
+      if (f.id === currentFloorId) b.classList.add('active');
+      b.addEventListener('click', () => { currentFloorId = f.id; renderUI(); renderScene(); });
+      ft.appendChild(b);
+    });
+
+    const lc = document.getElementById('layer-controls');
+    lc.innerHTML = '';
+    const byProv = {};
+    model.layers.forEach(l => {
+      if (!byProv[l.provider_id]) byProv[l.provider_id] = [];
+      byProv[l.provider_id].push(l);
+    });
+    Object.keys(byProv).forEach(pid => {
+      const prov = model.providers.find(p => p.id === pid);
+      const name = prov ? prov.name : pid;
+      const anyVisible = byProv[pid].some(l => l.visible);
+      const label = document.createElement('label');
+      label.className = 'layer-toggle';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = anyVisible;
+      cb.addEventListener('change', () => {
+        byProv[pid].forEach(l => {
+          if (l.visible !== cb.checked) {
+            l.visible = cb.checked;
+            send({ type: 'spatial_hub/layout/set', section: 'layers', key: l.id, values: { visible: cb.checked } });
+          }
+        });
+        renderScene();
+      });
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(name));
+      lc.appendChild(label);
+    });
+  }
+
+  // === Rendering ===
+  function renderScene() {
+    vpEl.innerHTML = '';
+    if (!model || !currentFloorId) return;
+    const floor = getFloor();
+    if (!floor) return;
+
+    const margin = getMargin();
+    const W = sceneEl.clientWidth;
+    const H = sceneEl.clientHeight;
+    baseScale = Math.min(W, H) / (1 + 2 * margin);
+
+    // Camera: center the house initially if at default
+    if (camera.scale === 1 && camera.x === 0 && camera.y === 0) {
+      const housePx = (1 + 2 * margin) * baseScale;
+      camera.x = (W - housePx) / 2;
+      camera.y = (H - housePx) / 2;
+    }
+    vpEl.setAttribute('transform', `translate(${camera.x.toFixed(2)}, ${camera.y.toFixed(2)}) scale(${camera.scale.toFixed(4)})`);
+
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+    vpEl.appendChild(defs);
+
+    // Background / Plot
+    if (floor.plot && floor.plot.length >= 3) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      let d = '';
+      floor.plot.forEach((p, i) => {
+        const x = px(p.x + margin), y = px(p.y + margin);
+        d += (i === 0 ? 'M' : 'L') + x + ',' + y;
+      });
+      d += 'Z';
+      path.setAttribute('d', d);
+      path.setAttribute('fill', '#1e2a1e');
+      path.setAttribute('stroke', '#2a3a2a');
+      path.setAttribute('stroke-width', '1');
+      vpEl.appendChild(path);
+    }
+
+    // Areas
+    const areas = model.areas.filter(a => a.floor_id === currentFloorId);
+    // Sort: indoor first, then outdoor/service, so outdoor draws over? Actually outdoor should be behind or around.
+    // Draw indoor first, then outdoor
+    const order = { indoor: 0, service: 1, outdoor: 2, virtual: 3 };
+    areas.sort((a, b) => (order[a.kind]||0) - (order[b.kind]||0));
+    areas.forEach(area => drawArea(area, margin));
+
+    // Edges (both ends on this floor and visible)
+    const visibleNodeIds = new Set(model.nodes.filter(n => n.floor_id === currentFloorId && isNodeVisible(n)).map(n => n.id));
+    model.edges.forEach(edge => {
+      if (visibleNodeIds.has(edge.source) && visibleNodeIds.has(edge.target)) {
+        drawEdge(edge, margin);
+      }
+    });
+
+    // Nodes
+    model.nodes.filter(n => n.floor_id === currentFloorId && isNodeVisible(n)).forEach(node => drawNode(node, margin));
+  }
+
+  function drawArea(area, margin) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'area-group');
+    g.dataset.areaId = area.id;
+
+    const shape = area.shape && area.shape.length >= 3 ? area.shape : [{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+    const cx = area.position ? area.position.x : 0.5;
+    const cy = area.position ? area.position.y : 0.5;
+    const w = area.size ? area.size.width : 1;
+    const h = area.size ? area.size.height : 1;
+    const left = cx - w/2;
+    const top = cy - h/2;
+
+    // Transform shape to world
+    const pts = shape.map(p => ({ x: left + p.x * w, y: top + p.y * h }));
+
+    // Room fill
+    const roomStyle = (model.theme && model.theme.room_style) || 'filled';
+    if (roomStyle !== 'none') {
+      let d = '';
+      pts.forEach((p, i) => {
+        const x = px(p.x + margin), y = px(p.y + margin);
+        d += (i === 0 ? 'M' : 'L') + x + ',' + y;
+      });
+      d += 'Z';
+      const fill = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      fill.setAttribute('d', d);
+      fill.setAttribute('class', 'room-fill');
+      if (area.kind === 'outdoor') {
+        fill.setAttribute('fill', area.surface === 'water' ? '#1a3a4a' : (area.surface === 'paved' ? '#2a2a2a' : '#1e2e1e'));
+      } else if (area.kind === 'service') {
+        fill.setAttribute('fill', '#2a2520');
+      } else {
+        fill.setAttribute('fill', '#252525');
+      }
+      fill.setAttribute('fill-opacity', roomStyle === 'filled' ? '0.6' : '0');
+      g.appendChild(fill);
+    }
+
+    // Walls with openings
+    const openings = [];
+    if (area.doors) area.doors.forEach(o => openings.push({...o, type:'door'}));
+    if (area.windows) area.windows.forEach(o => openings.push({...o, type:'window'}));
+    const bySide = {};
+    openings.forEach(o => {
+      if (o.side >= 0 && o.side < pts.length) {
+        if (!bySide[o.side]) bySide[o.side] = [];
+        bySide[o.side].push(o);
+      }
+    });
+
+    const hw = (model.theme && model.theme.house_weight) || 1.0;
+    const wallWidth = (area.kind === 'outdoor' ? 1.5 : (area.kind === 'service' ? 2 : 2.5)) * hw;
+    const wallClass = area.kind === 'outdoor' ? 'wall outdoor' : 'wall';
+
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i+1) % pts.length];
+      const ops = (bySide[i] || []).sort((x,y) => x.at - y.at);
+      // Build segments
+      const segs = [{t0:0, t1:1, open:false}];
+      ops.forEach(o => {
+        const half = o.width / 2;
+        const s = Math.max(0, o.at - half);
+        const e = Math.min(1, o.at + half);
+        // Subtract opening from segments
+        const newSegs = [];
+        segs.forEach(seg => {
+          if (seg.open) { newSegs.push(seg); return; }
+          if (e <= seg.t0 || s >= seg.t1) { newSegs.push(seg); return; }
+          if (s > seg.t0) newSegs.push({t0: seg.t0, t1: s, open: false});
+          newSegs.push({t0: Math.max(seg.t0, s), t1: Math.min(seg.t1, e), open: true, type: o.type});
+          if (e < seg.t1) newSegs.push({t0: e, t1: seg.t1, open: false});
+        });
+        // Replace segs
+        segs.length = 0; segs.push(...newSegs);
+      });
+      // Merge adjacent open segments
+      const merged = [];
+      segs.forEach(seg => {
+        if (merged.length && merged[merged.length-1].open && seg.open) {
+          merged[merged.length-1].t1 = seg.t1;
+        } else {
+          merged.push({...seg});
+        }
+      });
+      merged.forEach(seg => {
+        const p0 = lerp(a, b, seg.t0);
+        const p1 = lerp(a, b, seg.t1);
+        if (!seg.open) {
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', px(p0.x + margin));
+          line.setAttribute('y1', px(p0.y + margin));
+          line.setAttribute('x2', px(p1.x + margin));
+          line.setAttribute('y2', px(p1.y + margin));
+          line.setAttribute('class', wallClass);
+          line.setAttribute('stroke-width', wallWidth);
+          g.appendChild(line);
+        } else {
+          // Draw opening background (cut)
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          // Actually for openings we just don't draw the wall; for windows we could draw a sill, but keep simple
+          if (seg.type === 'window') {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', px(p0.x + margin));
+            line.setAttribute('y1', px(p0.y + margin));
+            line.setAttribute('x2', px(p1.x + margin));
+            line.setAttribute('y2', px(p1.y + margin));
+            line.setAttribute('stroke', '#555');
+            line.setAttribute('stroke-width', wallWidth * 0.6);
+            line.setAttribute('stroke-linecap', 'round');
+            g.appendChild(line);
+          }
+        }
+      });
+    }
+
+    // Label
+    const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    label.setAttribute('x', px(cx + margin));
+    label.setAttribute('y', px(cy + margin));
+    label.setAttribute('class', 'room-label');
+    label.textContent = area.name || area.id;
+    g.appendChild(label);
+
+    // Resize handles (corners of the bbox)
+    if (area.kind !== 'outdoor' && area.kind !== 'virtual') {
+      const corners = [
+        {x: left, y: top, cursor: 'nwse-resize', dx:-1, dy:-1},
+        {x: left+w, y: top, cursor: 'nesw-resize', dx:1, dy:-1},
+        {x: left, y: top+h, cursor: 'nesw-resize', dx:-1, dy:1},
+        {x: left+w, y: top+h, cursor: 'nwse-resize', dx:1, dy:1},
+      ];
+      corners.forEach((c, idx) => {
+        const handle = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        const s = 6 / camera.scale; // constant screen size
+        handle.setAttribute('x', px(c.x + margin) - s/2);
+        handle.setAttribute('y', px(c.y + margin) - s/2);
+        handle.setAttribute('width', s);
+        handle.setAttribute('height', s);
+        handle.setAttribute('class', 'resize-handle');
+        handle.dataset.handle = idx;
+        handle.dataset.dx = c.dx;
+        handle.dataset.dy = c.dy;
+        g.appendChild(handle);
+      });
+    }
+
+    vpEl.appendChild(g);
+  }
+
+  function lerp(a, b, t) {
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  }
+
+  function drawEdge(edge, margin) {
+    const src = model.nodes.find(n => n.id === edge.source);
+    const tgt = model.nodes.find(n => n.id === edge.target);
+    if (!src || !tgt || !src.position || !tgt.position) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', px(src.position.x + margin));
+    line.setAttribute('y1', px(src.position.y + margin));
+    line.setAttribute('x2', px(tgt.position.x + margin));
+    line.setAttribute('y2', px(tgt.position.y + margin));
+    line.setAttribute('class', 'edge-line');
+    const col = edge.color || getQualityColor(edge.quality || 'unknown');
+    line.setAttribute('stroke', col);
+    line.setAttribute('stroke-width', (edge.width || 2) / camera.scale); // keep screen constant? No, world constant is fine
+    if (edge.dashed) line.setAttribute('stroke-dasharray', '6,4');
+    g.appendChild(line);
+    if (edge.label) {
+      const mx = (src.position.x + tgt.position.x) / 2;
+      const my = (src.position.y + tgt.position.y) / 2;
+      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      text.setAttribute('x', px(mx + margin));
+      text.setAttribute('y', px(my + margin));
+      text.setAttribute('class', 'node-label');
+      text.setAttribute('fill', '#bbb');
+      text.textContent = edge.label;
+      g.appendChild(text);
+    }
+    vpEl.appendChild(g);
+  }
+
+  function drawNode(node, margin) {
+    if (!node.position) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'node');
+    g.dataset.nodeId = node.id;
+    g.style.cursor = 'pointer';
+
+    const x = px(node.position.x + margin);
+    const y = px(node.position.y + margin);
+    const size = ((model.theme && model.theme.node_size) || 1.0) * 10;
+
+    // Circle background
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', x);
+    circle.setAttribute('cy', y);
+    circle.setAttribute('r', size);
+    circle.setAttribute('class', 'node-circle');
+    circle.setAttribute('fill', getNodeColor(node));
+    g.appendChild(circle);
+
+    // Icon
+    let svgStr = null;
+    if (model.icon_sets && model.icon_sets[node.provider_id] && model.icon_sets[node.provider_id][node.icon]) {
+      svgStr = model.icon_sets[node.provider_id][node.icon].svg;
+    }
+    if (svgStr) {
+      const iconG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      iconG.innerHTML = svgStr;
+      const svgIcon = iconG.querySelector('svg');
+      if (svgIcon) {
+        const isz = size * 1.6;
+        svgIcon.setAttribute('x', x - isz/2);
+        svgIcon.setAttribute('y', y - isz/2);
+        svgIcon.setAttribute('width', isz);
+        svgIcon.setAttribute('height', isz);
+        svgIcon.removeAttribute('style');
+        svgIcon.setAttribute('color', '#fff');
+        g.appendChild(svgIcon);
+      }
+    }
+
+    // Label
+    if ((model.theme && model.theme.labels) !== 'never') {
+      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      text.setAttribute('x', x);
+      text.setAttribute('y', y + size + 14);
+      text.setAttribute('class', 'node-label');
+      text.textContent = node.label || node.id.split(':').pop();
+      g.appendChild(text);
+    }
+
+    // Hover tooltip via events
+    g.addEventListener('mouseenter', (e) => {
+      tooltipEl.style.display = 'block';
+      tooltipEl.textContent = (node.label || node.id) + (node.state ? ' • ' + node.state : '');
+    });
+    g.addEventListener('mousemove', (e) => {
+      tooltipEl.style.left = (e.clientX + 12) + 'px';
+      tooltipEl.style.top = (e.clientY + 12) + 'px';
+    });
+    g.addEventListener('mouseleave', () => { tooltipEl.style.display = 'none'; });
+
+    vpEl.appendChild(g);
+  }
+
+  // === Camera ===
+  function fitCamera() {
+    camera = { x: 0, y: 0, scale: 1 };
+    renderScene();
+  }
+  document.getElementById('fit').addEventListener('click', fitCamera);
+
+  sceneEl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const rect = sceneEl.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    // World pos under mouse before zoom
+    const wx = (mx - camera.x) / camera.scale;
+    const wy = (my - camera.y) / camera.scale;
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    camera.scale = Math.max(0.4, Math.min(6, camera.scale * factor));
+    // Adjust camera so world pos stays under mouse
+    camera.x = mx - wx * camera.scale;
+    camera.y = my - wy * camera.scale;
+    renderScene();
+  }, { passive: false });
+
+  // === Drag & Interaction ===
+  function getMousePos(e) {
+    if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    return { x: e.clientX, y: e.clientY };
+  }
+
+  function pickTarget(e) {
+    const p = getMousePos(e);
+    // Check nodes first (smaller, on top)
+    const nodes = Array.from(vpEl.querySelectorAll('.node'));
+    for (const el of nodes) {
+      const rect = el.getBoundingClientRect();
+      if (p.x >= rect.left && p.x <= rect.right && p.y >= rect.top && p.y <= rect.bottom) {
+        return { type: 'node', id: el.dataset.nodeId, el };
+      }
+    }
+    // Check resize handles
+    const handles = Array.from(vpEl.querySelectorAll('.resize-handle'));
+    for (const el of handles) {
+      const rect = el.getBoundingClientRect();
+      if (p.x >= rect.left && p.x <= rect.right && p.y >= rect.top && p.y <= rect.bottom) {
+        const g = el.closest('.area-group');
+        return { type: 'resize', id: g && g.dataset.areaId, el, handle: el.dataset.handle, dx: +el.dataset.dx, dy: +el.dataset.dy };
+      }
+    }
+    // Check areas
+    const areas = Array.from(vpEl.querySelectorAll('.area-group'));
+    for (const el of areas) {
+      const rect = el.getBoundingClientRect();
+      if (p.x >= rect.left && p.x <= rect.right && p.y >= rect.top && p.y <= rect.bottom) {
+        // Only if clicking on fill or wall, not on handle (already checked)
+        return { type: 'area', id: el.dataset.areaId, el };
+      }
+    }
+    return { type: 'pan' };
+  }
+
+  sceneEl.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 && e.button !== 1) return; // only left and middle
+    if (contextMenu.style.display === 'block') contextMenu.style.display = 'none';
+    const target = pickTarget(e);
+    const world = screenToWorld(e.clientX, e.clientY);
+    drag = {
+      type: target.type,
+      id: target.id,
+      startMouse: { x: e.clientX, y: e.clientY },
+      startWorld: world,
+      orig: null,
+      handle: target.handle ? { idx: target.handle, dx: target.dx, dy: target.dy } : null
+    };
+
+    if (target.type === 'node') {
+      const node = model.nodes.find(n => n.id === target.id);
+      if (node) drag.orig = { x: node.position.x, y: node.position.y };
+      sceneEl.classList.add('dragging-node');
+    } else if (target.type === 'area') {
+      const area = model.areas.find(a => a.id === target.id);
+      if (area && area.position) drag.orig = { x: area.position.x, y: area.position.y, width: area.size.width, height: area.size.height };
+      sceneEl.classList.add('dragging-area');
+    } else if (target.type === 'resize') {
+      const area = model.areas.find(a => a.id === target.id);
+      if (area && area.position) drag.orig = { x: area.position.x, y: area.position.y, width: area.size.width, height: area.size.height };
+      sceneEl.classList.add('resizing');
+    } else {
+      sceneEl.classList.add('panning');
+      drag.orig = { x: camera.x, y: camera.y };
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    e.preventDefault();
+    if (drag.type === 'pan') {
+      camera.x = drag.orig.x + (e.clientX - drag.startMouse.x);
+      camera.y = drag.orig.y + (e.clientY - drag.startMouse.y);
+      renderScene();
+      return;
+    }
+    const world = screenToWorld(e.clientX, e.clientY);
+    const dx = world.x - drag.startWorld.x;
+    const dy = world.y - drag.startWorld.y;
+
+    if (drag.type === 'node') {
+      const node = model.nodes.find(n => n.id === drag.id);
+      if (node && drag.orig) {
+        node.position.x = drag.orig.x + dx;
+        node.position.y = drag.orig.y + dy;
+        // Update DOM directly for performance
+        const el = vpEl.querySelector('.node[data-node-id="' + drag.id + '"]');
+        if (el) {
+          const margin = getMargin();
+          const x = px(node.position.x + margin);
+          const y = px(node.position.y + margin);
+          const circle = el.querySelector('circle');
+          if (circle) { circle.setAttribute('cx', x); circle.setAttribute('cy', y); }
+          const svgIcon = el.querySelector('svg');
+          if (svgIcon) {
+            const isz = ((model.theme && model.theme.node_size) || 1.0) * 16;
+            svgIcon.setAttribute('x', x - isz/2); svgIcon.setAttribute('y', y - isz/2);
+          }
+          const text = el.querySelector('text');
+          if (text) { text.setAttribute('x', x); text.setAttribute('y', y + ((model.theme && model.theme.node_size) || 1.0) * 10 + 14); }
+          // Move connected edges
+          renderScene(); // simplest: re-render edges
+        }
+      }
+    } else if (drag.type === 'area') {
+      const area = model.areas.find(a => a.id === drag.id);
+      if (area && drag.orig && area.position) {
+        area.position.x = Math.max(-1, Math.min(2, drag.orig.x + dx));
+        area.position.y = Math.max(-1, Math.min(2, drag.orig.y + dy));
+        renderScene();
+      }
+    } else if (drag.type === 'resize') {
+      const area = model.areas.find(a => a.id === drag.id);
+      if (area && drag.orig && area.position && area.size) {
+        const dxw = dx * drag.handle.dx * 2; // because position is center
+        const dyh = dy * drag.handle.dy * 2;
+        const newW = Math.max(0.05, drag.orig.width + dxw);
+        const newH = Math.max(0.05, drag.orig.height + dyh);
+        area.size.width = newW;
+        area.size.height = newH;
+        // Adjust position to keep opposite corner fixed
+        area.position.x = drag.orig.x + (newW - drag.orig.width) * drag.handle.dx * 0.5;
+        area.position.y = drag.orig.y + (newH - drag.orig.height) * drag.handle.dy * 0.5;
+        renderScene();
+      }
+    }
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (!drag) return;
+    if (drag.type === 'node' && drag.orig) {
+      const node = model.nodes.find(n => n.id === drag.id);
+      if (node) {
+        const dx = node.position.x - drag.orig.x;
+        const dy = node.position.y - drag.orig.y;
+        if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) {
+          send({ type: 'spatial_hub/layout/set', section: 'nodes', key: node.id, values: { position: { x: node.position.x, y: node.position.y, z: node.position.z || 0 } } });
+        }
+      }
+      sceneEl.classList.remove('dragging-node');
+    } else if (drag.type === 'area' && drag.orig) {
+      const area = model.areas.find(a => a.id === drag.id);
+      if (area) {
+        const dx = area.position.x - drag.orig.x;
+        const dy = area.position.y - drag.orig.y;
+        if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) {
+          send({ type: 'spatial_hub/layout/set', section: 'areas', key: area.id, values: { position: { x: area.position.x, y: area.position.y, z: area.position.z || 0 } } });
+        }
+      }
+      sceneEl.classList.remove('dragging-area');
+    } else if (drag.type === 'resize' && drag.orig) {
+      const area = model.areas.find(a => a.id === drag.id);
+      if (area) {
+        const dw = area.size.width - drag.orig.width;
+        const dh = area.size.height - drag.orig.height;
+        if (Math.abs(dw) > 0.001 || Math.abs(dh) > 0.001 || Math.abs(area.position.x - drag.orig.x) > 0.001 || Math.abs(area.position.y - drag.orig.y) > 0.001) {
+          send({ type: 'spatial_hub/layout/set', section: 'areas', key: area.id, values: {
+            position: { x: area.position.x, y: area.position.y, z: area.position.z || 0 },
+            size: { width: area.size.width, height: area.size.height }
+          }});
+        }
+      }
+      sceneEl.classList.remove('resizing');
+    } else if (drag.type === 'pan') {
+      sceneEl.classList.remove('panning');
+    }
+    drag = null;
+  });
+
+  // === Context Menu ===
+  sceneEl.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const target = pickTarget(e);
+    if (target.type === 'node' || target.type === 'area') {
+      contextMenu.innerHTML = '';
+      const reset = document.createElement('div');
+      reset.textContent = target.type === 'node' ? 'Gerät zurücksetzen' : 'Raum zurücksetzen';
+      reset.addEventListener('click', () => {
+        contextMenu.style.display = 'none';
+        if (!isAdmin) { alert('Admin-Rechte erforderlich'); return; }
+        send({ type: 'spatial_hub/layout/reset', section: target.type === 'node' ? 'nodes' : 'areas', key: target.id }, (res) => {
+          if (res.success) loadModel();
+        });
+      });
+      contextMenu.appendChild(reset);
+      if (target.type === 'node') {
+        const node = model.nodes.find(n => n.id === target.id);
+        if (node && node.actions && node.actions.length) {
+          contextMenu.appendChild(document.createElement('div')).className = 'sep';
+          node.actions.forEach(act => {
+            const div = document.createElement('div');
+            div.textContent = (act.confirm ? '⚠ ' : '') + (act.label || act.id);
+            div.addEventListener('click', () => {
+              contextMenu.style.display = 'none';
+              if (!isAdmin) { alert('Admin-Rechte erforderlich'); return; }
+              if (act.confirm && !confirm('Aktion ausführen: ' + (act.label || act.id) + '?')) return;
+              send({ type: 'spatial_hub/action', kind: 'node', item_id: node.id, action: act.id, data: {} }, (res) => {
+                if (!res.success) alert('Fehler: ' + (res.error && res.error.message || 'Unbekannt'));
+              });
+            });
+            contextMenu.appendChild(div);
+          });
+        }
+      }
+      contextMenu.style.left = e.clientX + 'px';
+      contextMenu.style.top = e.clientY + 'px';
+      contextMenu.style.display = 'block';
+    } else {
+      contextMenu.style.display = 'none';
+    }
+  });
+
+  // Click away context menu
+  sceneEl.addEventListener('click', () => { contextMenu.style.display = 'none'; });
+
+  // === Keyboard ===
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      contextMenu.style.display = 'none';
+      if (drag) { drag = null; renderScene(); }
+    }
+  });
+
+  // === Init ===
+  // Load from URL params for convenience
+  const params = new URLSearchParams(location.search);
+  if (params.get('url')) document.getElementById('url').value = params.get('url');
+  if (params.get('token')) document.getElementById('token').value = params.get('token');
+
+})();
+</script>
+</body>
+</html>

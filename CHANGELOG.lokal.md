@@ -2382,3 +2382,65 @@ der Prosa." Das ist genau die Rolle, die die README ihm zuweist — und
 die einzige Stelle, an der es ihn in die Irre geschickt hat, war Punkt 3.
 
 454 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## 2ba722a — Kimis Editor als Ausstellungsstück, und Groks drei Läufe
+
+**Der Editor kommt rein.** `examples/kimi_editor/` — das einzige
+Beispiel im Repo, das zurückschreibt, in fünfzehn Minuten gebaut.
+Unrepariert übernommen, samt des Symbols in Plakatgröße, das eine
+CSS-Regel in seinem eigenen Stilblock verursacht.
+
+Der Test dafür ist ein anderer als bei den Renderern: Für die
+Schreibseite gibt es kein Bild. `tests/test_kimi_editor.py` zieht ihn
+durch den Prüfstand, schreibt jeden gesendeten Befehl mit und hält ihn
+gegen die **echten** voluptuous-Schemata aus `websocket.py`. Ergebnis:
+gültig. Dazu Tests darauf, dass er nie ungefragt schreibt, dass er
+Home Assistant nach `is_admin` fragt statt das Modell, und dass er beim
+Ziehen nicht auf `0 … 1` klemmt.
+
+**Grok hat alle drei Pakete in acht Minuten gemacht.** Der Provider
+läuft sauber durch `check_provider.py` — neun Knoten, fünf Kanten, keine
+Warnung. Renderer und Editor zeichnen einen richtigen Grundriss mit
+L-Zimmer, Schwenkbögen und Fenstern.
+
+**Beide zeichnen aber keine Geräte.** Nur Beschriftungen, kein einziges
+Symbol. Sein Grund steht in den Notizen: „zu riskant ohne genaue
+Schema-Kenntnis der SVG-Sicherheit". Damit sind es **zwei von drei**
+fremden Renderern, die `icon_sets` aus Vorsicht weggelassen haben —
+obwohl in § Symbole eine ausdrückliche Zusicherung steht, dass das SVG
+gesiebt ist. Sie stand dreißig Zeilen zu tief. Jetzt steht sie als
+erster Absatz des Abschnitts, vor allem anderen. Das war unsere
+Reihenfolge, nicht ihre Vorsicht.
+
+**Drei weitere Stellen aus seinen Notizen:**
+
+- **Ein Schreiben kommt als Ereignis zurück.** Er hat gefragt, ob der
+  Hub nach `layout/set` ein Ereignis schickt. Er tut es. Jetzt steht
+  dort auch, was das für einen Editor heißt: eigene Anzeige sofort
+  bewegen, nicht auf die Netzwerkrunde warten.
+- **Was ein Renderer nicht herleiten muss.** Er hat einen Weg gebaut,
+  um aus `area_id` die Etage nachzuschlagen, falls `floor_id` fehlt. Sie
+  fehlt nie. Neuer Abschnitt in § Kennungen: Steht ein Feld im Modell,
+  steht es an jedem Gegenstand.
+- **Die Capability-Liste.** Vierter unabhängiger Provider, der danach
+  fragt. Sie steht jetzt vollständig im Shim, mit der eigentlichen
+  Antwort daneben: Alle sieben werden aus dem abgeleitet, was man
+  ohnehin übergibt, und die richtige Handlung ist meistens, nichts zu
+  setzen. Dazu die `history`-Signatur ausgeschrieben — er hatte
+  `(kind, item_id, start, end)` geraten und wäre mit einem Argument zu
+  wenig aufgerufen worden.
+
+**Und ein Fund im Werkzeug:** `check_provider.py` ist an
+`DataUpdateCoordinator[dict[str, Any]]` gescheitert — die übliche
+Schreibweise in Home Assistant. Das Doppel hat eine völlig richtige
+Integration schon beim Import abgewiesen, mit einem Fehler, der wie ihr
+Fehler aussah.
+
+**Nicht geändert:** Er hat `hidden` als „nur skizziert" gemeldet und
+dagegen gefiltert. Dazu gibt es seit Wochen einen eigenen Abschnitt
+(„`hidden` ist eine Quittung, keine Aufgabe"). Nicht jede Meldung ist
+ein Loch.
+
+467 Python-Tests, 389 Node-Tests, alle grün.

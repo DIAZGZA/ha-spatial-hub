@@ -364,3 +364,32 @@ def test_zero_is_a_measurement_not_a_missing_value():
 
     plain = node("a")
     assert set(plain) == {"id"}, "ein Knoten ohne Angaben bleibt nackt"
+
+
+def test_the_shim_enumerates_every_capability():
+    """Vier fremde Provider haben nach der Liste gefragt.
+
+    Sie stand nirgends -- weder in der Spezifikation noch im Shim --,
+    und jeder hat geraten, welche Flaggen es gibt. Die Antwort ist,
+    dass man sie fast nie setzen muss.
+    """
+    text = (ROOT / "sdk" / "spatial_hub_provider.py").read_text()
+    doc = text.split("``capabilities`` is the full list", 1)[1].split('"""', 1)[0]
+    for flag in ("nodes", "edges", "history", "actions", "custom_icons",
+                 "popup", "animation"):
+        assert flag in doc, flag
+    assert "inferred" in doc
+
+
+def test_the_shim_spells_out_what_history_takes():
+    """Ein unabhaengiger Provider hat `(kind, item_id, start, end)`
+    geraten und waere mit einem Argument zu wenig aufgerufen worden."""
+    text = (ROOT / "sdk" / "spatial_hub_provider.py").read_text()
+    assert "def history(kind, item_id, hours)" in text
+    assert "takes **hours**, not a start and an end" in text
+
+
+def test_the_two_names_for_one_action_are_explained():
+    """`action_id` im Rueckruf, `action` auf der Leitung."""
+    text = (ROOT / "sdk" / "spatial_hub_provider.py").read_text()
+    assert "``action_id`` in the callback and ``action``" in text

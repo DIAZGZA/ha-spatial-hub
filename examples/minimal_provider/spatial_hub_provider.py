@@ -169,13 +169,41 @@ def spatial_provider(
             return {"success": True, "message": "…"}
 
         def history(kind, item_id, hours) -> list:
-            return [{"t": "2026-01-01T00:00:00Z", "value": 1.0}, …]
+            # hours     a plain int, how far back to look; default 24
+            # returns   newest last, each point {"t": ISO-8601, "value": number}
+            return [{"t": "2026-01-01T00:00:00Z", "value": 1.0}]
+
+    ``history`` takes **hours**, not a start and an end: the renderer
+    asks "the last day", not "this window". An independent provider
+    guessed ``(kind, item_id, start, end)`` and would have been called
+    with one argument too few -- which is why the signature is spelled
+    out here rather than sketched.
+
+    The parameter is called ``action_id`` in the callback and ``action``
+    on the wire. Same value, ``node.actions[].id``; the renderer's
+    message field and your parameter name simply never had to agree.
 
     Both may be async. Anything but a dict from ``action`` counts as
     plain success; anything but a list from ``history`` counts as no
     history. Raising is safe -- it costs this one call, nothing else.
     The ``message`` is shown to the user, so write it for them: the hub
     passes it through untouched and never invents one.
+
+    ``capabilities`` is the full list, and there is no other::
+
+        nodes          you return nodes                  inferred
+        edges          you return edges                  inferred
+        history        you passed history=               inferred
+        actions        any node or edge carries actions  inferred
+        custom_icons   you passed icon_set=              inferred
+        popup          you passed panel_url=             inferred
+        animation      any edge sets animated=True       inferred
+
+    Every one of them is worked out from what you actually passed, so
+    the usual answer is to pass nothing. Setting one by hand overrides
+    the guess -- useful to say "no animations, please" about data that
+    happens to carry them, and useless for claiming something you cannot
+    do: the hub asks you, not the flag.
     """
     provider = SpatialHubProvider(
         hass,

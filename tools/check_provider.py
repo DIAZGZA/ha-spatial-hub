@@ -57,6 +57,13 @@ def _stub_update_coordinator() -> None:
     module = types.ModuleType(name)
 
     class DataUpdateCoordinator:
+        # `DataUpdateCoordinator[dict[str, Any]]` ist die uebliche
+        # Schreibweise in Home Assistant, und ein Doppel ohne das weist
+        # eine voellig richtige Integration schon beim Import ab --
+        # mit einem Fehler, der wie ihr Fehler aussieht.
+        def __class_getitem__(cls, _item):
+            return cls
+
         def __init__(self, hass, logger=None, *, name="", update_interval=None,
                      update_method=None, **_kwargs) -> None:
             self.hass = hass
