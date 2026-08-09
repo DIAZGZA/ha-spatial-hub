@@ -2154,3 +2154,38 @@ drei sind Formulierungen, keine Fehler; er sagt das auch selbst.
 **Geändert** `docs/RENDERER.md`, `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 384 Python-Tests grün (vorher 382).
+
+---
+
+## 2b87e96 — Der zweite fremde Renderer, unter eigenem Namen
+
+**Anlass:** Der erste fremde Renderer im Repo (`examples/chatgpt_renderer/`)
+ist ein Stufe-1-Renderer mit einer langen Lückenliste. Er belegt, dass ein
+Außenstehender aus dem öffentlichen Modell etwas bauen kann — aber nur
+etwas Einfaches. Ein zweiter, gegen die heutige Fassung des Vertrags
+gebaut, belegt etwas anderes: dass der Vertrag inzwischen für einen
+Grundriss reicht.
+
+**Was dazukam:** `examples/kimi_renderer/` — Renderer von Kimi K2.6,
+unverändert übernommen, samt seiner eigenen `NOTIZEN.md`. Er zeichnet
+Raumkonturen, Türen mit Schwenkbogen, Fenster als echte Öffnung in der
+Mauer, unterschiedliche Wandstärken außen und innen, Grundstück und
+Umriss, eigene Symbole aus `icon_sets`, und er hängt die Sichtbarkeit an
+den Provider statt an die Ebene. Stufe 2 statt Stufe 1.
+
+Beide Beispiele heißen jetzt nach ihrem Urheber. Das ist kein Ornament:
+wer sie vergleicht, muss wissen, dass es zwei verschiedene Autoren sind
+und nicht zwei Versuche desselben.
+
+**Die Vergleichstabelle** in `examples/README.md` ist der eigentliche
+Inhalt dieses Commits. Jede Zeile, in der die beiden sich unterscheiden,
+ist ein Abschnitt, der zwischen ihnen in `docs/RENDERER.md` geschrieben
+wurde — meistens, weil der ältere ihn schmerzhaft vermisst hat.
+
+**Prüfung:** `tests/test_kimi_renderer.py`, neun Tests. Sie halten fest,
+was er kann (Konturen, Türen, Fenster, Grundstück), dass er keine
+Bibliothek und keinen Integrationsnamen kennt, dass er kein Token
+speichert, dass er die Sichtbarkeit am Provider aufhängt und nicht am
+`layer_id`, und dass seine README ihre eigenen Lücken nennt. Bild aus
+`tools/preview_renderer.mjs`, echt, in `docs/images/kimi_renderer.png`.
+395 Python-Tests, 389 Node-Tests, alle grün.

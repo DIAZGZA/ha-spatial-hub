@@ -68,3 +68,24 @@ Und er ist in genau die Falle gelaufen, vor der
 [RENDERER.md](../docs/RENDERER.md) unter § Koordinaten warnt — nachzulesen
 in seiner eigenen README, samt der beiden anderen Fehler, die erst beim
 Laufenlassen auftauchten.
+
+[`kimi_renderer/`](kimi_renderer/) — **derselbe Versuch, ein Jahr Vertrag
+später.** Auch von einem fremden Modell, auch ohne Kenntnis des Hubs, aber
+gegen die heutige Fassung von `RENDERER.md`: ein echter Grundriss mit
+Raumkonturen, Türen mit Schwenkbogen, Fenstern als Öffnung in der Mauer
+und Außenwänden, die stärker sind als Innenwände. Stufe 2 statt Stufe 1.
+
+| | `chatgpt_renderer` | `kimi_renderer` |
+|---|---|---|
+| Stufe | 1 — Anzeige | 2 — Grundriss |
+| `area.shape` | Rechteck | echte Kontur |
+| Türen, Fenster | — | Öffnung, Bogen, Scheibe |
+| Wandstärken | eine | außen/innen |
+| Eigene Symbole | — | `icon_sets` |
+| Ebenen-Sichtbarkeit | — | pro Provider |
+| Garten abgeschnitten | ja, repariert | nein |
+
+Die rechte Spalte ist nicht das bessere Modell, sondern der bessere
+Vertrag. Jede Zeile, in der die beiden sich unterscheiden, ist ein
+Abschnitt, der zwischen ihnen geschrieben wurde — meistens, weil der
+linke ihn schmerzhaft vermisst hat.

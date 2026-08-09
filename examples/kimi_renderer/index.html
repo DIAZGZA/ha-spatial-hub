@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spatial Hub Renderer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #controls {
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #16213e;
+    border-bottom: 1px solid #0f3460;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  #controls input {
+    padding: 7px 10px;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    background: #1a1a2e;
+    color: #eee;
+    font-size: 13px;
+    flex: 1;
+    min-width: 100px;
+  }
+  #controls input::placeholder { color: #777; }
+  #connect {
+    padding: 7px 16px;
+    border: none;
+    border-radius: 5px;
+    background: #e94560;
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+    white-space: nowrap;
+  }
+  #connect:hover { background: #ff6b81; }
+  #connect:disabled { background: #444; cursor: not-allowed; }
+  #status {
+    padding: 5px 14px;
+    font-size: 12px;
+    color: #aaa;
+    background: #16213e;
+    border-bottom: 1px solid #0f3460;
+    flex-shrink: 0;
+  }
+  #floor-bar {
+    display: flex;
+    gap: 5px;
+    padding: 8px 14px;
+    background: #16213e;
+    border-bottom: 1px solid #0f3460;
+    flex-shrink: 0;
+    overflow-x: auto;
+  }
+  #floor-bar button {
+    padding: 5px 12px;
+    border: 1px solid #0f3460;
+    border-radius: 5px;
+    background: #1a1a2e;
+    color: #bbb;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  #floor-bar button:hover { background: #0f3460; color: #fff; }
+  #floor-bar button.active {
+    background: #e94560;
+    border-color: #e94560;
+    color: white;
+    font-weight: 600;
+  }
+  #scene {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #0d0d1a;
+  }
+  #scene svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .node { cursor: pointer; }
+  .node:hover { filter: brightness(1.3); }
+  .node-label {
+    pointer-events: none;
+    font-size: 11px;
+    font-weight: 500;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+  }
+  .room-label {
+    pointer-events: none;
+    font-size: 13px;
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.7);
+  }
+</style>
+</head>
+<body>
+<div id="controls">
+  <input id="url" placeholder="ws://homeassistant.local:8123" value="ws://homeassistant.local:8123">
+  <input id="token" type="password" placeholder="Long-Lived Access Token">
+  <button id="connect">Verbinden</button>
+</div>
+<div id="status">Nicht verbunden — URL und Token eingeben</div>
+<div id="floor-bar"></div>
+<div id="scene"></div>
+
+<script>
+(function() {
+"use strict";
+
+let model = null;
+let currentFloorId = null;
+let ws = null;
+let msgId = 1;
+const pending = new Map();
+
+const urlInput = document.getElementById("url");
+const tokenInput = document.getElementById("token");
+const connectBtn = document.getElementById("connect");
+const statusEl = document.getElementById("status");
+const floorBar = document.getElementById("floor-bar");
+const scene = document.getElementById("scene");
+
+connectBtn.addEventListener("click", connect);
+
+function setStatus(text) { statusEl.textContent = text; }
+
+function connect() {
+  if (ws) { try { ws.close(); } catch(e){} }
+  let base = urlInput.value.trim();
+  if (!base) { setStatus("URL fehlt"); return; }
+  const url = base.replace(/^http/, "ws").replace(/\/$/, "") + "/api/websocket";
+  setStatus("Verbinde...");
+  connectBtn.disabled = true;
+
+  ws = new WebSocket(url);
+  ws.onopen = () => setStatus("WebSocket offen, warte auf Auth...");
+  ws.onerror = () => { setStatus("WebSocket-Fehler"); connectBtn.disabled = false; };
+  ws.onclose = () => { setStatus("Verbindung geschlossen"); connectBtn.disabled = false; };
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === "auth_required") {
+      ws.send(JSON.stringify({ type: "auth", access_token: tokenInput.value.trim() }));
+      return;
+    }
+    if (msg.type === "auth_ok") {
+      msgId = 1;
+      setStatus("Authentifiziert, lade Modell...");
+      send({ type: "spatial_hub/model" }, (res) => {
+        if (res.success) {
+          model = res.result;
+          const f = model.floors?.length || 0;
+          const a = model.areas?.length || 0;
+          const n = model.nodes?.length || 0;
+          setStatus("Modell geladen — " + f + " Etagen, " + a + " Bereiche, " + n + " Geräte");
+          initFloors();
+          render();
+          subscribe();
+        } else {
+          setStatus("Fehler: " + (res.error?.message || "Unbekannt"));
+        }
+      });
+      return;
+    }
+    if (msg.type === "auth_invalid") {
+      setStatus("Auth ungültig: " + msg.message);
+      connectBtn.disabled = false;
+      return;
+    }
+    if (msg.type === "event") {
+      setStatus("Update (" + (msg.event?.reason || "?") + "), lade neu...");
+      send({ type: "spatial_hub/model" }, (res) => {
+        if (res.success) { model = res.result; render(); }
+      });
+      return;
+    }
+    if (msg.type === "result") {
+      const cb = pending.get(msg.id);
+      if (cb) { pending.delete(msg.id); cb(msg); }
+      return;
+    }
+  };
+}
+
+function send(payload, callback) {
+  const id = msgId++;
+  const msg = Object.assign({ id }, payload);
+  pending.set(id, callback);
+  ws.send(JSON.stringify(msg));
+}
+
+function subscribe() {
+  send({ type: "spatial_hub/subscribe" }, () => {});
+}
+
+function initFloors() {
+  floorBar.innerHTML = "";
+  if (!model || !model.floors) return;
+  model.floors.forEach(floor => {
+    const btn = document.createElement("button");
+    btn.textContent = floor.name || floor.id;
+    btn.dataset.floor = floor.id;
+    btn.addEventListener("click", () => { currentFloorId = floor.id; updateFloorButtons(); render(); });
+    floorBar.appendChild(btn);
+  });
+  currentFloorId = model.floors[0]?.id;
+  updateFloorButtons();
+}
+
+function updateFloorButtons() {
+  Array.from(floorBar.children).forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.floor === currentFloorId);
+  });
+}
+
+// ============================================================
+// GEOMETRIE-HILFEN
+// ============================================================
+
+function getAreaPoints(area) {
+  const x = area.position?.x ?? 0;
+  const y = area.position?.y ?? 0;
+  const w = area.size?.width ?? 0.1;
+  const h = area.size?.height ?? 0.1;
+  if (area.shape && area.shape.length >= 3) {
+    return area.shape.map(p => ({
+      x: x - w/2 + (p.x ?? 0) * w,
+      y: y - h/2 + (p.y ?? 0) * h
+    }));
+  }
+  return [
+    {x: x - w/2, y: y - h/2},
+    {x: x + w/2, y: y - h/2},
+    {x: x + w/2, y: y + h/2},
+    {x: x - w/2, y: y + h/2}
+  ];
+}
+
+function distSq(a, b) {
+  const dx = a.x - b.x, dy = a.y - b.y;
+  return dx*dx + dy*dy;
+}
+
+function pointOnSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const lenSq = dx*dx + dy*dy;
+  if (lenSq < 1e-12) return null;
+  let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+  if (t < -1e-6 || t > 1 + 1e-6) return null;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t * dx, cy = ay + t * dy;
+  const dSq = (px - cx)*(px - cx) + (py - cy)*(py - cy);
+  return { t, distSq: dSq };
+}
+
+function segmentsEqual(a1, a2, b1, b2, tol) {
+  const t = tol || 1e-4;
+  const sameDir = distSq(a1, b1) < t*t && distSq(a2, b2) < t*t;
+  const revDir = distSq(a1, b2) < t*t && distSq(a2, b1) < t*t;
+  return sameDir || revDir;
+}
+
+function getWallSegments(pts, thisArea, allAreas) {
+  const n = pts.length;
+  const segs = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    let shared = false;
+    for (const other of allAreas) {
+      if (other.id === thisArea.id) continue;
+      if (other.kind !== "indoor") continue;
+      const oPts = getAreaPoints(other);
+      const on = oPts.length;
+      for (let j = 0; j < on; j++) {
+        const oa = oPts[j];
+        const ob = oPts[(j + 1) % on];
+        if (segmentsEqual(a, b, oa, ob, 1e-4)) {
+          shared = true;
+          break;
+        }
+      }
+      if (shared) break;
+    }
+    segs.push({ a, b, shared });
+  }
+  return segs;
+}
+
+function getEdgePoints(pts, side) {
+  const n = pts.length;
+  if (side < 0 || side >= n) return null;
+  return { a: pts[side], b: pts[(side + 1) % n] };
+}
+
+function shrinkPoly(pts, pxOffset) {
+  // Sehr einfache Schrumpfung für Service-Gehäuse
+  if (!pts || pts.length < 3) return pts;
+  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+  const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+  const factor = Math.max(0, 1 - pxOffset / 50);
+  return pts.map(p => ({ x: cx + (p.x - cx) * factor, y: cy + (p.y - cy) * factor }));
+}
+
+// ============================================================
+// ICONS
+// ============================================================
+
+function getIconSvg(node) {
+  const providerId = node.provider_id;
+  const iconKey = node.icon;
+  if (!iconKey) return null;
+  // 1. icon_sets (top-level)
+  const sets = model?.icon_sets;
+  if (sets && sets[providerId] && sets[providerId][iconKey] && sets[providerId][iconKey].svg) {
+    return sets[providerId][iconKey].svg;
+  }
+  // 2. provider.icon_set
+  const prov = model?.providers?.find(p => p.id === providerId);
+  if (prov?.icon_set?.[iconKey]?.svg) {
+    return prov.icon_set[iconKey].svg;
+  }
+  return null;
+}
+
+function buildFallbackIcon(node, size, color) {
+  const ns = "http://www.w3.org/2000/svg";
+  const g = document.createElementNS(ns, "g");
+  const shape = (model?.theme?.node_shape) || "circle";
+  const r = size / 2;
+  let el;
+  if (shape === "square") {
+    el = document.createElementNS(ns, "rect");
+    el.setAttribute("x", -r); el.setAttribute("y", -r);
+    el.setAttribute("width", size); el.setAttribute("height", size);
+    el.setAttribute("rx", 2);
+  } else if (shape === "rounded") {
+    el = document.createElementNS(ns, "rect");
+    el.setAttribute("x", -r); el.setAttribute("y", -r);
+    el.setAttribute("width", size); el.setAttribute("height", size);
+    el.setAttribute("rx", r * 0.4);
+  } else {
+    el = document.createElementNS(ns, "circle");
+    el.setAttribute("r", r);
+  }
+  el.setAttribute("fill", color);
+  el.setAttribute("stroke", "#fff");
+  el.setAttribute("stroke-width", 1.5);
+  g.appendChild(el);
+  // Buchstabe als Symbol
+  const letter = (node.label || "?").charAt(0).toUpperCase();
+  const txt = document.createElementNS(ns, "text");
+  txt.setAttribute("text-anchor", "middle");
+  txt.setAttribute("dominant-baseline", "central");
+  txt.setAttribute("fill", "#fff");
+  txt.setAttribute("font-size", Math.max(8, size * 0.5) + "px");
+  txt.setAttribute("font-weight", "bold");
+  txt.textContent = letter;
+  g.appendChild(txt);
+  return g;
+}
+
+function buildIconElement(node, size, color) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svgStr = getIconSvg(node);
+  if (!svgStr) {
+    return buildFallbackIcon(node, size, color);
+  }
+  const g = document.createElementNS(ns, "g");
+  const fo = document.createElementNS(ns, "foreignObject");
+  fo.setAttribute("x", -size/2);
+  fo.setAttribute("y", -size/2);
+  fo.setAttribute("width", size);
+  fo.setAttribute("height", size);
+  const div = document.createElement("div");
+  div.innerHTML = svgStr;
+  const innerSvg = div.querySelector("svg");
+  if (innerSvg) {
+    innerSvg.setAttribute("width", size);
+    innerSvg.setAttribute("height", size);
+    innerSvg.style.display = "block";
+    innerSvg.style.color = color;
+    // Sicherheit: style-Attribute entfernen, die Größe setzen könnten
+    innerSvg.removeAttribute("style");
+    innerSvg.style.width = size + "px";
+    innerSvg.style.height = size + "px";
+  }
+  fo.appendChild(div);
+  g.appendChild(fo);
+  return g;
+}
+
+// ============================================================
+// ZEICHNEN: TÜREN & FENSTER
+// ============================================================
+
+function drawWallWithGaps(svg, segList, doors, windows, toPx, houseWeight, surface) {
+  const ns = "http://www.w3.org/2000/svg";
+  const outerW = 5 * houseWeight;
+  const innerW = 2.5 * houseWeight;
+
+  // Sammle Öffnungen pro Segment
+  const openings = [];
+  if (doors) {
+    doors.forEach(d => {
+      const ep = getEdgePoints(segList.map(s => s.a), d.side);
+      if (!ep) return;
+      const dx = ep.b.x - ep.a.x;
+      const dy = ep.b.y - ep.a.y;
+      const len = Math.sqrt(dx*dx + dy*dy);
+      if (len < 1e-9) return;
+      const mx = ep.a.x + dx * d.at;
+      const my = ep.a.y + dy * d.at;
+      const hw = len * d.width / 2;
+      const ex = dx / len, ey = dy / len;
+      openings.push({
+        x1: mx - ex * hw, y1: my - ey * hw,
+        x2: mx + ex * hw, y2: my + ey * hw,
+        isDoor: true
+      });
+    });
+  }
+  if (windows) {
+    windows.forEach(w => {
+      const ep = getEdgePoints(segList.map(s => s.a), w.side);
+      if (!ep) return;
+      const dx = ep.b.x - ep.a.x;
+      const dy = ep.b.y - ep.a.y;
+      const len = Math.sqrt(dx*dx + dy*dy);
+      if (len < 1e-9) return;
+      const mx = ep.a.x + dx * w.at;
+      const my = ep.a.y + dy * w.at;
+      const hw = len * w.width / 2;
+      const ex = dx / len, ey = dy / len;
+      openings.push({
+        x1: mx - ex * hw, y1: my - ey * hw,
+        x2: mx + ex * hw, y2: my + ey * hw,
+        isDoor: false
+      });
+    });
+  }
+
+  // Zeichne jedes Segment mit Lücken
+  segList.forEach((seg, idx) => {
+    const ax = seg.a.x, ay = seg.a.y;
+    const bx = seg.b.x, by = seg.b.y;
+    const dx = bx - ax, dy = by - ay;
+    const len = Math.sqrt(dx*dx + dy*dy);
+    if (len < 1e-9) return;
+    const ex = dx / len, ey = dy / len;
+
+    // Öffnungen auf diesem Segment
+    const segsOnThis = openings.filter(op => {
+      const t1 = pointOnSegment(op.x1, op.y1, ax, ay, bx, by);
+      const t2 = pointOnSegment(op.x2, op.y2, ax, ay, bx, by);
+      return t1 !== null && t2 !== null;
+    });
+
+    if (segsOnThis.length === 0) {
+      // Ganze Wand zeichnen
+      const a = toPx(seg.a);
+      const b = toPx(seg.b);
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", a.x); line.setAttribute("y1", a.y);
+      line.setAttribute("x2", b.x); line.setAttribute("y2", b.y);
+      line.setAttribute("stroke", "#ccc");
+      line.setAttribute("stroke-width", seg.shared ? innerW : outerW);
+      line.setAttribute("stroke-linecap", "square");
+      svg.appendChild(line);
+      return;
+    }
+
+    // Sortiere Öffnungen entlang der Kante
+    segsOnThis.sort((a, b) => {
+      const ta = ((a.x1 - ax) * ex + (a.y1 - ay) * ey) / len;
+      const tb = ((b.x1 - ax) * ex + (b.y1 - ay) * ey) / len;
+      return ta - tb;
+    });
+
+    // Zeichne Wandstücke zwischen den Öffnungen
+    let cursor = 0;
+    segsOnThis.forEach(op => {
+      const t1 = Math.max(0, ((op.x1 - ax) * ex + (op.y1 - ay) * ey) / len);
+      const t2 = Math.min(1, ((op.x2 - ax) * ex + (op.y2 - ay) * ey) / len);
+      if (t1 > cursor + 1e-6) {
+        const p1 = { x: ax + ex * cursor * len, y: ay + ey * cursor * len };
+        const p2 = { x: ax + ex * t1 * len, y: ay + ey * t1 * len };
+        const a = toPx(p1), b = toPx(p2);
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", a.x); line.setAttribute("y1", a.y);
+        line.setAttribute("x2", b.x); line.setAttribute("y2", b.y);
+        line.setAttribute("stroke", "#ccc");
+        line.setAttribute("stroke-width", seg.shared ? innerW : outerW);
+        line.setAttribute("stroke-linecap", "square");
+        svg.appendChild(line);
+      }
+      cursor = Math.max(cursor, t2);
+
+      // Öffnung zeichnen
+      const opA = toPx({x: op.x1, y: op.y1});
+      const opB = toPx({x: op.x2, y: op.y2});
+      if (op.isDoor) {
+        // Schwenkbogen
+        const nx = -ey, ny = ex;
+        const swingLen = 12 * houseWeight;
+        const arc = document.createElementNS(ns, "path");
+        const mx = (opA.x + opB.x) / 2;
+        const my = (opA.y + opB.y) / 2;
+        const sx = mx + nx * swingLen;
+        const sy = my + ny * swingLen;
+        arc.setAttribute("d", `M ${opA.x} ${opA.y} A ${swingLen} ${swingLen} 0 0 1 ${sx} ${sy}`);
+        arc.setAttribute("fill", "none");
+        arc.setAttribute("stroke", "#888");
+        arc.setAttribute("stroke-width", 1.2);
+        arc.setAttribute("opacity", "0.6");
+        svg.appendChild(arc);
+      } else {
+        // Fenster: Brüstung unten, Scheibe oben
+        const nx = -ey, ny = ex;
+        const sillH = 4 * houseWeight;
+        const glassH = 6 * houseWeight;
+        const mx = (opA.x + opB.x) / 2;
+        const my = (opA.y + opB.y) / 2;
+        const sx = mx + nx * (sillH + glassH);
+        const sy = my + ny * (sillH + glassH);
+        const gx = mx + nx * sillH;
+        const gy = my + ny * sillH;
+        // Scheibe
+        const glass = document.createElementNS(ns, "line");
+        glass.setAttribute("x1", opA.x); glass.setAttribute("y1", opA.y);
+        glass.setAttribute("x2", opB.x); glass.setAttribute("y2", opB.y);
+        glass.setAttribute("stroke", "#87ceeb");
+        glass.setAttribute("stroke-width", 2.5 * houseWeight);
+        glass.setAttribute("stroke-linecap", "butt");
+        glass.setAttribute("opacity", "0.7");
+        svg.appendChild(glass);
+      }
+    });
+
+    if (cursor < 1 - 1e-6) {
+      const p1 = { x: ax + ex * cursor * len, y: ay + ey * cursor * len };
+      const p2 = { x: bx, y: by };
+      const a = toPx(p1), b = toPx(p2);
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", a.x); line.setAttribute("y1", a.y);
+      line.setAttribute("x2", b.x); line.setAttribute("y2", b.y);
+      line.setAttribute("stroke", "#ccc");
+      line.setAttribute("stroke-width", seg.shared ? innerW : outerW);
+      line.setAttribute("stroke-linecap", "square");
+      svg.appendChild(line);
+    }
+  });
+}
+
+// ============================================================
+// HAUPT-RENDER
+// ============================================================
+
+function render() {
+  if (!model || !currentFloorId) return;
+  const floor = model.floors.find(f => f.id === currentFloorId);
+  if (!floor) return;
+
+  const ns = "http://www.w3.org/2000/svg";
+
+  // Sichtbarkeit nach Provider
+  const providerVis = new Map();
+  (model.layers || []).forEach(layer => {
+    if (layer.visible) {
+      const cur = providerVis.get(layer.provider_id);
+      if (!cur || (layer.z_index || 10) > cur.z) {
+        providerVis.set(layer.provider_id, {
+          z: layer.z_index || 10,
+          opacity: layer.opacity !== undefined ? layer.opacity : 1
+        });
+      }
+    }
+  });
+
+  // Theme
+  const theme = model.theme || {};
+  const fb = theme.fallback || {};
+  const stateColors = Object.assign({}, fb.state_colors, theme.state_colors);
+  const qualityColors = Object.assign({}, fb.quality_colors, theme.quality_colors);
+  const hw = theme.house_weight !== undefined ? theme.house_weight : 1.0;
+  const roomStyle = theme.room_style || "filled";
+  const nodeSizeBase = theme.node_size !== undefined ? theme.node_size : 1.0;
+  const labelsMode = theme.labels || "hover";
+  const edgeWBase = theme.edge_width !== undefined ? theme.edge_width : 2.0;
+  const edgeStyle = theme.edge_style || "straight";
+  const accent = theme.accent || fb.accent || "#03a9f4";
+  const surface = theme.surface || "#1a1a2e";
+  const ink = theme.ink || "#eeeeee";
+
+  // Filtere Bereiche und Nodes
+  const allAreas = (model.areas || []).filter(a => a.floor_id === currentFloorId);
+  const areas = allAreas.filter(a => a.kind !== "virtual");
+  const allNodes = (model.nodes || []).filter(n => n.floor_id === currentFloorId);
+  const nodes = allNodes.filter(n => providerVis.has(n.provider_id));
+  const allEdges = (model.edges || []).filter(e => {
+    const s = model.nodes.find(n => n.id === e.source);
+    const t = model.nodes.find(n => n.id === e.target);
+    return s && t && s.floor_id === currentFloorId && t.floor_id === currentFloorId;
+  });
+  const edges = allEdges.filter(e => {
+    const s = model.nodes.find(n => n.id === e.source);
+    const t = model.nodes.find(n => n.id === e.target);
+    return s && t && providerVis.has(s.provider_id) && providerVis.has(t.provider_id);
+  });
+
+  // Bounding Box
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const margin = (floor.has_outdoor ? (floor.outdoor_margin || 0.28) : 0);
+
+  if (floor.outline) {
+    const o = floor.outline;
+    minX = Math.min(minX, o.x); minY = Math.min(minY, o.y);
+    maxX = Math.max(maxX, o.x + o.width); maxY = Math.max(maxY, o.y + o.height);
+  }
+  areas.forEach(a => {
+    const pts = getAreaPoints(a);
+    pts.forEach(p => {
+      minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+    });
+  });
+  nodes.forEach(n => {
+    const p = n.position || {x:0,y:0};
+    minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+  });
+  (model.shapes || []).forEach(s => {
+    if (s.floor_id === currentFloorId && s.points) {
+      s.points.forEach(p => {
+        minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+        maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+      });
+    }
+  });
+  if (floor.plot) {
+    floor.plot.forEach(p => {
+      minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+    });
+  }
+
+  if (minX === Infinity) {
+    minX = -margin; minY = -margin; maxX = 1 + margin; maxY = 1 + margin;
+  }
+  minX -= margin; minY -= margin; maxX += margin; maxY += margin;
+  const worldW = maxX - minX;
+  const worldH = maxY - minY;
+
+  const rect = scene.getBoundingClientRect();
+  const availW = Math.max(rect.width, 300);
+  const availH = Math.max(rect.height, 200);
+  const scale = Math.min(availW / worldW, availH / worldH) * 0.92;
+  const padX = (availW - worldW * scale) / 2;
+  const padY = (availH - worldH * scale) / 2;
+  const toPx = (p) => ({ x: (p.x - minX) * scale + padX, y: (p.y - minY) * scale + padY });
+
+  // SVG
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", availW);
+  svg.setAttribute("height", availH);
+  svg.setAttribute("viewBox", `0 0 ${availW} ${availH}`);
+
+  // Hintergrund
+  const bg = document.createElementNS(ns, "rect");
+  bg.setAttribute("width", availW); bg.setAttribute("height", availH);
+  bg.setAttribute("fill", surface);
+  svg.appendChild(bg);
+
+  // Plot (Grundstück)
+  if (floor.plot && floor.plot.length >= 3) {
+    const d = floor.plot.map(toPx).map((p, i) => (i === 0 ? "M" : "L") + p.x + "," + p.y).join(" ") + " Z";
+    const el = document.createElementNS(ns, "path");
+    el.setAttribute("d", d); el.setAttribute("fill", "#1e3a1e"); el.setAttribute("stroke", "none");
+    svg.appendChild(el);
+  }
+
+  // Freie Flächen (shapes)
+  (model.shapes || []).forEach(s => {
+    if (s.floor_id === currentFloorId && s.points && s.points.length >= 3) {
+      const d = s.points.map(toPx).map((p, i) => (i === 0 ? "M" : "L") + p.x + "," + p.y).join(" ") + " Z";
+      const el = document.createElementNS(ns, "path");
+      el.setAttribute("d", d); el.setAttribute("fill", s.color || "#444");
+      el.setAttribute("stroke", "none"); el.setAttribute("opacity", "0.35");
+      svg.appendChild(el);
+    }
+  });
+
+  // floor.outline
+  if (floor.outline) {
+    const o = floor.outline;
+    const p1 = toPx({x: o.x, y: o.y});
+    const p2 = toPx({x: o.x + o.width, y: o.y + o.height});
+    const r = document.createElementNS(ns, "rect");
+    r.setAttribute("x", p1.x); r.setAttribute("y", p1.y);
+    r.setAttribute("width", p2.x - p1.x); r.setAttribute("height", p2.y - p1.y);
+    r.setAttribute("fill", "none"); r.setAttribute("stroke", "#444");
+    r.setAttribute("stroke-width", 1); r.setAttribute("stroke-dasharray", "4,4");
+    svg.appendChild(r);
+  }
+
+  // Räume sortieren (hinten -> vorn = kleines y -> großes y)
+  const sorted = [...areas].sort((a, b) => (a.position?.y || 0) - (b.position?.y || 0));
+
+  // Räume zeichnen
+  sorted.forEach(area => {
+    const pts = getAreaPoints(area);
+    const pxPts = pts.map(toPx);
+    const pathD = pxPts.map((p, i) => (i === 0 ? "M" : "L") + p.x + "," + p.y).join(" ") + " Z";
+
+    // Füllung
+    if (roomStyle !== "none") {
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", pathD);
+      let fill = "#252540";
+      if (area.kind === "outdoor") {
+        fill = area.surface === "paved" ? "#3a3a4a" : "#1e3a1e";
+      } else if (area.kind === "service") {
+        fill = "#3a3020";
+      }
+      path.setAttribute("fill", fill);
+      path.setAttribute("stroke", "none");
+      svg.appendChild(path);
+    }
+
+    // Wände (nur indoor)
+    if (area.kind === "indoor") {
+      const segs = getWallSegments(pts, area, sorted);
+      drawWallWithGaps(svg, segs, area.doors, area.windows, toPx, hw, surface);
+    }
+
+    // Service-Gehäuse
+    if (area.kind === "service") {
+      const inner = shrinkPoly(pxPts, 6);
+      if (inner.length >= 3) {
+        const d = inner.map((p, i) => (i === 0 ? "M" : "L") + p.x + "," + p.y).join(" ") + " Z";
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", d); path.setAttribute("fill", "none");
+        path.setAttribute("stroke", ink); path.setAttribute("stroke-width", 1.5 * hw);
+        svg.appendChild(path);
+      }
+    }
+
+    // Raumname
+    const c = toPx(area.position);
+    const txt = document.createElementNS(ns, "text");
+    txt.setAttribute("x", c.x); txt.setAttribute("y", c.y);
+    txt.setAttribute("text-anchor", "middle");
+    txt.setAttribute("dominant-baseline", "middle");
+    txt.setAttribute("font-size", "13px");
+    txt.setAttribute("fill", ink);
+    txt.setAttribute("class", "room-label");
+    txt.textContent = area.name || "";
+    svg.appendChild(txt);
+  });
+
+  // Kanten
+  edges.forEach(edge => {
+    const s = model.nodes.find(n => n.id === edge.source);
+    const t = model.nodes.find(n => n.id === edge.target);
+    if (!s || !t) return;
+    const p1 = toPx(s.position);
+    const p2 = toPx(t.position);
+
+    if (edgeStyle === "curved") {
+      const mx = (p1.x + p2.x) / 2;
+      const my = (p1.y + p2.y) / 2;
+      const dx = p2.x - p1.x, dy = p2.y - p1.y;
+      const nx = -dy, ny = dx;
+      const len = Math.sqrt(nx*nx + ny*ny);
+      const cx = mx + (nx / (len || 1)) * 20;
+      const cy = my + (ny / (len || 1)) * 20;
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", `M ${p1.x} ${p1.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`);
+      const col = edge.color || qualityColors[edge.quality] || "#888";
+      path.setAttribute("stroke", col);
+      path.setAttribute("stroke-width", (edge.width || edgeWBase) * hw);
+      path.setAttribute("fill", "none");
+      if (edge.dashed) path.setAttribute("stroke-dasharray", "6,4");
+      svg.appendChild(path);
+    } else {
+      const line = document.createElementNS(ns, "line");
+      line.setAttribute("x1", p1.x); line.setAttribute("y1", p1.y);
+      line.setAttribute("x2", p2.x); line.setAttribute("y2", p2.y);
+      const col = edge.color || qualityColors[edge.quality] || "#888";
+      line.setAttribute("stroke", col);
+      line.setAttribute("stroke-width", (edge.width || edgeWBase) * hw);
+      if (edge.dashed) line.setAttribute("stroke-dasharray", "6,4");
+      svg.appendChild(line);
+    }
+  });
+
+  // Nodes
+  nodes.forEach(node => {
+    const pos = toPx(node.position || {x:0,y:0});
+    const size = 18 * nodeSizeBase;
+    const g = document.createElementNS(ns, "g");
+    g.setAttribute("transform", `translate(${pos.x}, ${pos.y})`);
+    g.classList.add("node");
+
+    const state = node.state || "unknown";
+    const color = node.color || stateColors[state] || fb.state_colors?.[state] || "#666";
+
+    const iconEl = buildIconElement(node, size, color);
+    g.appendChild(iconEl);
+
+    // Label
+    if (labelsMode !== "never") {
+      const lbl = document.createElementNS(ns, "text");
+      lbl.setAttribute("y", size / 2 + 13);
+      lbl.setAttribute("text-anchor", "middle");
+      lbl.setAttribute("fill", ink);
+      lbl.setAttribute("class", "node-label");
+      lbl.textContent = node.label || "";
+      if (labelsMode === "hover") {
+        lbl.style.opacity = "0";
+        lbl.style.transition = "opacity 0.2s";
+        g.addEventListener("mouseenter", () => lbl.style.opacity = "1");
+        g.addEventListener("mouseleave", () => lbl.style.opacity = "0");
+      }
+      g.appendChild(lbl);
+    }
+
+    g.addEventListener("click", () => {
+      alert("Gerät: " + (node.label || node.id) + "\nStatus: " + (node.state || "?"));
+    });
+
+    svg.appendChild(g);
+  });
+
+  scene.innerHTML = "";
+  scene.appendChild(svg);
+}
+
+})();
+</script>
+</body>
+</html>
