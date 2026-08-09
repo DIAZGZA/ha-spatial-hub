@@ -602,3 +602,74 @@ def test_a_node_always_has_something_to_write_under_it():
         node = Node.from_dict(raw)
         assert node.label, f"{raw} liefert kein Label"
         assert ":" not in node.label, "das Ersatzlabel traegt kein Praefix"
+
+
+def test_the_example_model_shows_every_field_a_renderer_must_draw():
+    """Sieben unabhaengige Renderer haben Stufe 2 ausgelassen. Darum.
+
+    `shape`, `doors`, `windows` und `anchors` stehen nur dann im Modell,
+    wenn jemand sie gesetzt hat -- vorher trug ein Bereich `position`,
+    `size`, `kind` und sonst nichts. Wer sich am Beispiel orientiert, und
+    das tun alle, sobald der Text unklar wird, konnte diese Felder nicht
+    einmal entdecken. Ein Beispielmodell, das nur den einfachsten Fall
+    zeigt, ist kein Beispiel, sondern eine Auslassung.
+    """
+    import json
+    import subprocess
+
+    raw = subprocess.run(
+        ["python3", str(ROOT / "tools" / "demo_house.py")],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    model = json.loads(raw)
+
+    assert len(model["providers"]) >= 2, "eine Sichtbarkeitsregel braucht zwei"
+    assert any(area.get("shape") for area in model["areas"])
+    assert any(area.get("doors") for area in model["areas"])
+    assert any(area.get("windows") for area in model["areas"])
+    assert any(node.get("anchors") for node in model["nodes"])
+    assert any(not layer.get("visible") for layer in model["layers"])
+    assert model["theme"]["state_colors"]["online"], "nur fallback ist kein Theme"
+
+
+def test_an_anchored_node_lands_on_a_storey():
+    """Eine Koordinate ohne Etage ist keine Platzierung.
+
+    Jede Einzelansicht zeigt genau ein Geschoss. Ein Knoten, den der Hub
+    aus seinen Ankern berechnet hat und der dann ohne `floor_id`
+    dasteht, landet in der Ablage neben dem Plan: ausgerechnet und
+    anschliessend versteckt. Das fiel erst auf, als ueberhaupt zum ersten
+    Mal jemand `anchors` benutzt hat.
+    """
+    from custom_components.spatial_hub.discovery import async_resolve_anchors
+
+    nodes = [
+        {"id": "rx-a", "position": {"x": 0.2, "y": 0.2, "z": 0.0},
+         "floor_id": "eg"},
+        {"id": "rx-b", "position": {"x": 0.8, "y": 0.8, "z": 0.0},
+         "floor_id": "og"},
+        {"id": "tag", "position": {"x": 0.5, "y": 0.5, "z": 0.0},
+         "floor_id": None,
+         "anchors": [{"id": "rx-a", "weight": 0.9},
+                     {"id": "rx-b", "weight": 0.1}]},
+    ]
+    async_resolve_anchors(nodes)
+
+    tag = nodes[-1]
+    assert tag["floor_id"] == "eg", "die schwerste Messung entscheidet"
+    assert tag["position"]["x"] < 0.5, "und die Position folgt ihr auch"
+
+
+def test_a_storey_a_node_already_has_is_never_overwritten():
+    """Der Provider weiss es besser als eine Schaetzung aus Gewichten."""
+    from custom_components.spatial_hub.discovery import async_resolve_anchors
+
+    nodes = [
+        {"id": "rx-a", "position": {"x": 0.2, "y": 0.2, "z": 0.0},
+         "floor_id": "eg"},
+        {"id": "tag", "position": {"x": 0.5, "y": 0.5, "z": 0.0},
+         "floor_id": "ug",
+         "anchors": [{"id": "rx-a", "weight": 1.0}]},
+    ]
+    async_resolve_anchors(nodes)
+    assert nodes[-1]["floor_id"] == "ug"

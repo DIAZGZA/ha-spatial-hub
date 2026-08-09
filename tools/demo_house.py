@@ -132,6 +132,52 @@ EDGES = [
 ]
 
 
+# Ein zweiter Provider, und zwar nicht der Vollstaendigkeit halber.
+#
+# Solange nur einer da war, konnte ein Renderer die Sichtbarkeitsregel
+# ("ein Node ist sichtbar, wenn *irgendeine* Ebene seines Providers
+# sichtbar ist") gar nicht falsch verstehen -- es gab nichts, wogegen sie
+# sich haette entscheiden koennen. Sieben unabhaengige Renderer haben sie
+# darum auch nie gepruegt. Mit zweien wird sie zum ersten Mal sichtbar,
+# und dasselbe gilt fuer das Praefix: `mesh:tag-1` und `demo:cco` stehen
+# jetzt nebeneinander im selben Modell.
+MESH_ICONS = {
+    "mesh:tag": {
+        "svg": (
+            '<svg viewBox="0 0 24 24">'
+            '<path d="M12 21.2 4.6 9.8a8.6 8.6 0 1 1 14.8 0z" fill="none"'
+            ' stroke="currentColor" stroke-width="1.7"'
+            ' stroke-linejoin="round"/>'
+            '<circle cx="12" cy="9.4" r="2.6" fill="currentColor"/></svg>'
+        )
+    },
+}
+
+# Drei feste Empfaenger und vier Anhaenger ohne eigene Position.
+#
+# Die Anhaenger messen nur, welchen Empfaengern sie wie nah sind, und der
+# Hub rechnet daraus einen Ort. Das ist der Teil der Spezifikation, den
+# bisher kein Beispielmodell gezeigt hat -- ein Renderer-Entwickler
+# konnte `anchors` nicht einmal entdecken, weil das Feld im Modell fehlt,
+# solange niemand es benutzt.
+#
+# Die Anker nennen *eigene* Knoten, unpraefigiert, so wie der Provider
+# sie vergeben hat. Auf einen fremden zu zeigen ist nicht erlaubt: man
+# weiss nicht, ob es ihn beim naechsten Abruf noch gibt.
+MESH_RECEIVERS = [
+    ("rx-diele", "Empfänger Diele", "diele"),
+    ("rx-buero", "Empfänger Arbeitszimmer", "arbeitszimmer"),
+    ("rx-keller", "Empfänger Keller", "keller"),
+]
+
+MESH_TAGS = [
+    ("tag-schluessel", "Schlüsselbund", [("rx-diele", 0.9), ("rx-buero", 0.1)]),
+    ("tag-rad", "Fahrrad", [("rx-keller", 0.8), ("rx-diele", 0.2)]),
+    ("tag-koffer", "Koffer", [("rx-buero", 0.6), ("rx-keller", 0.4)]),
+    ("tag-katze", "Katze", [("rx-diele", 0.5), ("rx-buero", 0.5)]),
+]
+
+
 def register(hass) -> None:
     hass.data.setdefault(DATA_PROVIDERS, {})["demo"] = {
         "provider_id": "demo",
@@ -167,13 +213,122 @@ def register(hass) -> None:
     }
 
 
+def register_mesh(hass) -> None:
+    """Der zweite Provider. Zwei Ebenen, damit "irgendeine" etwas heisst."""
+    hass.data.setdefault(DATA_PROVIDERS, {})["mesh"] = {
+        "provider_id": "mesh",
+        "name": "MeshTags",
+        "icon": "mdi:tag-multiple-outline",
+        "api_version": API_VERSION,
+        "sdk_version": CURRENT_SDK_VERSION,
+        "capabilities": {"nodes": True, "edges": False},
+        "layers": [
+            {"id": "mesh_tags", "name": "Anhänger", "z_index": 20},
+            {"id": "mesh_spuren", "name": "Spuren", "z_index": 21,
+             "visible": False},
+        ],
+        "icon_set": MESH_ICONS,
+        "data": lambda: {
+            "nodes": [
+                {
+                    "id": node_id,
+                    "label": label,
+                    "area_id": area,
+                    "icon": "mesh:tag",
+                    "state": "online",
+                }
+                for node_id, label, area in MESH_RECEIVERS
+            ] + [
+                {
+                    "id": node_id,
+                    "label": label,
+                    "icon": "mesh:tag",
+                    "state": "online",
+                    "anchors": [{"id": target, "weight": weight}
+                                for target, weight in anchors],
+                }
+                for node_id, label, anchors in MESH_TAGS
+            ],
+        },
+    }
+
+
+# Was der Nutzer gezeichnet hat -- und was im Modell fehlte, solange es
+# niemand gezeichnet hatte.
+#
+# `shape`, `doors` und `windows` stehen nur dann im Modell, wenn jemand
+# sie gesetzt hat. Vorher trug ein Bereich die Schluessel `position`,
+# `size`, `kind` und sonst nichts, und ein Renderer-Entwickler, der sich
+# am Beispiel orientiert (und das tun alle, sobald der Text unklar wird),
+# konnte diese Felder nicht einmal *entdecken*. Sieben unabhaengige
+# Renderer haben Stufe 2 ausgelassen; das hier ist der Grund.
+#
+# Koordinaten sind box-lokal: 0..1 innerhalb des eigenen Kastens, damit
+# eine Nische das Verschieben und Vergroessern des Raumes uebersteht.
+LAYOUT = {
+    # Ein L: die rechte untere Ecke ist ausgespart.
+    "wohnzimmer": {
+        "shape": [
+            {"x": 0.0, "y": 0.0}, {"x": 1.0, "y": 0.0},
+            {"x": 1.0, "y": 0.55}, {"x": 0.45, "y": 0.55},
+            {"x": 0.45, "y": 1.0}, {"x": 0.0, "y": 1.0},
+        ],
+        # side: welche Kante, at: wo darauf, width: wie breit -- beides
+        # als Bruchteil dieser Kante, damit nichts in Metern steht.
+        "doors": [{"side": 3, "at": 0.35, "width": 0.22}],
+        "windows": [{"side": 0, "at": 0.3, "width": 0.3},
+                    {"side": 0, "at": 0.72, "width": 0.18}],
+    },
+    "kueche": {
+        "doors": [{"side": 1, "at": 0.5, "width": 0.2}],
+        "windows": [{"side": 2, "at": 0.5, "width": 0.34}],
+    },
+    "diele": {
+        "doors": [{"side": 0, "at": 0.5, "width": 0.24},
+                  {"side": 2, "at": 0.5, "width": 0.24}],
+    },
+    "esszimmer": {
+        "windows": [{"side": 0, "at": 0.5, "width": 0.4}],
+        "doors": [{"side": 3, "at": 0.6, "width": 0.2}],
+    },
+    "schlafzimmer": {
+        "windows": [{"side": 0, "at": 0.45, "width": 0.36}],
+        "doors": [{"side": 2, "at": 0.4, "width": 0.22}],
+    },
+    "bad": {
+        "windows": [{"side": 1, "at": 0.4, "width": 0.16}],
+        "doors": [{"side": 3, "at": 0.5, "width": 0.2}],
+    },
+}
+
+# Ein Theme, das etwas sagt.
+#
+# Bisher waren alle Felder leer und nur `fallback` gefuellt -- was richtig
+# ist, aber einem Renderer nie zeigt, dass die oberen Felder ueberhaupt
+# gesetzt sein *koennen*. Wer nur das Beispiel kennt, liest die
+# Fallback-Ebene und haelt sie fuer die Farben.
+THEME = {
+    "state_colors": {"online": "#2e7d32", "offline": "#c62828",
+                     "on": "#f9a825", "off": "#607d8b"},
+    "quality_colors": {"good": "#2e7d32", "fair": "#ef6c00"},
+    "room_style": "filled",
+    "labels": "hover",
+}
+
+
 async def main() -> None:
     hass = HomeAssistant()
     fr.async_get(hass).floors = FLOORS
     ar.async_get(hass).areas = AREAS
     register(hass)
+    register_mesh(hass)
 
-    hub = SpatialHub(hass, LayoutStore(hass))
+    store = LayoutStore(hass)
+    for area_id, values in LAYOUT.items():
+        store.update("areas", area_id, values)
+    store.update("settings", "view", {"theme": THEME})
+
+    hub = SpatialHub(hass, store)
     model = await hub.async_model()
     json.dump(model, sys.stdout, indent=1, default=str)
 

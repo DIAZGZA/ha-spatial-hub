@@ -1866,3 +1866,41 @@ Fehler bei ihm zu suchen.
 `tests/test_provider_shim.py`.
 
 **Geprüft** 389 Node-Tests, 366 Python-Tests grün (vorher 363).
+
+---
+
+## Punkt 2 — ein Beispielmodell, das nicht nur den einfachsten Fall zeigt
+
+Haiku hatte in Runde 7 gemeldet, das Beispielmodell sei „zu simpel für echte
+Validierung". Beim Nachzählen war es schlimmer als gemeldet: ein Bereich trug
+die Schlüssel `position`, `size`, `kind` und sonst nichts. `shape`, `doors`,
+`windows` und `anchors` stehen nur dann im Modell, **wenn jemand sie gesetzt
+hat** — vorher konnte ein Renderer-Entwickler sie nicht einmal *entdecken*.
+Sieben unabhängige Renderer haben Stufe 2 ausgelassen; das ist der Grund, und
+es war keine Faulheit.
+
+`tools/demo_house.py` liefert jetzt: ein L-förmiges Wohnzimmer, sechs Räume
+mit Türen, fünf mit Fenstern, ein gefülltes Theme (bisher war nur `fallback`
+gesetzt — wer nur das Beispiel kannte, hielt die Ersatzebene für die Farben),
+**einen zweiten Provider** mit eigenem Zeichensatz, zwei Ebenen und einer
+davon unsichtbar, sowie vier Anhänger, die keine Position haben und nur
+messen, welchen Empfängern sie wie nah sind.
+
+**Und dabei ein echter Fehler.** `anchors` hatte noch nie jemand von außen
+benutzt. Der Hub rechnet aus den Ankern eine Position — und setzt **keine
+Etage**. Jede Einzelansicht zeigt genau ein Geschoss, also landet ein so
+platzierter Knoten in der Ablage neben dem Plan: ausgerechnet und anschließend
+versteckt. Die schwerste Messung entscheidet jetzt über die Etage, denn
+„am nächsten an diesem Empfänger" ist die einzige Etagenaussage, die die
+Messung überhaupt trägt. Eine Etage, die der Provider selbst nennt, bleibt
+unangetastet.
+
+Der Renderer aus Runde 7 zeigt gegen das reichere Modell unverändert seinen
+Grundriss — und man sieht zum ersten Mal, was er auslässt: das L wird ein
+Rechteck, Türen und Fenster fehlen, `room_style` und `labels` bleiben liegen.
+Das ist kein Mangel des Renderers, sondern der Zweck der Übung.
+
+**Geändert** `tools/demo_house.py`,
+`custom_components/spatial_hub/discovery.py`, `tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 369 Python-Tests grün (vorher 366).

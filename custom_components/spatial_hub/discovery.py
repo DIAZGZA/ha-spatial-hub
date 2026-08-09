@@ -759,7 +759,7 @@ def async_resolve_anchors(nodes: list[dict[str, Any]]) -> None:
     actually ended up" is only true once overrides have been applied.
     """
     reference = {
-        node["id"]: node["position"]
+        node["id"]: node
         for node in nodes
         if node.get("position") and not node.get("anchors")
     }
@@ -776,17 +776,30 @@ def async_resolve_anchors(nodes: list[dict[str, Any]]) -> None:
             continue
 
         points = [
-            (position, float(anchor["weight"]))
+            (other["position"], float(anchor["weight"]), other)
             for anchor in anchors
-            if (position := reference.get(str(anchor.get("id") or ""))) is not None
+            if (other := reference.get(str(anchor.get("id") or ""))) is not None
         ]
         if not points:
             continue
 
-        total = sum(weight for _, weight in points)
-        x = sum(position["x"] * weight for position, weight in points) / total
-        y = sum(position["y"] * weight for position, weight in points) / total
+        total = sum(weight for _, weight, _ in points)
+        x = sum(position["x"] * weight for position, weight, _ in points) / total
+        y = sum(position["y"] * weight for position, weight, _ in points) / total
         node["position"] = {"x": x, "y": y, "z": 0.0}
+
+        # And a storey, if it has none of its own.
+        #
+        # A coordinate without a floor is not a placement: every single
+        # view draws one storey, so the node lands in the tray beside the
+        # plan -- computed, and then hidden. The heaviest anchor decides,
+        # because "nearest to that receiver" is the only floor claim the
+        # measurement actually supports. Ties go to whoever came first,
+        # which is the provider's own order.
+        if not node.get("floor_id"):
+            nearest = max(points, key=lambda point: point[1])[2]
+            if nearest.get("floor_id"):
+                node["floor_id"] = nearest["floor_id"]
 
         # How far apart the things that voted actually are, weighted the
         # same way. This is the honest error bar: one anchor gives zero,
@@ -795,7 +808,7 @@ def async_resolve_anchors(nodes: list[dict[str, Any]]) -> None:
         # draw a halo instead of a dot has everything it needs here.
         spread = sum(
             weight * math.dist((position["x"], position["y"]), (x, y))
-            for position, weight in points
+            for position, weight, _ in points
         ) / total
         node["metadata"] = {
             **node.get("metadata", {}),
