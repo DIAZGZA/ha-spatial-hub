@@ -580,3 +580,25 @@ def test_the_contract_warns_that_a_viewbox_measures_everything():
     assert section.index("const px", recommendation) > recommendation, (
         "der empfohlene Weg braucht die Umrechnung, nicht nur den Rat"
     )
+
+
+def test_a_node_always_has_something_to_write_under_it():
+    """Der Vertrag sagt jetzt, dass `label` nie leer ist -- also muss es
+    stimmen, sonst steht unter einem Geraet nichts.
+
+    Ein unabhaengiger Renderer hat sich `node.id.split(":")[1]` als
+    Notnagel hingeschrieben. Der laeuft nie an, aber er widerspricht
+    § Kennungen ("nicht auseinandernehmen"), und der naechste, der ihn
+    liest, haelt das Zerlegen fuer vorgesehen.
+    """
+    from custom_components.spatial_hub.models import Node
+
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("## § Kennungen", 1)[1].split("## §", 1)[0]
+    assert "`label` ist nie leer" in section
+
+    for raw in ({"id": "router"}, {"id": "router", "label": ""},
+                {"id": "router", "label": None}):
+        node = Node.from_dict(raw)
+        assert node.label, f"{raw} liefert kein Label"
+        assert ":" not in node.label, "das Ersatzlabel traegt kein Praefix"

@@ -352,6 +352,19 @@ zu ermitteln. Dafür gibt es `provider_id`. Die Kennung ist eine Kennung:
 undurchsichtig, stabil, und das Einzige, was Layout-Überschreibungen
 wiederfinden lässt.
 
+Auch nicht zum Anzeigen: **`label` ist nie leer.** Nennt der Provider
+keine Beschriftung, setzt der Hub seine eigene Kennung ein — ohne
+Präfix, also genau das, was ein `id.split(":")[1]` liefern würde.
+
+```js
+const name = node.label;              // reicht immer
+const name = node.label || node.id.split(":")[1];   // nie nötig
+```
+
+> Ein unabhängiger Renderer hat den zweiten Weg als Notnagel geschrieben.
+> Er läuft nie an, aber er steht da — und der nächste, der ihn liest,
+> hält das Zerlegen für vorgesehen.
+
 ---
 
 ## § Ebenen und Sichtbarkeit

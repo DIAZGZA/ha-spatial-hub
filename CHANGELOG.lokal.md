@@ -1788,3 +1788,31 @@ zur Tastatur greift.
 `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 362 Python-Tests grün.
+
+---
+
+## Runde 7 — der andere Weg hat geholfen
+
+Siebter Durchgang, gegen die neu gefasste Empfehlung. **Der Grundriss steht.**
+Terrasse außerhalb 0…1 vollständig, Räume sauber, Etagenknöpfe alle lesbar,
+Gerätenamen in normaler Schriftgröße, Symbole in richtiger Größe, Klick
+funktioniert. Nach zwei Runden mit demselben zugedeckten Bild reicht ein
+anderer *Weg*, wo zwei Warnungen nicht gereicht haben.
+
+**Ein Rest, und er ist klein.** Er schreibt sich als Notnagel
+`node.label || node.id.split(":")[1]` hin. Der läuft nie an — `label` ist
+nie leer, der Hub setzt bei fehlender Beschriftung die Kennung des Providers
+ein, ohne Präfix. Aber er widerspricht § Kennungen („nicht
+auseinandernehmen"), und der nächste, der ihn liest, hält das Zerlegen für
+vorgesehen. Also steht die Zusage jetzt da, mit beiden Zeilen nebeneinander:
+die, die immer reicht, und die, die nie nötig ist.
+
+**Seine übrigen Notizen** benennen keine Vertragsfehler mehr, sondern die
+Grenze des Prüfaufbaus: das Beispielmodell hat einen Provider, keine
+Polygone, keine Türen, keine Fenster und ein leeres Theme — mehrere Regeln
+sind damit gar nicht prüfbar. Das ist richtig beobachtet und der nächste
+sinnvolle Schritt für diese Reihe.
+
+**Geändert** `docs/RENDERER.md` (§ Kennungen), `tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 363 Python-Tests grün (vorher 362).
