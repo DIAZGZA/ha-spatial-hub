@@ -2239,3 +2239,44 @@ wie `voluptuous`: Eine Zusage, die nur der eigene Parser liest, ist
 keine. Fehlt das Paket, überspringt sich der Test statt rot zu werden.
 
 423 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## a3eb508 — Ein Prüfer für fremde Renderer, und was er sofort gefunden hat
+
+**Anlass:** Der Prüfer existierte längst, aber nur in meinem
+Arbeitsverzeichnis. Vierzehn fremde Renderer sind durch ihn gelaufen;
+jeder Punkt darin ist einem unabhängigen Entwickler wirklich passiert.
+Ein Werkzeug, das nur wir haben, ist keins.
+
+**Was dazukam:** `tools/check_renderer.mjs`, zehn Punkte, statisch. Der
+Griff nach `metadata.provider_id`, das Klemmen auf `0…1`, das Filtern
+gegen `hidden`, erfundene Befehle, das Zerlegen der Kennung am
+Doppelpunkt, die Sichtbarkeit an `layer_id` statt am Provider, fremdes
+SVG ohne eigene Größe, ein Integrationsname im Quelltext, ein
+gespeichertes Zugriffstoken, `0.28` als fest verdrahteter Außenrand.
+
+**Was er beim ersten Lauf gefunden hat:** ein langlebiges
+Zugriffstoken im `localStorage` — in **unserem eigenen**
+`examples/second_renderer/`, nachdem er die beiden fremden für sauber
+erklärt hatte. Die README des ChatGPT-Beispiels lobt ausdrücklich, dass
+es das nicht tut, und ein Test hält es dort fest. Unser eigenes Beispiel
+tat das Gegenteil. Jetzt merkt es sich die Adresse und das Token nur im
+Formularfeld.
+
+Das ist die dritte Sorte Fund in diesem Verfahren: nicht im Vertrag,
+nicht in einem fremden Beitrag, sondern in unserem eigenen Beleg.
+
+**Prüfung:** `tests/test_check_renderer.py`, 18 Tests. Jeder Punkt steht
+zweimal — einmal an einem Text, der ihn auslösen MUSS, und einmal an
+einem, der ihn nicht auslösen darf. Die zweite Hälfte ist die
+wichtigere: Ein `Math.max(0, Math.min(1, t))` auf einem Parameter
+*entlang* einer Wandkante ist richtig, eine Mindest-Strichstärke ist
+kein Klemmen, die Adresse zu merken ist kein Token, und ein Kommentar
+*über* eine Falle ist keine Falle. Auf allen vieren lag der Prüfer
+einmal falsch.
+
+Dazu drei Läufe gegen die drei Renderer im Repo, die alle sauber sein
+müssen.
+
+441 Python-Tests, 389 Node-Tests, alle grün.

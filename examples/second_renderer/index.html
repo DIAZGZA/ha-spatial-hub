@@ -59,6 +59,12 @@
 
 <script type="module">
   const $ = (id) => document.getElementById(id);
+  // Nur die Adresse, nie das Token. Ein langlebiges Zugriffstoken im
+  // localStorage liegt dort, bis es jemand wegnimmt, und jedes Skript
+  // auf derselben Herkunft kann es lesen -- fuer eine Bequemlichkeit,
+  // die ein Einfuegen aus der Zwischenablage ersetzt. Hier stand
+  // urspruenglich beides; `tools/check_renderer.mjs` hat es an unserem
+  // eigenen Beispiel gefunden, nachdem es zwei fremde geprueft hatte.
   const SAVED = "spatial-hub-second-renderer";
 
   // Only ever read. This renderer has no edit mode, so it never sends
@@ -68,7 +74,6 @@
 
   const saved = JSON.parse(localStorage.getItem(SAVED) || "{}");
   $("url").value = saved.url || "";
-  $("token").value = saved.token || "";
 
   let socket = null;
   let messageId = 0;
@@ -79,7 +84,7 @@
     const url = $("url").value.replace(/\/+$/, "");
     const token = $("token").value;
     if (!url || !token) return status("URL und Token fehlen.");
-    localStorage.setItem(SAVED, JSON.stringify({ url, token }));
+    localStorage.setItem(SAVED, JSON.stringify({ url }));
 
     if (socket) socket.close();
     status("Verbinde …");

@@ -776,9 +776,45 @@ weg, ist das eine neue Hauptversion und bekommt ein eigenes Dokument.
 
 ---
 
+## § Nachsehen, bevor es läuft
+
+```bash
+node tools/check_renderer.mjs pfad/zu/deinem/renderer.html
+```
+
+Zehn Punkte, statisch geprüft. Keiner davon ist ausgedacht: Jeder ist
+einem unabhängigen Entwickler wirklich passiert — der Griff nach
+`metadata.provider_id`, das Klemmen auf `0…1`, das Filtern gegen
+`hidden`, ein erfundener Befehl, das Zerlegen der Kennung am
+Doppelpunkt, die Sichtbarkeit an `layer_id` statt am Provider.
+
+Es ersetzt kein Bild. Wie es aussieht, zeigt
+
+```bash
+python3 tools/demo_house.py > /tmp/haus.json
+node tools/preview_renderer.mjs dein_renderer.html /tmp/haus.json bild.png eg
+```
+
+— ein gefälschter Socket, ein echtes Modell, ein Screenshot. Die
+schlimmsten Fehler dieses Vertrags sind alle erst dort aufgefallen.
+
+Und ein `FEHL` ist eine Behauptung über eine Textstelle, kein Urteil:
+Wer einen falschen Treffer findet, hat einen Fehler im Prüfer gefunden.
+Das ist zweimal vorgekommen, und beide Male stand danach ein Test
+daneben, der den falschen Treffer festhält.
+
+---
+
 ## § Der zweite Renderer
 
 [`examples/second_renderer/`](../examples/second_renderer/) ist eine
 vollständige Stufe-1-Umsetzung in 198 Zeilen, ohne eine gemeinsame Zeile
 mit dem eingebauten Renderer. Sie ist als Beleg gedacht, nicht als
 Vorlage: wenn sie ohne unseren Code auskommt, kommt jeder aus.
+
+Daneben liegen zwei, die **nicht von uns** sind:
+[`chatgpt_renderer/`](../examples/chatgpt_renderer/) gegen eine frühere
+Fassung dieses Dokuments, [`kimi_renderer/`](../examples/kimi_renderer/)
+gegen die heutige. Der eine zeichnet Kästen, der andere einen Grundriss
+mit Türen und Fenstern. Der Unterschied ist nicht das Modell, sondern
+was zwischen ihnen hier geschrieben wurde.
