@@ -2490,3 +2490,55 @@ HTML-Seite. Und `trennung-test/`, das gar keinen Code will, sondern ein
 Memo zur Architekturfrage, mit Zahlen und der Bitte, streitbar zu sein.
 
 469 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## 8f53f41 — Die Trennungsfrage ist entschieden, und sie hat eine Bedingung
+
+**Anlass:** Ob der mitgelieferte Renderer aus dem Hub heraus soll,
+stand seit heute als Sorge im Raum: 11 617 Zeilen Renderer gegen 4 749
+Zeilen Hub, und wer installiert, hält das Panel für das Produkt.
+
+Ein externes Modell hat die Frage als Memo beantwortet. Ergebnis:
+**vorerst nicht trennen.**
+
+**Das stärkste Argument darin stand hier vorher nicht:** Der eingebaute
+Renderer ist der einzige Nutzer der API, der sie unter Druck setzt. Neue
+Fähigkeiten entstehen an ihm und fließen von dort in den Vertrag.
+Getrennt wird er zum konservativen Client, der nur noch umsetzt, was
+sicher ist — und der Vertrag hört auf zu wachsen. Das ist eine Kostenart,
+die ich nicht auf der Rechnung hatte.
+
+**Die Bedingung**, ab der die Trennung fällig ist, steht jetzt in
+`ROADMAP.md` § F und ist von außen prüfbar:
+
+> Ein fremder Renderer erreicht Stufe 4, und es gibt zwei Provider, die
+> nicht wir pflegen.
+
+Beides heute nachweislich unerfüllt — fünf fremde Renderer, der beste
+auf Stufe 3; acht Provider, alle unsere. Die Trennung wäre dann die
+Formalisierung einer Lage, die schon besteht, statt des Versuchs, sie
+herbeizuführen.
+
+**Zwei Empfehlungen übernommen, eine abgelehnt.** Übernommen: den
+Vertrag vollständig machen (Stufe 4 steht als Liste da, nicht als
+Anleitung — *dass* es `more-info` gibt, sagt das Dokument, *wie* eine
+Karte an ihre Verbindung kommt, nicht), und das README beim Hub
+anfangen lassen statt beim Panel. Geprüft wird ein zweiter
+mitgelieferter Renderer.
+
+Abgelehnt: ein Renderer-Auswahldialog beim ersten Start. Das Projekt hat
+sich in Phase 12 auf Zero-Config festgelegt, und eine Frage an jemanden,
+der die Antwort noch nicht haben kann, ist kein Standardbeweis, sondern
+eine Hürde.
+
+**Ein Fehler im Memo, der festgehalten gehört:** Es behauptet, Stufe 4
+sei „nirgends als Vertrag beschrieben". Sie ist beschrieben, nur dünn.
+Der Unterschied ist wichtig, weil die Therapie eine andere ist —
+ausbauen, nicht anlegen.
+
+**Prüfung:** Zwei Tests. Einer hält fest, dass die Bedingung prüfbar
+bleibt und der Gegenbeleg dabeisteht; einer, dass die Begründung zu den
+drei Befehlen nicht wieder verschwindet.
+
+471 Python-Tests, 389 Node-Tests, alle grün.

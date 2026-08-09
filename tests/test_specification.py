@@ -954,3 +954,35 @@ def test_the_specification_says_what_node_size_multiplies():
     text = (ROOT / "docs" / "SPECIFICATION.md").read_text()
     assert "ein **Faktor**, keine Länge" in text
     assert "Der Renderer wählt seine\nGrundgröße" in text
+
+
+def test_the_separation_question_has_a_checkable_condition():
+    """Eine Entscheidung ohne Bedingung ist eine Vertagung.
+
+    Die Trennung von Hub und Renderer ist auf spaeter gelegt, und
+    „spaeter" muss von aussen pruefbar sein -- sonst wird die Frage bei
+    jeder Gelegenheit neu gestellt und jedes Mal gleich beantwortet.
+    """
+    roadmap = (ROOT / "ROADMAP.md").read_text()
+    section = roadmap.split("## F — Die Trennungsfrage", 1)[1].split("\n## ", 1)[0]
+
+    assert "Stufe 4" in section
+    assert "zwei Provider" in section
+    assert "nicht wir pflegen" in section
+    # Und der Gegenbeleg steht dabei: heute ist die Bedingung offen.
+    assert "nachweislich unerfüllt" in section
+
+
+def test_no_command_belongs_to_the_built_in_renderer_alone():
+    """Der Vorsprung, um den es in der Trennungsfrage geht, in Zahlen.
+
+    Drei Befehle kannte nur das Panel. Der Vertrag nennt sie jetzt --
+    und `tests/test_websocket.py` haelt beide Richtungen fest. Hier steht
+    nur, dass die Begruendung dafuer nicht wieder verschwindet.
+    """
+    contract = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = contract.split("### Die drei Befehle, die hier gefehlt haben", 1)[1]
+    for command in ("spatial_hub/providers", "spatial_hub/diagnostics",
+                    "spatial_hub/entities/facets"):
+        assert command in section, command
+    assert "Vorsprung des mitgelieferten Renderers" in section

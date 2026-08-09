@@ -269,6 +269,74 @@ zeigen. Licht *im Raum* statt als Punkt an der Wand wäre die naheliegende
 Antwort, und es ist genau das, was Phase 16 ohnehin vorhat. Eine
 Gestaltungsentscheidung, keine technische.
 
+## F — Die Trennungsfrage: entschieden, mit Bedingung
+
+Soll der mitgelieferte Renderer aus dem Hub heraus — eigenes Repository,
+eigenes HACS-Paket, eigene Version? Die Sorge dahinter: Wer das Paket
+installiert, sieht ein Panel und hält *das* für das Produkt; der Hub
+verschwindet dahinter, und der Platz für einen fremden Renderer wirkt
+besetzt.
+
+Die Zahlen geben der Sorge recht. Der Renderer ist **11 617 Zeilen**, der
+ganze Hub **4 749** — zweieinhalbmal so viel, und die größte Einzeldatei
+allein anderthalbmal so groß wie alles Python zusammen.
+
+**Entschieden: vorerst nicht trennen.**
+
+Ein externes Modell hat die Frage als Memo beantwortet, mit den Zahlen
+und der Bitte, streitbar zu sein. Das stärkste Argument darin ist eines,
+das hier vorher nicht stand:
+
+> Der eingebaute Renderer ist heute der einzige Nutzer der API, der sie
+> wirklich unter Druck setzt. Neue Fähigkeiten — Hausansicht, Einrasten,
+> Ebenen-Editor — entstehen an ihm und fließen von dort in den Vertrag.
+> Getrennt wird er zum konservativen Client, der nur noch umsetzt, was
+> sicher ist, und der Vertrag hört auf zu wachsen.
+
+Dazu die Onboarding-Kosten: Ein neuer Nutzer installiert, öffnet die
+Seitenleiste und sieht nichts. Er muss ein zweites Paket finden, bevor
+er den ersten Wert sieht — und deinstalliert vorher.
+
+### Die Bedingung, ab der es soweit ist
+
+Nicht „wenn die API stabil ist" — das ist ein Gefühl. Prüfbar ist dies:
+
+> **Ein fremder Renderer erreicht Stufe 4, und es gibt zwei Provider,
+> die nicht wir pflegen.**
+
+Beides ist heute nachweislich unerfüllt. Von fünf fremden Renderern
+erreicht der beste Stufe 3; alle acht Provider sind unsere eigenen.
+Solange der einzige vollständige Renderer der eigene ist, ist der
+Vertrag eine Behauptung — erst ein zweiter macht ihn zu einem
+Versprechen.
+
+Die Trennung wäre dann die **Formalisierung einer Lage, die schon
+besteht**, und nicht der Versuch, sie herbeizuführen. Das ist der
+Unterschied, um den es geht.
+
+### Was stattdessen zu tun ist
+
+1. **Den Vertrag vollständig machen, Stufe 4 zuerst.** Sie steht als
+   Liste da und nicht als Anleitung: *dass* es `more-info` gibt, sagt
+   das Dokument, *wie* eine Karte in Home Assistant an ihre Verbindung
+   kommt, nicht. Genau hier lag auch der Vorsprung, der bis eben
+   unsichtbar war — drei Websocket-Befehle, die nur das eingebaute Panel
+   kannte. Ein Test hält jetzt fest, dass kein vierter entstehen kann.
+2. **Das README beim Hub anfangen lassen**, nicht beim Panel. Der
+   Renderer ist die mitgelieferte Umsetzung, nicht der Grund zu
+   installieren.
+3. **Einen zweiten Renderer mitliefern** — geprüft, ob das trägt. Zwei
+   im Paket sagen deutlicher als jeder Absatz, dass die Schnittstelle
+   das Produkt ist. Offen ist, ob das nicht bloß Wartung für ein
+   Beispiel bedeutet, das niemand benutzt.
+
+Ausdrücklich **nicht** übernommen: ein Renderer-Auswahldialog beim
+ersten Start. Das Projekt hat sich in Phase 12 auf Zero-Config
+festgelegt, und eine Frage an jemanden, der die Antwort noch nicht haben
+kann, ist kein Standardbeweis, sondern eine Hürde.
+
+---
+
 ## Nebenher: die eine große Datei
 
 `spatial-hub-panel.js` wuchs schneller als alles andere und wurde von
