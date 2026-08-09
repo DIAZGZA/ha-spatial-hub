@@ -428,7 +428,12 @@ Die Reihenfolge beim Zeichnen eines Node:
 
 1. `icon_sets[node.provider_id][node.icon]` — das eigene Symbol
 2. `node.icon` — der MDI-Name
-3. Das Symbol des Providers
+3. `providers[…].icon` — das Symbol des Providers selbst, als MDI-Name
+
+Dasselbe steht ein zweites Mal in `providers[…].icon_set`, weil ein
+Provider seine Anmeldung dort mitbringt. Es ist derselbe Inhalt, nicht
+ein zweiter — nimm `icon_sets`, dort steht alles beieinander und du
+brauchst den Provider nicht erst zu suchen.
 
 Ein Renderer DARF Geräte **nicht** als anonyme Punkte zeichnen. Gemeint
 ist das Aussehen, nicht der Ort: ein Gerät bekommt ein Symbol, keinen
@@ -486,6 +491,73 @@ In SVG geht dasselbe über ein `<foreignObject>` oder ein `<symbol>` mit
 `<use>`; entscheidend ist nur, dass Breite und Höhe von außen kommen. Der
 `viewBox` des Symbols bleibt dabei unangetastet — er ist die
 Zeichenanweisung, nicht die Größe.
+
+---
+
+## § Räume, Türen und Fenster
+
+Alles hier ist **Stufe 2** und optional — ein Renderer, der Räume als
+Rechtecke zeichnet, ist ein gültiger Renderer. Aber es stand bisher nur
+als Zeile in der Koordinatentabelle, und ein unabhängiger Renderer hat
+Türen und Fenster deshalb ausdrücklich weggelassen: „zu unklar". Das war
+kein Urteil über die Idee, sondern über diesen Abschnitt, den es noch
+nicht gab.
+
+### Der Umriss
+
+`area.shape` ist ein Polygon **im Kasten des Raums**: `0 … 1` innerhalb
+von `position`/`size`, nicht in Etagenkoordinaten. Es überlebt damit
+Verschieben und Vergrößern des Raums — eine Nische bleibt eine Nische.
+
+Die Achsen zeigen wie überall sonst: `x` nach rechts, **`y` nach unten**.
+Dasselbe System wie `position`, also ohne Umrechnung.
+
+```js
+const outline = area.shape || [ {x:0,y:0}, {x:1,y:0}, {x:1,y:1}, {x:0,y:1} ];
+const punkt = (p) => ({
+  x: area.position.x - area.size.width  / 2 + p.x * area.size.width,
+  y: area.position.y - area.size.height / 2 + p.y * area.size.height,
+});
+```
+
+Fehlt `shape`, ist der Raum das Rechteck oben — genau diese vier Ecken,
+in genau dieser Reihenfolge. Das ist keine Kosmetik, denn:
+
+### Die Kanten sind durchnummeriert
+
+**Kante `i` läuft von Ecke `i` zu Ecke `i+1`**, die letzte zurück zur
+ersten. Beim Rechteck heißt das: `0` oben, `1` rechts, `2` unten,
+`3` links.
+
+Darauf beziehen sich Türen und Fenster:
+
+```json
+{ "side": 0, "at": 0.35, "width": 0.22, "kind": "slide" }
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `side` | welche Kante — Index in `shape` (oder ins Rechteck) |
+| `at` | die **Mitte** der Öffnung, `0 … 1` von Ecke `side` zur nächsten |
+| `width` | wie breit, als Anteil **dieser** Kante |
+| `kind` | `"slide"` für eine Schiebetür; fehlt es, ist es eine Drehtür |
+
+Die Öffnung reicht also von `at - width/2` bis `at + width/2`. Ein
+`side`, den es im Polygon nicht gibt, wird **weggelassen** — eine halb
+erfundene Öffnung wäre schlimmer als gar keine.
+
+`doors` und `windows` sind zwei getrennte Listen und keine Liste mit
+einem Feld „Art". Sie werden verschieden gezeichnet: eine Tür hat eine
+Angel und einen Schwenkbogen, ein Fenster hat eine Brüstung. Getrennt zu
+speichern erspart jeder Stelle im Bild die Frage, was das Ding gerade
+ist.
+
+### Was ein Renderer daraus macht, ist seine Sache
+
+Der Hub speichert diese Felder und **liest sie nie**. Ob eine Tür ein
+Bogen wird, eine Lücke in der Wand oder ein dickerer Strich, entscheidet
+allein, wer zeichnet. Das Mindeste, das etwas bringt, ist die Lücke: die
+Wand an dieser Stelle nicht durchziehen. Alles Weitere ist Kür.
 
 ---
 

@@ -1904,3 +1904,54 @@ Das ist kein Mangel des Renderers, sondern der Zweck der Übung.
 `custom_components/spatial_hub/discovery.py`, `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 369 Python-Tests grün (vorher 366).
+
+---
+
+## Runde 9 — zwei Läufe parallel, Provider sauber, Renderer auf Stufe 2
+
+Zum ersten Mal beide Hälften gleichzeitig, gegen dieselben frisch reparierten
+Dokumente.
+
+### Provider: sauber
+
+HydroLine — Hauptventil, fünf Ventilkreise, drei Bodenfeuchte-Sensoren ohne
+eigene Position, Rohrverbindungen, zwei Aktionen, Verlaufsdaten. Durch den
+echten Registry-Code: **9 Knoten, 5 Kanten, kein einziger Hinweis.** Der
+`return nodes + edges`-Fehler aus Runde 8 kam nicht wieder; die Reparatur
+trägt. Zwei Ebenen selbst vergeben, Kennungen korrekt, Rückrufe in der
+dokumentierten Form.
+
+### Renderer: erstmals Stufe 2
+
+Das reichere Beispielmodell hat sofort gewirkt. Das L-förmige Wohnzimmer wird
+als L gezeichnet, die Terrasse als Außenbereich eingefärbt, Ebenen sind pro
+Provider schaltbar und „Spuren" ist korrekt aus. Alle sieben statischen
+Prüfpunkte grün.
+
+**Und dann der Fund, auf den es ankam:** Türen und Fenster hat er ausdrücklich
+weggelassen — „Spec zu unklar". Beim Nachsehen hatte er recht: `doors` und
+`windows` standen **nur als Zeile in der Koordinatentabelle**. Ohne die
+Kantennummerierung ist `side: 0` keine Angabe, sondern ein Raten unter vier
+Möglichkeiten. Dazu die Frage, ob `at` die Mitte oder der Rand ist, und ob
+`area.shape` im Bildschirm- oder im Raumsystem liegt.
+
+Neuer Abschnitt **§ Räume, Türen und Fenster**: box-lokale Koordinaten mit
+`y` nach unten wie überall, die Regel „Kante `i` läuft von Ecke `i` zu Ecke
+`i+1`" (beim Rechteck: 0 oben, 1 rechts, 2 unten, 3 links), `at` als Mitte,
+`width` als Anteil dieser Kante, `kind: "slide"`, und warum `doors` und
+`windows` getrennte Listen sind. Ein Test bindet den Text an die echte
+Geometrie im Panel.
+
+**Zweiter Fund** `icon_sets` und `providers[].icon_set` sind derselbe Inhalt
+an zwei Stellen. Er hat beide gefunden und gefragt, welches gilt — beide, und
+genau das musste dastehen, sonst wählt jeder anders und einer wählt falsch.
+
+**Prüftisch nachgebessert** `homeassistant.helpers.typing` fehlte im
+Doppel. Eine Integration schreibt `from homeassistant.helpers.typing import
+ConfigType` in die erste Zeile; ohne das Modul fällt sie beim Import um, und
+der Prüftisch hätte daraus „kaputter Provider" gemacht.
+
+**Geändert** `docs/RENDERER.md`, `tools/check_provider.py`,
+`tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 371 Python-Tests grün (vorher 369).

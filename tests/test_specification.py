@@ -673,3 +673,44 @@ def test_a_storey_a_node_already_has_is_never_overwritten():
     ]
     async_resolve_anchors(nodes)
     assert nodes[-1]["floor_id"] == "ug"
+
+
+def test_the_contract_says_how_to_draw_a_door():
+    """Ein Renderer hat Tueren und Fenster weggelassen: "zu unklar".
+
+    Das war kein Urteil ueber die Idee, sondern ueber einen Abschnitt, den
+    es nicht gab: `doors` und `windows` standen nur als Zeile in der
+    Koordinatentabelle. Ohne die Kantennummerierung ist `side: 0` keine
+    Angabe, sondern ein Raten unter vier Moeglichkeiten.
+
+    Der Test bindet den Text an die Geometrie im Panel -- wer dort die
+    Nummerierung dreht, faellt hier auf.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    assert "## § Räume, Türen und Fenster" in text
+    section = text.split("## § Räume, Türen und Fenster", 1)[1].split("## §", 1)[0]
+
+    assert "Kante `i` läuft von Ecke `i` zu Ecke `i+1`" in section
+    assert "`0` oben, `1` rechts, `2` unten,\n`3` links" in section
+    assert "die **Mitte** der Öffnung" in section, "at ist die Mitte, nicht der Rand"
+    assert "at - width/2" in section
+    assert '"slide"' in section
+
+    geometry = (ROOT / "custom_components" / "spatial_hub" / "www"
+                / "panel-geometry.js").read_text()
+    # Die Kante haengt am Eckenindex, und das Rechteck faengt oben links an.
+    assert "corners[(index + 1) % corners.length]" in geometry
+    assert "{ x: 0, y: 0 }), Object.freeze({ x: 1, y: 0 })" in geometry
+
+
+def test_the_contract_admits_the_second_place_icons_live():
+    """`icon_sets` und `providers[].icon_set` sind dasselbe, zweimal.
+
+    Ein Renderer hat beide gefunden und gefragt, welches gilt. Beide --
+    und genau das musste dastehen, sonst waehlt jeder anders und einer
+    waehlt falsch.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("## § Symbole", 1)[1].split("## §", 1)[0]
+    assert "providers[…].icon_set" in section
+    assert "Es ist derselbe Inhalt" in section

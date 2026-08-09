@@ -26,6 +26,7 @@ import json
 import sys
 import types
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -97,7 +98,27 @@ def _stub_update_coordinator() -> None:
     sys.modules["homeassistant.helpers"].update_coordinator = module
 
 
+def _stub_typing() -> None:
+    """`homeassistant.helpers.typing` -- reine Typaliase, aber sie fehlen.
+
+    Eine Integration schreibt `from homeassistant.helpers.typing import
+    ConfigType` in die erste Zeile. Ohne dieses Modul faellt sie beim
+    Import um, und der Prueftisch wuerde daraus "kaputter Provider"
+    machen. Er waere dann nur ein Test seiner selbst.
+    """
+    name = "homeassistant.helpers.typing"
+    if name in sys.modules:
+        return
+    module = types.ModuleType(name)
+    for alias in ("ConfigType", "DiscoveryInfoType", "ServiceDataType",
+                  "StateType", "EventType", "UNDEFINED", "UndefinedType"):
+        setattr(module, alias, Any)
+    sys.modules[name] = module
+    sys.modules["homeassistant.helpers"].typing = module
+
+
 _stub_update_coordinator()
+_stub_typing()
 
 
 class _Entry:
