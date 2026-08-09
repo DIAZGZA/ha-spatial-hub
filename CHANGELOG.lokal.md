@@ -2542,3 +2542,63 @@ bleibt und der Gegenbeleg dabeisteht; einer, dass die Begründung zu den
 drei Befehlen nicht wieder verschwindet.
 
 471 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## 8e36dc9 — Fünf Läufe von ChatGPT, und der erste Stufe-4-Versuch
+
+**Anlass:** Alle fünf Pakete auf einmal bearbeitet — Renderer, Provider,
+Editor, Stufe 4 und das Memo. Das ist der erste Lauf, bei dem alle drei
+Frontends den statischen Prüfer **ohne Beanstandung** durchlaufen haben.
+
+Und der erste, bei dem jemand **Stufe 4** versucht hat: Die Karte
+benutzt acht Befehle, darunter `area/assign` und `diagnostics` — die,
+die vor zwei Stunden noch gar nicht im Vertrag standen.
+
+**Das teuerste Loch: `area/assign` ohne Payload.** Der Befehl stand
+dreimal in `RENDERER.md`, und was man ihm schickt, nirgends. Geraten
+wurde `{"item_id": node.id, "area_id": …}` — plausibel, weil jeder
+andere Befehl `item_id` heißt, und in einer Installation abgewiesen.
+Richtig ist `entity_id`, denn der Hub schreibt in Home Assistants
+Registry, und die kennt keine Nodes.
+
+Der Abschnitt steht jetzt vollständig da: `entity_id`, `area_id`
+(nullable), das optionale `scope`, das man besser nicht angibt, und die
+Antwort mit `before`/`after`/`target` für ein Rückgängig, plus
+`siblings`.
+
+**Die Verallgemeinerung ist wichtiger als die Reparatur.** Heute Mittag
+fehlten drei ganze Befehle im Vertrag; jetzt fehlte die Nutzlast eines
+genannten. Ein neuer Test in `tests/test_websocket.py` liest jedes
+`vol.Required`/`vol.Optional` jeder Registrierung und verlangt, dass
+jedes Feld **in der Umgebung seines Befehls** im Vertrag erklärt wird —
+nicht irgendwo im Dokument, denn `entity_id` steht dort ohnehin als
+Node-Feld, und genau diese Verwechslung soll er fangen. Gegengeprüft:
+Ohne den neuen Abschnitt wird er rot.
+
+**Zwei Widersprüche in meinem eigenen Schema**, beide von ihm gemeldet:
+`theme` stand als Pflichtfeld, während die Prosa es optional nennt (der
+Hub liefert es immer — das ist eine Eigenschaft dieser Fassung, keine
+Zusage). Und die `Opening.side`-Beschreibung sagte noch „0 hinten, 2
+vorne", obwohl die Spezifikation seit heute „0 oben (kleines y)" sagt.
+Damit ist das Schema zum zweiten Mal die fehlerhafte Abschrift, als die
+seine README es ausweist.
+
+**Sein Stufe-4-Fazit, wörtlich:** Die Anforderung sei „technisch nicht
+vollständig aus den beiliegenden Dateien allein implementierbar"; die
+Lücken lägen „nicht mehr primär im räumlichen Modell, sondern an der
+Grenze zum Hostsystem" — Lovelace-Card-API, `hass.callWS`,
+`hass-more-info`, der Geräte-Dialog. Das ist die Antwort auf die Frage,
+die das Paket gestellt hat, und sie deckt sich mit Kimis Vorhersage im
+Memo.
+
+**Und ein Fund im Prüfer selbst, der dritte:** Der Punkt „zwingt
+Provider-Symbolen eine Größe auf" hat einen Renderer freigesprochen,
+dessen Symbole vierhundert Bildpunkte groß sind — er suchte „irgendwo im
+Code steht `width`". Jetzt wird an der Einsetzstelle gesucht, und
+`width` **und** `height` müssen dort stehen: Eine Breite ohne Höhe lässt
+das Symbol in einer Richtung weiter den Elternkasten füllen. Damit
+fallen alle drei ChatGPT-Frontends durch diesen Punkt, und die beiden
+Kimi-Beispiele bleiben sauber.
+
+474 Python-Tests, 389 Node-Tests, alle grün.

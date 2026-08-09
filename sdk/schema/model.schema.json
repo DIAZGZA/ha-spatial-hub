@@ -4,100 +4,203 @@
   "title": "Spatial Hub Model",
   "description": "Was der Hub auf `spatial_hub/model` und bei jedem `spatial_hub_updated` liefert. Prosa und Begruendung stehen in docs/SPECIFICATION.md und docs/RENDERER.md; hier stehen nur die Formen. Wo beide sich widersprechen, gilt die Prosa -- dieses Schema ist eine Abschrift, kein zweiter Vertrag.",
   "type": "object",
-  "required": ["api_version", "floors", "areas", "layers", "nodes", "edges", "providers", "theme"],
+  "required": [
+    "api_version",
+    "floors",
+    "areas",
+    "layers",
+    "nodes",
+    "edges",
+    "providers"
+  ],
   "properties": {
     "api_version": {
       "type": "integer",
       "description": "Derzeit 1. Ein Renderer, der eine hoehere Zahl sieht, kennt dieses Modell nicht."
     },
-    "floors": { "type": "array", "items": { "$ref": "#/$defs/Floor" } },
-    "areas": { "type": "array", "items": { "$ref": "#/$defs/Area" } },
-    "layers": { "type": "array", "items": { "$ref": "#/$defs/Layer" } },
-    "nodes": { "type": "array", "items": { "$ref": "#/$defs/Node" } },
-    "edges": { "type": "array", "items": { "$ref": "#/$defs/Edge" } },
-    "providers": { "type": "array", "items": { "$ref": "#/$defs/Provider" } },
+    "floors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Floor"
+      }
+    },
+    "areas": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Area"
+      }
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Layer"
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Edge"
+      }
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Provider"
+      }
+    },
     "shapes": {
       "type": "array",
-      "items": { "$ref": "#/$defs/FreeShape" },
+      "items": {
+        "$ref": "#/$defs/FreeShape"
+      },
       "description": "Freie Flaechen ohne Bereich dahinter. Der Hub speichert sie und liest sie nie."
     },
-    "theme": { "$ref": "#/$defs/Theme" },
+    "theme": {
+      "$ref": "#/$defs/Theme",
+      "description": "Optional -- die Prosa sagt: fehlt es, waehlt der Renderer eigene Farben. Hier stand `theme` als Pflichtfeld, und ein unabhaengiger Renderer hat den Widerspruch gemeldet. Der Hub liefert es zwar immer; das ist eine Eigenschaft dieser Fassung und keine Zusage."
+    },
     "icon_sets": {
       "type": "object",
       "description": "provider_id -> Symbolsatz. Derselbe Inhalt wie providers[].icon_set, nur nach Provider sortiert.",
-      "additionalProperties": { "$ref": "#/$defs/IconSet" }
+      "additionalProperties": {
+        "$ref": "#/$defs/IconSet"
+      }
     },
     "hidden": {
       "type": "object",
       "description": "Was der Nutzer ausgeblendet hat. Eine Quittung: der Hub hat es bereits herausgenommen. Ein Renderer, der nur anzeigt, ignoriert das Feld vollstaendig.",
       "properties": {
-        "nodes": { "type": "array", "items": { "type": "string" } },
-        "areas": { "type": "array", "items": { "type": "string" } }
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "areas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
-    "custom_layers": { "type": "array", "items": { "$ref": "#/$defs/CustomLayer" } },
+    "custom_layers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CustomLayer"
+      }
+    },
     "custom_layers_are_default": {
       "type": "boolean",
       "description": "Wahr, solange niemand die eigenen Ebenen angefasst hat: `custom_layers` ist dann die Voreinstellung des Hubs und keine Entscheidung. Nie eingerichtet und auf nichts eingerichtet sind verschiedene Antworten -- wer jede Ebene geloescht hat, hat das so gemeint, und ein Editor, der die Vorgaben wieder hinstellt, widerspricht ihm. Ein Renderer, der nur anzeigt, braucht das Feld nicht."
     }
   },
-
   "$defs": {
-
     "Position": {
       "type": "object",
       "description": "Normalisierte Etagen-Koordinaten, keine Pixel. Das Haus belegt 0..1; Aussenbereiche liegen absichtlich ausserhalb. Ein Renderer, der auf 0..1 klemmt, schneidet den Garten ab.",
-      "required": ["x", "y"],
+      "required": [
+        "x",
+        "y"
+      ],
       "properties": {
-        "x": { "type": "number" },
-        "y": { "type": "number" },
-        "z": { "type": "number", "description": "Freie Hoehe; 2D-Renderer ignorieren sie." }
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number",
+          "description": "Freie Hoehe; 2D-Renderer ignorieren sie."
+        }
       }
     },
-
     "Size": {
       "type": "object",
       "description": "In denselben Koordinaten wie Position. `position` ist die MITTE des Kastens, nicht seine Ecke.",
-      "required": ["width", "height"],
+      "required": [
+        "width",
+        "height"
+      ],
       "properties": {
-        "width": { "type": "number", "minimum": 0 },
-        "height": { "type": "number", "minimum": 0 }
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        }
       }
     },
-
     "Box": {
       "type": "object",
       "description": "Ein achsenparalleles Rechteck in Etagenkoordinaten, von der linken oberen Ecke aus.",
-      "required": ["x", "y", "width", "height"],
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
       "properties": {
-        "x": { "type": "number" },
-        "y": { "type": "number" },
-        "width": { "type": "number", "minimum": 0 },
-        "height": { "type": "number", "minimum": 0 }
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        }
       }
     },
-
     "Point": {
       "type": "object",
-      "required": ["x", "y"],
-      "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
     },
-
     "Polygon": {
       "type": "array",
       "minItems": 3,
-      "items": { "$ref": "#/$defs/Point" }
+      "items": {
+        "$ref": "#/$defs/Point"
+      }
     },
-
     "Opening": {
       "type": "object",
       "description": "Eine Tuer oder ein Fenster: keine eigene Form, sondern eine Luecke in der Wand. Kastenlokal, also gegen die `size` des Bereichs gerechnet. Alle drei Felder sind erforderlich; ein Eintrag, der nicht gelesen werden kann, wird weggelassen und nicht geraten.",
-      "required": ["side", "at", "width"],
+      "required": [
+        "side",
+        "at",
+        "width"
+      ],
       "properties": {
         "side": {
           "type": "integer",
           "minimum": 0,
-          "description": "Index der Kante in der Kontur, in derselben Reihenfolge, in der sie laeuft: Kante i fuehrt von Ecke i zu Ecke i+1. Ohne `shape` sind das die vier Kanten des Rechtecks: 0 hinten, 1 rechts, 2 vorne, 3 links."
+          "description": "Index der Kante in der Kontur, in derselben Reihenfolge, in der sie laeuft: Kante i fuehrt von Ecke i zu Ecke i+1. Ohne `shape` sind das die vier Kanten des Rechtecks: 0 oben (kleines y), 1 rechts, 2 unten, 3 links."
         },
         "at": {
           "type": "number",
@@ -114,17 +217,24 @@
         "kind": {
           "type": "string",
           "description": "Nur bei Tueren, und nur als Zeichenhinweis: `slide` fuer eine Schiebetuer, die keinen Schwenkbogen bekommt.",
-          "enum": ["swing", "slide"]
+          "enum": [
+            "swing",
+            "slide"
+          ]
         }
       }
     },
-
     "Anchor": {
       "type": "object",
       "description": "Naehe statt Ort. Ein Provider nennt eigene Nodes und wie stark; der Hub macht daraus einen Punkt.",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
-        "id": { "type": "string", "description": "Ein EIGENER Node des Providers." },
+        "id": {
+          "type": "string",
+          "description": "Ein EIGENER Node des Providers."
+        },
         "weight": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -132,57 +242,151 @@
         }
       }
     },
-
     "Action": {
       "type": "object",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "label": { "type": "string" },
-        "icon": { "type": "string" },
-        "confirm": { "type": "boolean", "description": "Verlangt eine Rueckfrage vor dem Ausfuehren." }
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Verlangt eine Rueckfrage vor dem Ausfuehren."
+        }
       }
     },
-
     "Entity": {
       "type": "object",
       "description": "Was ein Geraet gerade sagt. Ohne `unit` und `device_class` ist \"2.4\" eine Zahl und keine Angabe.",
-      "required": ["entity_id"],
+      "required": [
+        "entity_id"
+      ],
       "properties": {
-        "entity_id": { "type": "string" },
-        "name": { "type": "string" },
-        "state": { "type": ["string", "null"] },
-        "unit": { "type": ["string", "null"] },
-        "device_class": { "type": ["string", "null"] },
-        "current": { "type": ["number", "null"], "description": "Isttemperatur einer climate-Entitaet." },
-        "target": { "type": ["number", "null"], "description": "Solltemperatur einer climate-Entitaet." }
+        "entity_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "device_class": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "current": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Isttemperatur einer climate-Entitaet."
+        },
+        "target": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Solltemperatur einer climate-Entitaet."
+        }
       }
     },
-
     "Node": {
       "type": "object",
       "description": "Ein Ding, das irgendwo sitzt.",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
         "id": {
           "type": "string",
           "description": "Auf der Leitung MIT Praefix: `provider:eigene_id`. Der Provider vergibt den hinteren Teil, der Hub stellt den vorderen voran."
         },
-        "label": { "type": "string" },
-        "area_id": { "type": ["string", "null"] },
-        "floor_id": { "type": ["string", "null"] },
-        "position": { "anyOf": [{ "$ref": "#/$defs/Position" }, { "type": "null" }] },
+        "label": {
+          "type": "string"
+        },
+        "area_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "floor_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "position": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Position"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "state": {
           "type": "string",
           "description": "Freier String. Diese fuenf SOLL ein Renderer von sich aus einfaerben koennen: online, offline, on, off, unknown."
         },
-        "icon": { "type": "string" },
-        "color": { "type": "string", "description": "CSS-Farbe; ueberschreibt die Zustandsfarbe. Leer heisst: keine." },
-        "entity_id": { "type": ["string", "null"] },
-        "device_id": { "type": ["string", "null"] },
-        "actions": { "type": "array", "items": { "$ref": "#/$defs/Action" } },
-        "anchors": { "type": "array", "items": { "$ref": "#/$defs/Anchor" } },
-        "entities": { "type": "array", "items": { "$ref": "#/$defs/Entity" } },
+        "icon": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string",
+          "description": "CSS-Farbe; ueberschreibt die Zustandsfarbe. Leer heisst: keine."
+        },
+        "entity_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "device_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Action"
+          }
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Anchor"
+          }
+        },
+        "entities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Entity"
+          }
+        },
         "provider_id": {
           "type": "string",
           "description": "Vom Hub gesetzt. Die Sichtbarkeit haengt hieran, nicht an layer_id."
@@ -191,54 +395,137 @@
           "type": "string",
           "description": "Zugehoerigkeit, nicht Sichtbarkeit. Eine ausgeschaltete Ebene nimmt ihre Geraete nicht mit, solange eine andere Ebene desselben Providers sichtbar ist."
         },
-        "scale": { "type": "number", "description": "Aus der Nutzeranordnung." },
-        "rotation": { "type": "number", "description": "Aus der Nutzeranordnung, in Grad." },
-        "label_offset": { "anyOf": [{ "$ref": "#/$defs/Point" }, { "type": "null" }] },
+        "scale": {
+          "type": "number",
+          "description": "Aus der Nutzeranordnung."
+        },
+        "rotation": {
+          "type": "number",
+          "description": "Aus der Nutzeranordnung, in Grad."
+        },
+        "label_offset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "metadata": {
           "type": "object",
           "description": "Frei; landet im Popup. Der Hub ergaenzt darin `auto_position`, `anchored` und `anchor_spread`, und haelt Kopien von provider_id und layer_id."
         }
       }
     },
-
     "Edge": {
       "type": "object",
       "description": "Eine Beziehung zwischen zwei Nodes. Eine Kante, deren Node weggefallen ist, wird verworfen -- eine Linie ins Nichts ist schlimmer als eine fehlende Linie.",
-      "required": ["source", "target"],
+      "required": [
+        "source",
+        "target"
+      ],
       "properties": {
-        "id": { "type": "string", "description": "Voreinstellung \"<source>__<target>\"." },
-        "source": { "type": "string", "description": "Node-ID, auf der Leitung MIT Praefix." },
-        "target": { "type": "string", "description": "Node-ID, auf der Leitung MIT Praefix." },
-        "label": { "type": "string" },
-        "value": { "type": ["number", "null"] },
-        "quality": { "type": "string", "enum": ["good", "fair", "poor", "unknown"] },
-        "color": { "type": "string" },
-        "width": { "type": "number", "description": "Strichstaerke in Bildpunkten, Voreinstellung 2." },
-        "directed": { "type": "boolean" },
-        "dashed": { "type": "boolean", "description": "Die Konvention fuer Schaetzungen." },
-        "animated": { "type": "boolean" },
-        "actions": { "type": "array", "items": { "$ref": "#/$defs/Action" } },
-        "provider_id": { "type": "string" },
-        "layer_id": { "type": "string" },
-        "metadata": { "type": "object" }
+        "id": {
+          "type": "string",
+          "description": "Voreinstellung \"<source>__<target>\"."
+        },
+        "source": {
+          "type": "string",
+          "description": "Node-ID, auf der Leitung MIT Praefix."
+        },
+        "target": {
+          "type": "string",
+          "description": "Node-ID, auf der Leitung MIT Praefix."
+        },
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quality": {
+          "type": "string",
+          "enum": [
+            "good",
+            "fair",
+            "poor",
+            "unknown"
+          ]
+        },
+        "color": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number",
+          "description": "Strichstaerke in Bildpunkten, Voreinstellung 2."
+        },
+        "directed": {
+          "type": "boolean"
+        },
+        "dashed": {
+          "type": "boolean",
+          "description": "Die Konvention fuer Schaetzungen."
+        },
+        "animated": {
+          "type": "boolean"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Action"
+          }
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "layer_id": {
+          "type": "string"
+        },
+        "metadata": {
+          "type": "object"
+        }
       }
     },
-
     "AreaKind": {
       "type": "string",
       "description": "Genau vier, eine Aufzaehlung und kein freier String. Ein Geraet ist kein Zimmer, und die Cloud ist kein Geraet.",
-      "enum": ["indoor", "outdoor", "service", "virtual"]
+      "enum": [
+        "indoor",
+        "outdoor",
+        "service",
+        "virtual"
+      ]
     },
-
     "Area": {
       "type": "object",
-      "required": ["id", "kind"],
+      "required": [
+        "id",
+        "kind"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "floor_id": { "type": ["string", "null"] },
-        "icon": { "type": "string" },
-        "kind": { "$ref": "#/$defs/AreaKind" },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "floor_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "icon": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/AreaKind"
+        },
         "outdoor": {
           "type": "boolean",
           "description": "Doppelung von `kind == \"outdoor\"`, aelter als die Aufzaehlung. Wer `kind` liest, braucht es nicht."
@@ -252,160 +539,374 @@
           "description": "Die Art wurde aus dem Namen geraten und nicht vom Nutzer bestaetigt."
         },
         "position": {
-          "anyOf": [{ "$ref": "#/$defs/Position" }, { "type": "null" }],
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Position"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Die MITTE des Kastens."
         },
-        "size": { "anyOf": [{ "$ref": "#/$defs/Size" }, { "type": "null" }] },
+        "size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Size"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "shape": {
-          "anyOf": [{ "$ref": "#/$defs/Polygon" }, { "type": "null" }],
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Polygon"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Eigene Kontur in Koordinaten des EIGENEN Kastens: 0,0 ist links oben, 1,1 rechts unten. Fehlt sie, ist der Bereich ein Rechteck."
         },
-        "doors": { "type": "array", "items": { "$ref": "#/$defs/Opening" } },
-        "windows": { "type": "array", "items": { "$ref": "#/$defs/Opening" } },
+        "doors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Opening"
+          }
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Opening"
+          }
+        },
         "background": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "description": "Bild im Kasten des Bereichs, typischerweise eine data:-URL. Der Hub speichert und liest es nie."
         },
         "unjoined": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "description": "Bereiche, mit denen dieser sich trotz gemeinsamer Kante KEINE Wand teilt. Schlaegt die Geometrie."
         },
-        "in_sandwich": { "type": "boolean" },
-        "single_only": { "type": "boolean" }
+        "in_sandwich": {
+          "type": "boolean"
+        },
+        "single_only": {
+          "type": "boolean"
+        }
       }
     },
-
     "Floor": {
       "type": "object",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "level": { "type": ["integer", "null"] },
-        "icon": { "type": "string" },
-        "ground": { "type": "boolean", "description": "Das Erdgeschoss. Aussenbereiche haengen hier." },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "level": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "icon": {
+          "type": "string"
+        },
+        "ground": {
+          "type": "boolean",
+          "description": "Das Erdgeschoss. Aussenbereiche haengen hier."
+        },
         "outline": {
-          "anyOf": [{ "$ref": "#/$defs/Box" }, { "type": "null" }],
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Box"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Bauflucht: die Aussenwaende dieser Etage. Aussenbereiche zaehlen nicht mit. null heisst: keine Innenraeume."
         },
-        "has_outdoor": { "type": "boolean" },
+        "has_outdoor": {
+          "type": "boolean"
+        },
         "outdoor_margin": {
           "type": "number",
           "minimum": 0,
           "description": "Wie weit das Fenster dieser Etage ueber 0..1 hinausgeht, auf beiden Seiten. Derzeit 0,28."
         },
         "plot": {
-          "anyOf": [{ "$ref": "#/$defs/Polygon" }, { "type": "null" }],
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Polygon"
+            },
+            {
+              "type": "null"
+            }
+          ],
           "description": "Grundstueck in Etagenkoordinaten, ausdruecklich auch ausserhalb 0..1. Wird nicht abgeleitet: null heisst kein Grundstueck, nicht unbekannt. Ein Renderer MUSS sein Sichtfenster so weit oeffnen, dass es hineinpasst."
         },
         "metres": {
-          "type": ["number", "null"],
+          "type": [
+            "number",
+            "null"
+          ],
           "description": "Wie breit das Haus in der Wirklichkeit ist -- genau diese eine Zahl. Fehlt sie, MUSS ein Renderer keine Masse anzeigen statt eine erfundene."
         }
       }
     },
-
     "Layer": {
       "type": "object",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "icon": { "type": "string" },
-        "z_index": { "type": "integer", "description": "Zeichenreihenfolge, Voreinstellung 10." },
-        "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
-        "visible": { "type": "boolean", "description": "Nutzerentscheidung, wird gespeichert." },
-        "provider_id": { "type": "string", "description": "Eigentuemer; vom Hub gesetzt." }
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "z_index": {
+          "type": "integer",
+          "description": "Zeichenreihenfolge, Voreinstellung 10."
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "visible": {
+          "type": "boolean",
+          "description": "Nutzerentscheidung, wird gespeichert."
+        },
+        "provider_id": {
+          "type": "string",
+          "description": "Eigentuemer; vom Hub gesetzt."
+        }
       }
     },
-
     "CustomLayer": {
       "type": "object",
       "description": "Eine Ebene, die der Nutzer sich selbst zusammengestellt hat -- nach Domaenen und Geraeteklassen, quer zu den Providern.",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "icon": { "type": "string" },
-        "domains": { "type": "array", "items": { "type": "string" } },
-        "device_classes": { "type": "array", "items": { "type": "string" } },
-        "topology": { "type": "boolean" },
-        "z_index": { "type": "integer" }
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "domains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "device_classes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "topology": {
+          "type": "boolean"
+        },
+        "z_index": {
+          "type": "integer"
+        }
       }
     },
-
     "Capabilities": {
       "type": "object",
       "description": "Was ein Provider kann. Ein fehlendes Feld ist false.",
       "properties": {
-        "nodes": { "type": "boolean" },
-        "edges": { "type": "boolean" },
-        "history": { "type": "boolean" },
-        "animation": { "type": "boolean" },
-        "popup": { "type": "boolean" },
-        "actions": { "type": "boolean" },
-        "custom_icons": { "type": "boolean" }
+        "nodes": {
+          "type": "boolean"
+        },
+        "edges": {
+          "type": "boolean"
+        },
+        "history": {
+          "type": "boolean"
+        },
+        "animation": {
+          "type": "boolean"
+        },
+        "popup": {
+          "type": "boolean"
+        },
+        "actions": {
+          "type": "boolean"
+        },
+        "custom_icons": {
+          "type": "boolean"
+        }
       }
     },
-
     "IconSet": {
       "type": "object",
       "description": "Schluessel -> Symbol. Als Schluessel SOLLEN MDI-Namen dienen, die der Node ohnehin nennt: ein Renderer ohne Inline-SVG faellt damit auf dasselbe MDI-Icon zurueck.",
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "svg": { "type": "string" },
-          "default_color": { "type": "string" }
+          "svg": {
+            "type": "string"
+          },
+          "default_color": {
+            "type": "string"
+          }
         }
       }
     },
-
     "Provider": {
       "type": "object",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "icon": { "type": "string" },
-        "version": { "type": "string" },
-        "capabilities": { "$ref": "#/$defs/Capabilities" },
-        "layers": { "type": "array", "items": { "$ref": "#/$defs/Layer" } },
-        "icon_set": { "$ref": "#/$defs/IconSet" },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/Capabilities"
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Layer"
+          }
+        },
+        "icon_set": {
+          "$ref": "#/$defs/IconSet"
+        },
         "panel_url": {
           "type": "string",
           "description": "MUSS ein Pfad innerhalb dieser Home-Assistant-Instanz sein; alles andere wird verworfen."
         }
       }
     },
-
     "FreeShape": {
       "type": "object",
       "description": "Eine Flaeche ohne Bereich dahinter. Ihre Kennung denkt sich der Editor selbst aus -- es gibt kein Register, das eine vergibt.",
-      "required": ["id", "points"],
+      "required": [
+        "id",
+        "points"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "floor_id": { "type": ["string", "null"] },
-        "name": { "type": "string" },
-        "color": { "type": "string" },
-        "points": { "$ref": "#/$defs/Polygon" }
+        "id": {
+          "type": "string"
+        },
+        "floor_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "points": {
+          "$ref": "#/$defs/Polygon"
+        }
       }
     },
-
     "Theme": {
       "type": "object",
       "description": "Faerbt das gemeinsame Vokabular -- Zustaende und Kantenqualitaet -- und nie eine einzelne Integration. Aufgeloest wird im Hub: ein zweiter Renderer bekommt dieselben Farben, ohne ein einziges Preset nachzubauen.",
       "properties": {
-        "preset": { "type": "string", "enum": ["auto", "classic", "blueprint", "neon", "paper"] },
-        "accent": { "type": "string" },
-        "surface": { "type": "string" },
-        "ink": { "type": "string" },
-        "state_colors": { "type": "object", "additionalProperties": { "type": "string" } },
-        "quality_colors": { "type": "object", "additionalProperties": { "type": "string" } },
-        "node_shape": { "type": "string", "enum": ["circle", "rounded", "square"] },
-        "node_size": { "type": "number", "minimum": 0.4, "maximum": 3 },
-        "labels": { "type": "string", "enum": ["always", "hover", "never"] },
-        "edge_style": { "type": "string", "enum": ["straight", "curved"] },
+        "preset": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "classic",
+            "blueprint",
+            "neon",
+            "paper"
+          ]
+        },
+        "accent": {
+          "type": "string"
+        },
+        "surface": {
+          "type": "string"
+        },
+        "ink": {
+          "type": "string"
+        },
+        "state_colors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "quality_colors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "node_shape": {
+          "type": "string",
+          "enum": [
+            "circle",
+            "rounded",
+            "square"
+          ]
+        },
+        "node_size": {
+          "type": "number",
+          "minimum": 0.4,
+          "maximum": 3
+        },
+        "labels": {
+          "type": "string",
+          "enum": [
+            "always",
+            "hover",
+            "never"
+          ]
+        },
+        "edge_style": {
+          "type": "string",
+          "enum": [
+            "straight",
+            "curved"
+          ]
+        },
         "edge_width": {
           "type": "number",
           "minimum": 1,
@@ -414,7 +915,11 @@
         },
         "room_style": {
           "type": "string",
-          "enum": ["outline", "filled", "none"],
+          "enum": [
+            "outline",
+            "filled",
+            "none"
+          ],
           "description": "filled: Flaeche und Rand. outline: nur der Rand. none: kein Raumkoerper, nur was sonst darin liegt."
         },
         "house_weight": {
@@ -423,14 +928,28 @@
           "maximum": 1.6,
           "description": "Bewegt Aussenwaende, Innenwaende und Etagenplatten GEMEINSAM. Der Wert 0 ist verboten."
         },
-        "snap_reach": { "type": "number" },
+        "snap_reach": {
+          "type": "number"
+        },
         "fallback": {
           "type": "object",
           "description": "Echte Farben fuer den, der nichts zu erben hat. Ein leerer Farbwert oben heisst erben, nicht schwarz.",
           "properties": {
-            "accent": { "type": "string" },
-            "state_colors": { "type": "object", "additionalProperties": { "type": "string" } },
-            "quality_colors": { "type": "object", "additionalProperties": { "type": "string" } }
+            "accent": {
+              "type": "string"
+            },
+            "state_colors": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "quality_colors": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
           }
         }
       }

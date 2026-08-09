@@ -135,3 +135,36 @@ def test_a_stufe_drei_command_is_not_an_invention(command, tmp_path):
     assert not any(
         line.startswith("FEHL") and "Befehle" in line for line in out.splitlines()
     ), out
+
+
+def test_an_icon_without_its_own_size_is_caught(tmp_path):
+    """Der falsche Freispruch, der einen Renderer mit Symbolen von
+    vierhundert Bildpunkten durchgewinkt hat.
+
+    Geprueft wurde „irgendwo im Code steht width". Ein <svg> ohne eigene
+    Breite nimmt sich aber seinen ganzen Elternkasten -- und die Groesse
+    muss an der Einsetzstelle stehen, nicht irgendwo.
+    """
+    bad = """<script>
+      const markup = model.icon_sets[node.provider_id][node.icon].svg;
+      holder.innerHTML = markup;
+      holder.setAttribute("transform", "translate(-14 -14) scale(1.16)");
+      shape.setAttribute("width", 40);
+    </script>"""
+    code, out = _run(bad, tmp_path)
+    assert code == 1, out
+    assert any(
+        line.startswith("FEHL") and "Groesse" in line for line in out.splitlines()
+    ), out
+
+
+def test_an_icon_sized_at_the_spot_passes(tmp_path):
+    good = """<script>
+      const markup = model.icon_sets[node.provider_id][node.icon].svg;
+      holder.innerHTML = markup;
+      const drawing = holder.firstElementChild;
+      drawing.setAttribute("width", 18);
+      drawing.setAttribute("height", 18);
+    </script>"""
+    code, out = _run(CLEAN + good, tmp_path)
+    assert code == 0, out

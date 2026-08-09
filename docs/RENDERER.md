@@ -842,10 +842,53 @@ Zusätzlich das, was nur innerhalb von Home Assistant geht.
 
 - `more-info` für `entity_id` und `device_id`
 - `spatial_hub/history`, `spatial_hub/action`
-- `spatial_hub/area/assign`
+- `spatial_hub/area/assign` — siehe unten, das ist der eine Befehl, der
+  **außerhalb** des Hubs schreibt
 - `provider.panel_url` — **nur relative Pfade dieser Instanz**; der Hub
   weist alles andere ab, und ein Renderer SOLL es trotzdem nicht selbst
   zusammensetzen
+
+### Ein Gerät in einen anderen Raum: `area/assign`
+
+Der einzige Befehl, der außerhalb des Hubs schreibt. Alles andere hier
+ordnet ein Bild; dieser ändert die Konfiguration, die jedes Dashboard,
+jede Automatisierung und jeder Sprachassistent liest. Deshalb
+administratorpflichtig, und deshalb die ausführliche Antwort.
+
+```jsonc
+{ "id": 13, "type": "spatial_hub/area/assign",
+  "entity_id": "light.kitchen",   // Pflicht — die ENTITÄT, nicht der Node
+  "area_id": "wohnzimmer",        // Pflicht; null nimmt den Raum weg
+  "scope": "device" }             // optional, siehe unten — besser weglassen
+
+// → { "scope": "device", "target": "…", "before": "kueche",
+//     "after": "wohnzimmer", "siblings": [ … ] }
+```
+
+**Es ist `entity_id`, nicht `node.id`.** Ein unabhängiger Renderer hat
+hier `{"item_id": node.id, …}` geraten, weil jeder andere Befehl mit
+`item_id` arbeitet — und wäre in einer Installation abgewiesen worden.
+Der Grund für den Ausreißer: Der Hub schreibt in Home Assistants
+Registry, und die kennt keine Nodes. Ein Node ohne `entity_id` lässt
+sich nicht einsortieren; die Schaltfläche gehört dann weggelassen.
+
+**`scope` fragt man besser nicht.** Ohne Angabe rechnet der Hub es aus:
+Ein Punkt sitzt, wo er sitzt, weil *etwas* seinen Bereich bestimmt hat —
+entweder eine Überschreibung an der Entität oder der Bereich ihres
+Geräts. Wer den Punkt dorthin gesetzt hat, bewegt ihn auch. Damit
+verschiebt das Ziehen einer Platine die ganze Platine, und das Ziehen
+einer Entität, die jemand absichtlich aus dem Raum ihres Geräts
+herausgezogen hat, bewegt nur sie.
+
+Die Antwort trägt alles, was ein Rückgängig braucht: `before` und
+`after`, dazu `scope` und `target` — welche Registry es am Ende war und
+welcher Eintrag darin.
+
+**`siblings`** steht nur da, wenn es etwas zu sagen gibt: Seit 2026.8
+gehört ein Gerät zu einem Config-Eintrag, und dieselbe physische Kiste
+kann einen zweiten Eintrag einer anderen Integration haben — mit eigenem
+Bereich, den dieser Zug nicht angefasst hat. Ein Renderer SOLL das
+zeigen, statt den Umzug halb erledigt aussehen zu lassen.
 
 ### Die drei Befehle, die hier gefehlt haben
 

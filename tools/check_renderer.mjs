@@ -150,9 +150,33 @@ const checks = [
     name: "zwingt Provider-Symbolen eine Groesse auf",
     run: (code) => {
       if (!/icon_sets?\b/.test(code)) return { ok: true, note: "benutzt keine icon_sets" };
-      const sized = /setAttribute\s*\(\s*["'](?:width|height|viewBox)["']/.test(code)
-        || /\b(?:width|height)\s*[:=]\s*["']?\d/.test(code);
-      return { ok: sized, note: sized ? "" : "fremdes SVG ohne eigene Groesse" };
+      // Nicht "irgendwo im Code steht width" -- das hat einen Renderer
+      // mit Symbolen von vierhundert Bildpunkten durchgewinkt. Gesucht
+      // wird die Groesse *an der Einsetzstelle*: Ein <svg> ohne eigene
+      // Breite nimmt sich seinen ganzen Elternkasten.
+      const injections = [...code.matchAll(/\.innerHTML\s*=/g)];
+      const loose = [];
+      for (const hit of injections) {
+        const after = code.slice(hit.index, hit.index + 500);
+        const before = code.slice(Math.max(0, hit.index - 200), hit.index);
+        const isIcon = /icon/i.test(before) || /icon/i.test(after.slice(0, 80));
+        if (!isIcon) continue;
+        // Beides, nicht eines. Eine gesetzte Breite ohne Hoehe laesst
+        // das Symbol in einer Richtung weiterhin den Elternkasten
+        // fuellen -- und ein einzelnes `width` irgendwo in der Naehe
+        // war genau der Grund, warum dieser Punkt einmal falsch
+        // freigesprochen hat.
+        const has = (name) =>
+          new RegExp(`(?:setAttribute\\s*\\(\\s*["']|style\\.)${name}`).test(after)
+          || new RegExp(`\\b${name}\\s*[:=]\\s*["']?\\d`).test(after);
+        const sized = has("width") && has("height");
+        if (!sized) {
+          loose.push(code.slice(0, hit.index).split("\n").length);
+        }
+      }
+      return loose.length
+        ? { ok: false, note: `Zeile ${loose.join(", ")} -- Symbol ohne eigene Groesse` }
+        : { ok: true, note: "" };
     },
   },
   {

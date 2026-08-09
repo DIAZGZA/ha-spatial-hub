@@ -552,3 +552,65 @@ def test_the_panel_uses_no_command_of_its_own():
 
     missing = {one for one in used if f"spatial_hub/{one}" not in contract}
     assert not missing, f"das Panel benutzt undokumentiert: {sorted(missing)}"
+
+
+def test_every_payload_field_of_every_command_is_documented():
+    """Die Verallgemeinerung des teuersten Fundes dieses Projekts.
+
+    Erst fehlten drei ganze Befehle im Vertrag. Dann fiel auf, dass ein
+    genannter Befehl trotzdem unbrauchbar sein kann: `area/assign` stand
+    dreimal in `RENDERER.md`, und was man ihm schickt, nirgends. Ein
+    unabhaengiger Renderer hat `item_id` geraten -- weil jeder andere
+    Befehl so heisst -- und waere abgewiesen worden.
+
+    Ein Befehl zu nennen ist keine Dokumentation. Dieser Test verlangt,
+    dass jedes Feld seines Schemas im Vertrag vorkommt.
+    """
+    source = (ROOT / "custom_components" / "spatial_hub"
+              / "websocket.py").read_text()
+    contract = (ROOT / "docs" / "RENDERER.md").read_text()
+
+    # Jeder Registrierungsblock endet beim naechsten Dekorator; die
+    # Schreibweisen reichen von einer Zeile bis zu einem Dutzend.
+    blocks = []
+    for chunk in source.split("@websocket_api.websocket_command(")[1:]:
+        body = chunk.split("\n@", 1)[0]
+        found = re.search(r'f"\{DOMAIN\}/([\w/]+)"', body)
+        if found:
+            blocks.append((found.group(1), body))
+    assert len(blocks) >= 8, f"nur {len(blocks)} Registrierungen gefunden"
+
+    def context(command: str) -> str:
+        """Was der Vertrag *bei diesem Befehl* sagt.
+
+        Nicht das ganze Dokument: `entity_id` steht dort ohnehin als
+        Node-Feld, und genau diese Verwechslung soll der Test fangen.
+        Gesucht wird in der Umgebung jeder Stelle, die den Befehl nennt.
+        """
+        needle = f"spatial_hub/{command}"
+        parts = []
+        start = 0
+        while (found := contract.find(needle, start)) != -1:
+            parts.append(contract[max(0, found - 400):found + 900])
+            start = found + 1
+        return " ".join(parts)
+
+    missing: list[str] = []
+    for command, body in blocks:
+        # Was in `values` steht, ist die Abschnittstabelle in § Was in
+        # welchen Abschnitt gehoert -- die haelt `test_specification.py`
+        # gegen `storage.py`. Hier geht es um die Nachricht selbst.
+        head = body.split('vol.Required("values")')[0]
+        fields = set(re.findall(r'vol\.(?:Required|Optional)\("(\w+)"\)', head))
+        fields.discard("type")
+        if not fields:
+            continue
+        shown = context(command)
+        for field in sorted(fields):
+            if f"`{field}`" not in shown and f'"{field}"' not in shown:
+                missing.append(f"{command}.{field}")
+
+    assert not missing, (
+        f"im Vertrag nicht erklaert: {missing} -- "
+        "einen Befehl zu nennen genuegt nicht, man muss ihn schicken koennen"
+    )
