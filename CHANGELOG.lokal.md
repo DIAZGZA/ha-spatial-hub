@@ -2444,3 +2444,49 @@ dagegen gefiltert. Dazu gibt es seit Wochen einen eigenen Abschnitt
 ein Loch.
 
 467 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## add2695 — Drei Befehle, die nur der eingebaute Renderer kannte
+
+**Anlass:** Beim Zusammenstellen der Unterlagen für die Frage „soll der
+Renderer aus dem Hub heraus?" wollte ich belegen, dass die Kopplung
+null ist — das mitgelieferte Panel spricht nur dokumentierte Befehle.
+Der Beleg ging schief.
+
+**Was gefunden wurde:** Das Panel benutzt `spatial_hub/providers`,
+`spatial_hub/diagnostics` und `spatial_hub/entities/facets`.
+`RENDERER.md` kannte keinen davon.
+
+Das ist die unangenehmste Sorte Lücke, und sie ist genau das, worum es
+in der Frage geht: kein Fehler, den jemand meldet, sondern ein
+**Vorsprung des mitgelieferten Renderers, den kein fremder aufholen
+kann** — weil er nicht wissen konnte, dass es etwas aufzuholen gibt.
+Vier fremde Renderer sind an dieser Stelle vorbeigelaufen, ohne dass
+einer von ihnen etwas vermissen konnte.
+
+`diagnostics` ist dabei der wertvollste: Er meldet je Provider, was
+verworfen wurde, was in eine Zeitüberschreitung lief und was nach einem
+Tippfehler in der Anmeldung aussieht. Genau das Werkzeug, das ein
+fremder Integrations-Entwickler braucht — und es war unsichtbar.
+`entities/facets` ist die Zutatenliste für den Ebenen-Editor; ohne ihn
+kann ein fremder Renderer das Feature gar nicht bauen.
+
+**Was jetzt gilt:** Alle drei stehen in § Was ein Renderer können muss,
+mit Rückgabeform und Zweck. Und zwei Tests in
+`tests/test_websocket.py` halten es in beide Richtungen fest:
+
+- **Jeder registrierte Befehl steht im Vertrag.** Ein vierter, den nur
+  der eingebaute Renderer kennt, kann nicht mehr entstehen.
+- **Das Panel benutzt keinen eigenen Befehl.** Das ist der billigste
+  Beleg für Austauschbarkeit, den es gibt: Wenn der mitgelieferte
+  Renderer mit denselben Befehlen auskommt wie ein fremder, kommt jeder
+  fremde aus.
+
+**Dazu zwei neue Prüfpakete** (im Zip, nicht im Repo): `stufe4-test/`
+— die letzte Stufe, die nie ein Außenstehender gebaut hat, und die
+erste, deren Zielumgebung Home Assistant selbst ist statt einer eigenen
+HTML-Seite. Und `trennung-test/`, das gar keinen Code will, sondern ein
+Memo zur Architekturfrage, mit Zahlen und der Bitte, streitbar zu sein.
+
+469 Python-Tests, 389 Node-Tests, alle grün.

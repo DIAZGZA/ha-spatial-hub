@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 import voluptuous as vol
 
@@ -9,6 +12,8 @@ from custom_components.spatial_hub import websocket as ws
 from custom_components.spatial_hub.const import DATA_HUB, MAX_BACKGROUND_BYTES
 from custom_components.spatial_hub.hub import SpatialHub
 from custom_components.spatial_hub.storage import LayoutStore
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
@@ -501,3 +506,49 @@ def test_an_ordinary_move_keeps_the_short_answer(hass):
     )
 
     assert "siblings" not in connection.result
+
+
+def test_every_registered_command_stands_in_the_contract():
+    """Der eingebaute Renderer darf keinen Vorsprung haben.
+
+    Drei Befehle -- `providers`, `diagnostics`, `entities/facets` --
+    benutzte das Panel seit langem, und `RENDERER.md` kannte sie nicht.
+    Das ist die unangenehmste Sorte Luecke: kein Fehler, den jemand
+    meldet, sondern ein Vorsprung, den kein fremder Renderer aufholen
+    kann, weil er nicht weiss, dass es etwas aufzuholen gibt.
+
+    Ein Hub, dessen Websocket-API die Zusage ist, hat genau eine
+    ehrliche Antwort darauf: Was registriert ist, steht im Vertrag.
+    """
+    source = (ROOT / "custom_components" / "spatial_hub"
+              / "websocket.py").read_text()
+    registered = set(re.findall(r'f"\{DOMAIN\}/([\w/]+)"', source))
+    assert registered, "keine Befehle gefunden -- der Test misst sich selbst"
+
+    contract = (ROOT / "docs" / "RENDERER.md").read_text()
+    missing = {
+        command for command in registered
+        if f"spatial_hub/{command}" not in contract
+    }
+    assert not missing, (
+        f"nicht im Vertrag: {sorted(missing)} -- "
+        "ein Befehl, den nur der eingebaute Renderer kennt"
+    )
+
+
+def test_the_panel_uses_no_command_of_its_own():
+    """Und andersherum: Das Panel spricht nur, was auch dokumentiert ist.
+
+    Das ist der Beleg fuer die Austauschbarkeit, und er ist billiger als
+    jede Erklaerung: Wenn der mitgelieferte Renderer mit denselben
+    Befehlen auskommt wie ein fremder, kommt jeder fremde aus.
+    """
+    contract = (ROOT / "docs" / "RENDERER.md").read_text()
+    www = ROOT / "custom_components" / "spatial_hub" / "www"
+    used = set()
+    for path in www.glob("*.js"):
+        used |= set(re.findall(r"\$\{DOMAIN\}/([\w/]+)", path.read_text()))
+    assert used, "das Panel spricht gar nicht mehr mit dem Hub?"
+
+    missing = {one for one in used if f"spatial_hub/{one}" not in contract}
+    assert not missing, f"das Panel benutzt undokumentiert: {sorted(missing)}"

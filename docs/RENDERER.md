@@ -847,6 +847,47 @@ Zusätzlich das, was nur innerhalb von Home Assistant geht.
   weist alles andere ab, und ein Renderer SOLL es trotzdem nicht selbst
   zusammensetzen
 
+### Die drei Befehle, die hier gefehlt haben
+
+Der eingebaute Renderer benutzt sie seit langem, und dieses Dokument
+kannte sie nicht. Das ist die unangenehmste Sorte Lücke: kein Fehler,
+den jemand meldet, sondern ein Vorsprung des mitgelieferten Renderers,
+den kein fremder aufholen kann, weil er nicht weiß, dass es etwas
+aufzuholen gibt.
+
+```jsonc
+{ "id": 10, "type": "spatial_hub/providers" }
+// → { "providers": [ … ] } — dasselbe wie model.providers, ohne das
+//   ganze Modell zu holen. Für eine Liste in den Einstellungen.
+
+{ "id": 11, "type": "spatial_hub/diagnostics" }
+// → { "api_version": 1, "sdk_version": …,
+//     "providers": { "acme": { "warnings": [ … ], … } } }
+
+{ "id": 12, "type": "spatial_hub/entities/facets" }
+// → { "domains": [ … ], "device_classes": [ … ], "labels": [ … ] }
+```
+
+**`diagnostics`** ist für den, der eine Integration anbindet: Eine leere
+Ebene soll nie ein Rätsel sein. Der Befehl baut das Modell frisch und
+meldet je Provider, was verworfen wurde, was in eine Zeitüberschreitung
+lief, was geworfen hat und was nach einem Tippfehler in der Anmeldung
+aussieht. Ein Renderer SOLL das irgendwo zeigen — nicht prominent, aber
+auffindbar.
+
+**`entities/facets`** nennt die Domänen, Geräteklassen und Labels, die es
+in **diesem** Haus wirklich gibt. Es ist die Zutatenliste für eine eigene
+Ebene (§ Das Modell, `custom_layers`): Wer eine Regel bauen lässt, soll
+sie gegen das aufstellen, was da ist, und nicht gegen eine geratene Liste
+von Integrationsnamen.
+
+**`providers`** ist eine Abkürzung und sonst nichts. Wer das Modell
+ohnehin hat, hat die Liste schon.
+
+Ein Test (`tests/test_websocket.py`) hält von jetzt an fest, dass **jeder
+registrierte Befehl in diesem Dokument steht**. Ein vierter, den nur der
+eingebaute Renderer kennt, kann nicht mehr entstehen.
+
 ---
 
 ## § Versionen
