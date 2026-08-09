@@ -124,7 +124,7 @@ Eine Beziehung zwischen zwei Nodes: eine Verbindung, ein Fluss, ein Weg.
 | Feld | Typ | Pflicht | Bedeutung |
 |---|---|---|---|
 | `id` | string | — | Voreinstellung `"<source>__<target>"` |
-| `source`, `target` | string | ja | Node-IDs ohne Namespace |
+| `source`, `target` | string | ja | Node-IDs, wie *du* sie vergibst — ohne Präfix; der Hub setzt es davor |
 | `label` | string | — | z. B. `"320 Mbit/s"` |
 | `value` | number \| null | — | numerischer Messwert |
 | `quality` | string | — | `good` · `fair` · `poor` · `unknown` |

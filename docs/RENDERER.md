@@ -201,6 +201,34 @@ als stünde dort eine physikalische Länge.
 
 ---
 
+## § Kennungen
+
+Jede Kennung, die ein Renderer zu sehen bekommt, trägt den Provider als
+Präfix:
+
+```
+demo:cco            ein Node
+demo:cco__pl-wohn   die Kante dazwischen
+```
+
+Das gilt auch für `edge.source` und `edge.target` — sie nennen Nodes
+**mit** Präfix und lassen sich deshalb direkt gegen `node.id` vergleichen.
+
+> Die Spezifikation sagt an dieser Stelle „Node-IDs ohne Namespace", und
+> das stimmt: sie beschreibt, was ein *Provider* schreibt. Er benennt
+> seine eigenen Geräte ohne Präfix, und der Hub setzt es beim Anmelden
+> davor, damit zwei Provider beide einen `router` haben dürfen. Für einen
+> Renderer ist der Satz dort trotzdem irreführend — ein unabhängiger
+> Renderer-Entwickler ist darüber gestolpert und hat sich am
+> Beispielmodell orientiert, was richtig war.
+
+Ein Renderer soll das Präfix **nicht auseinandernehmen**, um den Provider
+zu ermitteln. Dafür gibt es `provider_id`. Die Kennung ist eine Kennung:
+undurchsichtig, stabil, und das Einzige, was Layout-Überschreibungen
+wiederfinden lässt.
+
+---
+
 ## § Ebenen und Sichtbarkeit
 
 Das ist die Stelle, an der ein externer Entwickler hängen geblieben ist,
@@ -286,6 +314,37 @@ es nicht.
 Ein Symbol, das nichts Zeichenbares enthielt, fehlt einfach. Der
 Rückfall auf den MDI-Namen ist dann der normale Weg, nicht der
 Ausnahmefall.
+
+### Aber die Größe gehört dem Renderer
+
+Ein Symbol kommt als vollständiges `<svg>` mit eigenem `viewBox` und
+**ohne brauchbare Eigengröße**. Wer es einfach einsetzt —
+
+```js
+holder.innerHTML = iconSet[node.icon].svg;   // ← so nicht
+```
+
+— bekommt ein Symbol, das sich nimmt, was der umgebende Kasten hergibt,
+und das ist beim ersten Versuch der halbe Bildschirm. Genau das ist
+passiert, als ein unabhängiger Renderer diesen Abschnitt buchstabengetreu
+befolgt hat: der Grundriss stand korrekt da, und darüber lagen zwei
+Symbole in Plakatgröße.
+
+Der Renderer bestimmt die Größe, immer:
+
+```js
+const box = 18;                              // in seinen eigenen Einheiten
+holder.innerHTML = iconSet[node.icon].svg;
+const drawing = holder.firstElementChild;
+drawing.setAttribute("width", box);
+drawing.setAttribute("height", box);
+drawing.removeAttribute("style");            // falls doch eine Größe drinsteht
+```
+
+In SVG geht dasselbe über ein `<foreignObject>` oder ein `<symbol>` mit
+`<use>`; entscheidend ist nur, dass Breite und Höhe von außen kommen. Der
+`viewBox` des Symbols bleibt dabei unangetastet — er ist die
+Zeichenanweisung, nicht die Größe.
 
 ---
 

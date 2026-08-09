@@ -409,3 +409,51 @@ def test_the_visibility_rule_actually_shows_something():
         )
     ]
     assert visible, "die Regel aus dem Vertrag blendet alles aus"
+
+
+def test_the_contract_says_how_big_a_provider_icon_may_be():
+    """Der Vertrag sagte "einsetzen" und nicht "und so gross".
+
+    Ein Symbol kommt als vollstaendiges `<svg>` mit eigenem `viewBox` und
+    ohne brauchbare Eigengroesse. Wer es buchstabengetreu einsetzt,
+    bekommt eines in Plakatgroesse ueber dem Grundriss -- genau das ist
+    einem unabhaengigen Renderer passiert, der sich an diesen Abschnitt
+    gehalten hat. Eine Zusage ohne die Bedienungsanleitung dazu ist eine
+    halbe Zusage.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("## § Symbole", 1)[1].split("## §", 1)[0]
+    assert "Größe gehört dem Renderer" in section
+    for word in ("width", "height", "viewBox"):
+        assert word in section, f"{word} kommt im Abschnitt nicht vor"
+
+
+def test_the_contract_says_that_ids_arrive_namespaced():
+    """`edge.source` gegen `node.id` zu halten geht nur, wenn beide
+    dasselbe Praefix tragen -- und dass sie eines tragen, stand nirgends.
+
+    Die Spezifikation sagt "ohne Namespace" und meint damit die
+    Provider-Seite. Fuer einen Renderer war das irrefuehrend; einer ist
+    darueber gestolpert und hat sich am Beispielmodell orientiert.
+    """
+    from custom_components.spatial_hub.registry import Provider
+
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    assert "## § Kennungen" in text
+
+    provider = Provider.from_registration({
+        "provider_id": "acme", "name": "Acme", "api_version": 1,
+        "data": lambda: {
+            "nodes": [{"id": "router"}, {"id": "lamp"}],
+            "edges": [{"source": "router", "target": "lamp"}],
+        },
+    })
+    import asyncio
+
+    fetched = asyncio.run(provider.async_fetch())
+    nodes, edges = fetched.nodes, fetched.edges
+    ids = {node.id for node in nodes}
+    assert ids == {"acme:router", "acme:lamp"}, ids
+    assert edges[0].source in ids and edges[0].target in ids, (
+        "eine Kante muss ihre Knoten finden koennen"
+    )
