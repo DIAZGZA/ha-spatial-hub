@@ -1591,3 +1591,48 @@ der `socket.onmessage` benutzt.
 jedes im Vertrag genannte Feld muss existieren, und die Sichtbarkeitsregel
 muss an einem echten Modell ein Gerät übriglassen). Am Demo-Haus
 nachgerechnet: vorher 0 von 13 Geräten sichtbar, jetzt 13 von 13.
+
+## c4e6c95 — Zwei Renderer, zwei Löcher, beide im Vertrag
+
+**Aufbau** Zweite Runde des Fremdtests, diesmal zu zweit: ein Haiku- und ein
+Sonnet-Subagent, jeder eingesperrt in ein eigenes Verzeichnis mit dem
+*reparierten* Vertrag, der Spezifikation und einem echten Modell. Kein Repo,
+kein bestehender Renderer, kein Web.
+
+**Die Reparatur von `174afea` hat gewirkt.** Haiku schreibt jetzt
+`node.provider_id` — kein einziger Griff mehr nach `metadata`, obwohl er
+beim ersten Mal genau dorthin ausweichen musste. Sonnet ebenso, an vier
+Stellen. Beide klemmen die Koordinaten **nicht** auf 0…1 (die Warnung wirkt),
+beide beachten `hidden`, beide kommen mit den zwei Befehlen aus, keiner nennt
+eine Integration beim Namen.
+
+**Zwei neue Löcher, beide im Vertrag.**
+
+**1 — Die Größe eines Symbols stand nirgends.** § Symbole sagte „gesäubert,
+darf ohne weitere Prüfung ins Dokument gesetzt werden" — und genau das tat
+Sonnet (`holder.innerHTML = svg`). Ein Provider-Symbol ist ein vollständiges
+`<svg>` mit eigenem `viewBox` und ohne brauchbare Eigengröße; eingesetzt
+nimmt es sich, was der Kasten hergibt. Sein Grundriss stand korrekt da, und
+darüber lagen zwei Symbole in Plakatgröße. Er hat sich buchstabengetreu an
+den Vertrag gehalten und deshalb verloren. Neuer Unterabschnitt „Aber die
+Größe gehört dem Renderer" mit den drei Zeilen, die es tun.
+
+**2 — Dass Kennungen mit Präfix ankommen, stand auch nirgends.** Die
+Spezifikation sagt bei `edge.source` „Node-IDs ohne Namespace" — richtig für
+den *Provider*, irreführend für einen Renderer: auf der Leitung steht
+`demo:cco`. Sonnet hat den Widerspruch bemerkt, sich am Beispielmodell
+orientiert (richtig) und ihn gemeldet (auch richtig). Neuer Abschnitt
+**§ Kennungen**, und die Spezifikationszeile sagt jetzt, aus wessen Sicht sie
+gilt. Dazu die wichtigere Regel: das Präfix ist **nicht** dazu da,
+auseinandergenommen zu werden — dafür gibt es `provider_id`.
+
+**Beobachtet, nicht behoben** Haikus Renderer wirft beim Etagenwechsel
+(`Cannot read properties of null`), Raumnamen überlappen die Gerätepunkte;
+Sonnets Symbole sprengen das Bild. Beides sind Fehler *ihrer* Renderer, nicht
+des Hubs — festgehalten, weil sie zeigen, was ein Stufe-1-Renderer beim
+ersten Anlauf wirklich falsch macht.
+
+**Geändert** `docs/RENDERER.md` (§ Kennungen neu, § Symbole erweitert),
+`docs/SPECIFICATION.md`, `tests/test_specification.py`.
+
+**Geprüft** 389 Node-Tests, 357 Python-Tests grün (vorher 355 — zwei neue).
