@@ -270,3 +270,34 @@ def test_the_shim_says_how_the_hub_calls_back():
     source = inspect.getsource(hub_module)
     assert "provider.action_fn(kind, local_id, action_id, data)" in source
     assert "provider.history_fn(kind, local_id, hours)" in source
+
+
+def test_an_explicit_metadata_dict_is_not_nested_one_deeper():
+    """Zwei Lesarten desselben Satzes, und eine war lautlos falsch.
+
+    "Was du sonst noch uebergibst, landet in den Metadaten" laesst beides
+    zu: `node("a", rssi=-61)` und `node("a", metadata={"rssi": -61})`.
+    Die zweite landete in `metadata.metadata`; im Popup stand dann eine
+    Zeile mit einem Objekt darin statt der Werte. Ein unabhaengiger
+    Provider hat genau so geschrieben -- nichts stuerzte ab, alles kam
+    an, nur eine Schachtel zu tief.
+    """
+    from sdk.spatial_hub_provider import edge, node
+
+    flat = node("a", rssi=-61)
+    wrapped = node("a", metadata={"rssi": -61})
+    assert flat["metadata"] == wrapped["metadata"] == {"rssi": -61}
+
+    both = node("a", metadata={"rssi": -61}, battery=80)
+    assert both["metadata"] == {"rssi": -61, "battery": 80}
+
+    link = edge("a", "b", metadata={"length_m": 12})
+    assert link["metadata"] == {"length_m": 12}
+
+
+def test_the_flat_form_wins_a_collision():
+    """Wer beides schreibt, meint das Naehere -- und bekommt kein Raten."""
+    from sdk.spatial_hub_provider import node
+
+    result = node("a", metadata={"rssi": -61}, rssi=-42)
+    assert result["metadata"] == {"rssi": -42}

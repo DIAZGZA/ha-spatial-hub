@@ -1998,3 +1998,48 @@ tatsächlich waren es 372.
 `tests/test_specification.py`.
 
 **Geprüft** 389 Node-Tests, 375 Python-Tests grün.
+
+---
+
+## DeepSeek — der erste Lauf mit einem fremden Anbieter
+
+Zwei Ergebnisse auf einmal, Provider und Renderer, gebaut von DeepSeek aus
+denselben Prüfpaketen.
+
+### Provider: läuft, und trotzdem ein Fund
+
+Durch den echten Registry-Code: **9 Knoten, 5 Kanten, kein Hinweis.** Anker
+auf eigene Knoten, Aktionen mit Bestätigung, Verlaufsdaten, eigener
+Zeichensatz — alles in der dokumentierten Form.
+
+**Aber:** Er schreibt `node("x", metadata={...})` statt der flachen
+Schlüsselwörter. Der Bauhelfer nimmt `**metadata` entgegen, also landete der
+ganze Block eine Ebene zu tief — `node.metadata.metadata`. Im Popup steht
+dann eine einzige Zeile mit einem Objekt darin statt der fünf Werte.
+Nichts stürzt ab, alles kommt an, nur in einer Schachtel zu viel.
+
+Beides sind naheliegende Lesarten von „was du sonst noch übergibst, landet in
+den Metadaten". `node()` und `edge()` packen ein ausdrückliches `metadata=`
+jetzt aus; die flache Schreibweise gewinnt bei einer Kollision, weil sie die
+nähere ist. Zwei Tests dazu.
+
+**Bemerkenswert:** Haiku hat in Runde 8 und 9 flache Schlüsselwörter benutzt
+und wäre nie darüber gestolpert. Genau deshalb ist ein anderer Anbieter mehr
+wert als eine weitere Runde mit demselben.
+
+### Renderer: der erste, der Türen und Fenster überhaupt versucht
+
+Und der erste, der abstürzt. `el is not defined` — seine SVG-Hilfsfunktion
+liegt in `render()`, `drawWalls()` steht daneben und ruft sie auf. Ein
+Raum wird gezeichnet, dann bricht alles ab.
+
+Das ist **sein** Fehler, kein Vertragsfehler. Erwähnenswert ist etwas anderes:
+Er ist der erste von zehn Läufen, der `doors` und `windows` angefasst hat —
+und zwar unmittelbar nachdem der Abschnitt § Räume, Türen und Fenster
+dazugekommen ist. Der Abschnitt wirkt, auch wenn dieser Lauf ihn nicht ins
+Bild bekommen hat.
+
+**Geändert** `sdk/spatial_hub_provider.py` (+ beide Beispielkopien),
+`tests/test_provider_shim.py`.
+
+**Geprüft** 389 Node-Tests, 377 Python-Tests grün (vorher 375).

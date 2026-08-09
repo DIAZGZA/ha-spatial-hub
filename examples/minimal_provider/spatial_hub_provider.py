@@ -295,8 +295,19 @@ def node(
         result["actions"] = list(actions)
     if anchors:
         result["anchors"] = list(anchors)
-    if metadata:
-        result["metadata"] = metadata
+    # `metadata=` ausgepackt, statt es eine Ebene tiefer zu legen.
+    #
+    # Beides ist eine naheliegende Lesart von "was du sonst noch
+    # uebergibst, landet in den Metadaten": `node("a", rssi=-61)` und
+    # `node("a", metadata={"rssi": -61})`. Die zweite landete in
+    # `metadata.metadata`, und im Popup stand dann eine einzige Zeile mit
+    # einem Objekt darin statt der fuenf Werte. Ein unabhaengiger
+    # Provider hat genau so geschrieben -- lautlos falsch, weil nichts
+    # abstuerzt und alles ankommt, nur eine Schachtel zu tief.
+    extra = dict(metadata.pop("metadata", None) or {})
+    extra.update(metadata)
+    if extra:
+        result["metadata"] = extra
     return result
 
 
@@ -352,8 +363,11 @@ def edge(
     }
     result.update({key: value for key, value in optional.items() if value})
     result.update({"directed": directed, "dashed": dashed, "animated": animated})
-    if metadata:
-        result["metadata"] = metadata
+    # Wie bei :func:`node`: ein ausdrueckliches `metadata=` wird ausgepackt.
+    extra = dict(metadata.pop("metadata", None) or {})
+    extra.update(metadata)
+    if extra:
+        result["metadata"] = extra
     return result
 
 
