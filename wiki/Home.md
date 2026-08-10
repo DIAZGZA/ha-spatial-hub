@@ -3,22 +3,40 @@
 > Ein Grundriss, der nicht zeichnet, was du konfiguriert hast, sondern
 > was dein Haus ist.
 
-Spatial Hub ist **keine Karte**. Es ist ein Dienst in Home Assistant, der
-räumliche Daten von beliebigen Integrationen einsammelt, sie mit Home
-Assistants eigenen Etagen und Bereichen zusammenführt und **ein** Modell
-daraus ausliefert — das jeder Renderer zeichnen kann.
+Nach der Installation steht **Spatial Hub** in der Seitenleiste, und dort
+liegt dein Haus: Etagen als Reiter, Räume als Flächen, Geräte als Punkte
+darin. Ein Klick auf ein Gerät öffnet dasselbe Fenster wie überall sonst
+in Home Assistant.
 
-Der Hub kennt weder Powerline noch UniFi noch Shelly. Er kennt nur
-Provider, Ebenen, Knoten, Kanten, Aktionen und Fähigkeiten. Genau
-deshalb kann eine neue Integration Teil des Grundrisses werden, ohne
-dass sich hier eine Zeile ändert.
+**Einzurichten ist nichts.** Kennt Home Assistant deine Etagen und
+Bereiche, steht der Grundriss. Du pflegst ihn nicht — er folgt dem, was
+sich in Home Assistant ohnehin ändert.
+
+Räume verschieben, Konturen zeichnen, Türen setzen: kannst du, musst du
+nicht. Es macht aus dem Raster dein Haus.
 
 ## Wo du anfängst
 
 **Du willst es benutzen.**
-→ [Installation](Installation) · danach zeigt die Seitenleiste dein Haus.
-Nichts einzurichten; wenn Home Assistant Etagen und Bereiche kennt, steht
-der Grundriss.
+→ [Installation](Installation) — fünf Schritte über HACS, danach neu
+starten.
+
+**Etwas geht nicht.**
+→ [Wenn etwas nicht geht](Wenn-etwas-nicht-geht)
+
+**Warum ist das so gebaut?**
+→ [Fragen und Antworten](Fragen-und-Antworten)
+
+Ab hier geht es ums Selberbauen. Zum Benutzen brauchst du nichts davon.
+
+---
+
+## Wenn du selbst etwas baust
+
+Das Panel in der Seitenleiste ist nur *ein* Weg, diese Daten zu zeichnen.
+Darunter liegt ein Dienst: Er sammelt räumliche Angaben von beliebigen
+Integrationen ein, führt sie mit Home Assistants Etagen und Bereichen
+zusammen und liefert **ein** Modell aus. Wer es zeichnet, ist austauschbar.
 
 **Du pflegst eine Integration und jemand hat nach Unterstützung gefragt.**
 → [`sdk/README.md`](https://github.com/Chance-Konstruktion/ha-spatial-hub/blob/main/sdk/README.md)
@@ -33,13 +51,7 @@ Zurückschreiben, und die vier Konformitätsstufen. Fünf Renderer sind
 danach schon gebaut worden, alle von Leuten, die den Quelltext nie
 gesehen haben — siehe [Fremde Renderer](Fremde-Renderer).
 
-**Etwas geht nicht.**
-→ [Wenn etwas nicht geht](Wenn-etwas-nicht-geht)
-
-**Warum ist das so gebaut?**
-→ [Fragen und Antworten](Fragen-und-Antworten)
-
-## Die Rollenverteilung in vier Zeilen
+### Die Rollenverteilung in vier Zeilen
 
 | Wer | Zuständig für | Ausdrücklich nicht |
 |---|---|---|
@@ -49,15 +61,14 @@ gesehen haben — siehe [Fremde Renderer](Fremde-Renderer).
 | **Home Assistant** | Etagen, Bereiche, Geräte, Zustände | — |
 
 Die Regel, aus der fast jede Entscheidung folgt: **Der Hub darf keine
-einzige Integration beim Namen kennen.**
+einzige Integration beim Namen kennen.** Er kennt nur Provider, Ebenen,
+Knoten, Kanten, Aktionen und Fähigkeiten — deshalb kann eine neue
+Integration Teil des Grundrisses werden, ohne dass sich hier eine Zeile
+ändert.
 
-## Wo der Vertrag steht
+### Wo der Vertrag steht
 
-Alles Normative liegt im Repository, nicht hier — und das ist Absicht.
-Die Testsuite liest die Verträge: Über zwanzig Tests prüfen, dass jeder
-Websocket-Befehl darin steht, dass jedes Feld erklärt ist, dass Prosa
-und Code dieselben Vokabeln benutzen. Ein Dokument im Wiki läge in einem
-anderen Repository, und kein Test könnte es mehr sehen.
+Nicht hier, sondern im Repository, damit die Testsuite ihn lesen kann:
 
 - [`docs/SPECIFICATION.md`](https://github.com/Chance-Konstruktion/ha-spatial-hub/blob/main/docs/SPECIFICATION.md)
   — was hereinkommt

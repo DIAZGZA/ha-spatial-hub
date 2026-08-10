@@ -122,6 +122,31 @@ Renderer von sich aus einfärben können:
 `unavailable`, `unknown` und Leerstrings aus Home Assistant werden auf
 `"unknown"` normalisiert. Sonst nichts.
 
+### Ein Gerät, das an mehreren Orten ist
+
+Ein Shelly im Verteilerkasten schaltet drei Lasten in drei Zimmern. Ein
+Access Point steht an einer Stelle und sieht Clients überall. Ein
+unabhängiger Lauf hat daraus geschlossen, dem Modell fehle eine Liste von
+Unter-Teilen an einem Node, weil ein Node genau einen Ort habe.
+
+Ein Node hat genau einen Ort — das bleibt so, und zwar deshalb, weil ein
+Grundriss ihn zeichnen können muss. Die Antwort ist nicht ein Feld, sondern
+eine Entscheidung darüber, **was hier das Ding ist**:
+
+- Der Kanal ist an einem Ort und das Gehäuse an einem anderen. Also ist
+  **jeder Kanal ein Node** — mit seinem eigenen `area_id`, seinem eigenen
+  Namen, seiner eigenen Entität. Das Gehäuse ist ein weiterer Node im
+  Verteilerkasten.
+- Was sie verbindet, ist eine `Edge` vom Gehäuse zu jedem Kanal. Das ist
+  keine Notlösung, sondern genau die Verkabelung — und sie ist auf dem
+  Grundriss sichtbar, was eine Liste in einem Feld nie wäre.
+- Die gemeinsame Herkunft geht dabei nicht verloren: `device_id` ist an
+  allen dieselbe, und der Hub füllt sie aus der Registry.
+
+Der Umkehrschluss gilt genauso: Wenn du zwei Dinge nicht getrennt
+platzieren kannst, sind es keine zwei Nodes, sondern eines mit zwei
+Entitäten in `entities`.
+
 ## § Edge
 
 Eine Beziehung zwischen zwei Nodes: eine Verbindung, ein Fluss, ein Weg.
@@ -241,6 +266,37 @@ daraus einen Punkt.
   Ein Renderer, der lieber einen Hof als einen Punkt zeichnet, hat hier
   alles, was er braucht. Bei genau einem Anker ist der Wert 0 — das heißt
   „keine Streuung", nicht „exakt", weshalb `anchored` danebensteht.
+
+### Wenn du dir nicht sicher bist
+
+Ein Provider, der UniFi oder Bluetooth anbindet, misst eine Vermutung,
+keine Position. Ein unabhängiger Lauf hat daraufhin ein Feld `confidence`
+vorgeschlagen und angemerkt, das Modell kenne „nur Position, Ankergewicht
+und Kante" — obwohl er diesen Abschnitt vorliegen hatte. Das ist ein
+Fehler dieses Dokuments, nicht seiner: Die Antwort steht an drei Stellen
+und heißt an keiner so.
+
+Deshalb hier zusammen:
+
+- **Du weißt es nicht genau, aber du weißt, wonach es nah ist** →
+  gar keine `position`, stattdessen `anchors`. Genau dafür sind sie da.
+  Die Gewichte sind dein Messwert, roh, in deiner eigenen Einheit.
+- **Du willst sagen, wie unsicher das Ergebnis ist** → das musst du nicht.
+  Der Hub rechnet `metadata.anchor_spread` und `metadata.anchored` aus und
+  hängt sie an. Das ist der Fehlerbalken, und er ist besser als deiner, weil
+  nur der Hub die Geometrie kennt, gegen die deine Anker aufgelöst wurden.
+- **Eine Kante ist eine Schätzung, keine Messung** → `dashed`. Das ist die
+  Konvention dafür, und `quality` bleibt die grobe Aussage. Der genaue
+  Messwert gehört in `value` und `metadata`, wo er seine Einheit behält.
+- **Du weißt gar nichts** → gib keine Position an. Der Hub setzt den Node
+  in die Mitte seines Bereichs. Eine erfundene Position ist die einzige
+  Angabe hier, die wirklich schadet: Sie ist von einer gemessenen nicht zu
+  unterscheiden.
+
+Ein eigenes `confidence` gibt es bewusst nicht. Es wäre eine zweite,
+konkurrierende Aussage über dieselbe Sache — und ein Provider, der sowohl
+Gewichte als auch eine Sicherheit nennt, die einander widersprechen, wäre
+nicht zu deuten.
 
 ### Wie groß ein Bereich ist
 

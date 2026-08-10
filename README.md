@@ -8,10 +8,17 @@
 > *"A floor plan that doesn't draw what you configured. It draws what your
 > house actually is."*
 
-Spatial Hub is **not a map**. It is a system service inside Home Assistant
-that collects spatial data from any integration, merges it with Home
-Assistant's own floors and areas, and serves **one** model from it — which
-any renderer can draw.
+After installing, **Spatial Hub** appears in the sidebar, and your house is
+in it: floors as tabs, rooms as shapes, devices as points inside them.
+Clicking a device opens the same dialog it opens anywhere else in Home
+Assistant. There is **nothing to set up** — if Home Assistant knows your
+floors and areas, the plan is there, and it keeps following them.
+
+Underneath that panel is the part this project is actually about. Spatial
+Hub is **not a map**: it is a system service that collects spatial data
+from any integration, merges it with Home Assistant's own floors and
+areas, and serves **one** model from it — which any renderer can draw. The
+bundled panel is only the first one.
 
 The hub knows nothing about Powerline, UniFi or Shelly. It knows only
 providers, layers, nodes, edges, actions and capabilities. That is exactly
