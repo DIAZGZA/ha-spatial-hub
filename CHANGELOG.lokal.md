@@ -2602,3 +2602,51 @@ fallen alle drei ChatGPT-Frontends durch diesen Punkt, und die beiden
 Kimi-Beispiele bleiben sauber.
 
 474 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## c0b38ee — Stufe 4 endet nicht am Hub, sondern an Home Assistant
+
+**Anlass:** Kimis Lovelace-Karte, der zweite Stufe-4-Versuch. Seine
+Notizen sind die wertvollsten des Tages, weil sie die Frage beantworten,
+die das Paket gestellt hat: *Wo musstest du Wissen einsetzen, das in
+keiner der Dateien steht?*
+
+Neun Stellen, alle an derselben Grenze — und **ChatGPT hat vier Stunden
+vorher dasselbe geschrieben**, unabhängig, in anderen Worten. Beide
+enden mit demselben Satz: Die Karte funktioniert, weil sie das Wissen
+mitbringen, nicht weil der Vertrag es hergibt.
+
+**Der Vertrag hat einen der beiden aktiv in die Irre geführt.** § Transport
+zeigt die Antwortform `{"id":…, "result": {…}}`. Er hat sie wörtlich
+genommen und `antwort.result` gelesen — die Bibliothek gibt aber schon
+das Ergebnis zurück, nicht den Umschlag. Seine Karte lädt kein Modell.
+Das ist kein Missverständnis, das ist eine Falle, die dort stand.
+
+**Neu: § Was ein Renderer können muss → „Wenn der Renderer *in* Home
+Assistant läuft".** Acht Zeilen, die Stufe 4 überhaupt erst erreichbar
+machen: `hass.connection.sendMessagePromise`, `subscribeMessage`,
+`hass.user.is_admin`, das `hass-more-info`-Ereignis, die Navigation über
+`location-changed`, `ha-icon`, `window.customCards` und `getCardSize()`.
+
+Nichts davon gehört dem Hub, und genau deshalb stand es nie da. Aber der
+Vertrag **fordert** Stufe 4 — und ein Vertrag, der etwas fordert und den
+Weg dahin verschweigt, fordert nichts. Dazu ein Hinweis oben in
+§ Transport, der eine Karte gar nicht erst hineinschickt.
+
+**`history` ist kein nacktes Array.** Beide haben eines erwartet; einer
+hat zusätzlich `timestamp` statt `t` geraten. Der Hub antwortet
+`{kind, item_id, hours, series: [{t, value}]}`. Steht jetzt da.
+
+**`area/assign` zum zweiten Mal geraten, zum zweiten Mal falsch** — er
+hat `target`, ChatGPT hat `item_id` gesagt, richtig ist `entity_id`.
+Beide Läufe liefen gegen die Fassung von heute Nachmittag; die Reparatur
+von vorhin war also fällig, und dass zwei unabhängige Modelle
+verschieden falsch raten, ist der beste Beleg dafür.
+
+**Nicht geändert:** Er meldet `Floor.kind` als „in der Prosa, nicht im
+Schema". Stimmt, aber es ist kein Modellfeld: `kind` an einer Etage ist
+etwas, das man **schreibt** — es löst die Etage auf, siehe die
+Abschnittstabelle. Im Modell steht es nie.
+
+476 Python-Tests, 389 Node-Tests, alle grün.

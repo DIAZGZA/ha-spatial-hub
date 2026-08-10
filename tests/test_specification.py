@@ -986,3 +986,40 @@ def test_no_command_belongs_to_the_built_in_renderer_alone():
                     "spatial_hub/entities/facets"):
         assert command in section, command
     assert "Vorsprung des mitgelieferten Renderers" in section
+
+
+def test_the_contract_says_how_a_lovelace_card_connects():
+    """Die Antwort auf die Frage, die das Stufe-4-Paket gestellt hat.
+
+    Zwei unabhaengige Entwickler haben denselben Satz geschrieben: Die
+    Karte funktioniert, weil sie das Home-Assistant-Wissen mitbringen --
+    nicht, weil der Vertrag es hergibt. Einem hat der Abschnitt
+    § Transport sogar einen echten Fehler eingebracht: Er hat die
+    Antwortform woertlich genommen und `antwort.result` gelesen, wo die
+    Bibliothek schon das Ergebnis zurueckgibt.
+    """
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("### Wenn der Renderer *in* Home Assistant läuft", 1)[1]
+    section = section.split("### Was `history` zurückgibt", 1)[0]
+
+    for needed in ("sendMessagePromise", "subscribeMessage", "hass-more-info",
+                   "location-changed", "ha-icon", "window.customCards",
+                   "getCardSize", "is_admin"):
+        assert needed in section, f"{needed} fehlt -- Stufe 4 bleibt unerreichbar"
+
+    # Und § Transport schickt die Karte gar nicht erst hinein.
+    transport = text.split("## § Transport", 1)[1].split("\n## ", 1)[0]
+    assert "Baust du eine Lovelace-Karte?" in transport
+
+
+def test_the_contract_says_history_is_not_a_bare_array():
+    """Zwei Renderer haben ein Array erwartet und haetten auf einem
+    Objekt iteriert; einer hat zusaetzlich `timestamp` statt `t` geraten."""
+    text = (ROOT / "docs" / "RENDERER.md").read_text()
+    section = text.split("### Was `history` zurückgibt", 1)[1].split("### ", 1)[0]
+    assert '"series"' in section
+    assert "Kein nacktes Array" in section
+
+    # Und das ist wirklich die Form, die der Hub sendet.
+    source = (ROOT / "custom_components" / "spatial_hub" / "websocket.py").read_text()
+    assert '"series": series' in source

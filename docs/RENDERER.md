@@ -54,7 +54,15 @@ Jede Nachricht trägt eine vom Aufrufer vergebene, aufsteigende `id`.
 
 Das ist Home Assistants eigener Rahmen, nicht unserer. Wer eine
 Client-Bibliothek benutzt (`home-assistant-js-websocket` und die
-Entsprechungen), bekommt ihn geschenkt.
+Entsprechungen), bekommt ihn geschenkt — und bekommt dann **das
+Ergebnis** zurück, nicht diesen Umschlag. Ein unabhängiger Entwickler
+hat `antwort.result` gelesen, wo die Bibliothek schon das Modell
+zurückgab, und stand vor einer leeren Karte.
+
+> **Baust du eine Lovelace-Karte?** Dann überspring diesen Abschnitt:
+> Kein Token, kein Handschlag, keine eigene `id`-Zählung. Siehe
+> § Was ein Renderer können muss → *Wenn der Renderer in Home Assistant
+> läuft.*
 
 ### Ohne Bibliothek
 
@@ -847,6 +855,94 @@ Zusätzlich das, was nur innerhalb von Home Assistant geht.
 - `provider.panel_url` — **nur relative Pfade dieser Instanz**; der Hub
   weist alles andere ab, und ein Renderer SOLL es trotzdem nicht selbst
   zusammensetzen
+
+### Wenn der Renderer *in* Home Assistant läuft
+
+Alles bis hierher beschreibt eine eigene Seite: URL eintippen, Token
+eintippen, Handschlag führen. Eine Lovelace-Karte hat davon **nichts**,
+und der Abschnitt § Transport ist für sie nicht nur überflüssig, sondern
+irreführend.
+
+Zwei unabhängige Entwickler haben es unabhängig voneinander gemeldet,
+und einem hat es einen echten Fehler eingebracht: Er hat die
+Antwortform aus § Transport wörtlich genommen und `antwort.result`
+gelesen — die Bibliothek gibt aber schon das Ergebnis zurück, nicht den
+Umschlag. Sein Modell blieb leer.
+
+```js
+class SpatialHubCard extends HTMLElement {
+  set hass(hass) { this._hass = hass; if (!this._model) this._start(); }
+
+  async _start() {
+    // Schon verbunden, schon angemeldet. Kein Token, kein auth_required,
+    // keine eigene id-Zählung -- und die Antwort ist das Ergebnis selbst.
+    this._model = await this._hass.connection.sendMessagePromise({
+      type: "spatial_hub/model",
+    });
+
+    this._unsub = await this._hass.connection.subscribeMessage(
+      () => this._start(),
+      { type: "spatial_hub/subscribe" },
+    );
+    this._draw();
+  }
+
+  disconnectedCallback() { this._unsub?.(); }
+
+  getCardSize() { return 6; }        // sonst sitzt die Karte im Raster falsch
+}
+
+customElements.define("spatial-hub-card", SpatialHubCard);
+
+// Damit sie im Karten-Editor auftaucht:
+window.customCards = (window.customCards ||= []);
+window.customCards.push({ type: "spatial-hub-card", name: "Spatial Hub" });
+```
+
+Und die Wege zurück nach Home Assistant, die § Popup fordert:
+
+```js
+// More-Info-Dialog
+const event = new Event("hass-more-info", { bubbles: true, composed: true });
+event.detail = { entityId: node.entity_id };
+this.dispatchEvent(event);
+
+// Gerät öffnen, Provider-Ansicht: Navigation innerhalb der Oberfläche
+history.pushState(null, "", `/config/devices/device/${node.device_id}`);
+window.dispatchEvent(new Event("location-changed"));
+
+// Wer der Benutzer ist -- hier ohne auth/current_user
+const darfHandeln = this._hass.user?.is_admin;
+
+// Ein MDI-Name, ohne die Pfade selbst mitzubringen
+const icon = document.createElement("ha-icon");
+icon.setAttribute("icon", node.icon);
+```
+
+Nichts davon gehört dem Hub, und deshalb stand es lange nicht hier: Es
+ist Home Assistants Oberfläche, nicht unsere Schnittstelle. Aber der
+Vertrag **verlangt** Stufe 4, und ohne diese acht Zeilen ist Stufe 4 nur
+für den erreichbar, der Home Assistant ohnehin kennt. Ein Vertrag, der
+etwas fordert und den Weg dahin verschweigt, fordert nichts.
+
+> Beide Entwickler haben denselben Satz geschrieben: Die Karte
+> funktioniert, weil sie das Wissen mitbringen — nicht, weil der Vertrag
+> es hergibt. Das ist der Grund für diesen Abschnitt.
+
+### Was `history` zurückgibt
+
+```jsonc
+{ "id": 8, "type": "spatial_hub/history",
+  "kind": "node", "item_id": "demo:cco", "hours": 24 }
+
+// → { "kind": "node", "item_id": "demo:cco", "hours": 24,
+//     "series": [ { "t": "2026-01-01T00:00:00Z", "value": 1.0 }, … ] }
+```
+
+**Kein nacktes Array.** Zwei unabhängige Renderer haben eines erwartet
+und hätten auf einem Objekt iteriert; einer hat zusätzlich `timestamp`
+statt `t` geraten. Die Reihe steht unter `series`, älteste zuerst, und
+sie ist leer, wenn der Provider nichts liefert — das ist kein Fehler.
 
 ### Ein Gerät in einen anderen Raum: `area/assign`
 
