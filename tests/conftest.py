@@ -85,18 +85,27 @@ if not hasattr(storage, "Store"):
     class Store:
         """In-memory Store that records what would have been persisted.
 
-        Die Signatur folgt der echten: `minor_version` und
-        `async_migrate_func` gehoeren dazu, seit der Hub einen
-        Migrationsweg hinterlegt. Ein Stub, der weniger annimmt als das
-        Original, prueft nicht das Programm, sondern den Stub -- und
-        faellt genau dann auf, wenn das Original benutzt wird.
+        Hier stand einmal ein `async_migrate_func=`-Argument, mit einem
+        Kommentar daneben, die Signatur folge der echten. Sie tat es
+        nicht: Home Assistants `Store` kennt dieses Argument nicht und hat
+        es nie gekannt. Migrieren heisst erben und `_async_migrate_func`
+        ueberschreiben.
+
+        Der Hub uebergab es trotzdem, 489 Tests blieben gruen, und die
+        Integration startete in einer echten Installation gar nicht erst
+        -- `TypeError` in `async_setup_entry`, in der ersten Zeile, die
+        den Store anfasst.
+
+        **Ein Stub darf weniger koennen als das Original, aber niemals
+        mehr annehmen.** Was er zusaetzlich durchgehen laesst, ist genau
+        die Menge der Fehler, die er zu verstecken faehig ist. Deshalb
+        nimmt dieser hier jetzt exakt die Argumente entgegen, die die
+        echte Klasse entgegennimmt -- nicht eines mehr.
         """
 
-        def __init__(self, hass, version, key, *, minor_version=1,
-                     async_migrate_func=None) -> None:
+        def __init__(self, hass, version, key, *, minor_version=1) -> None:
             self.hass, self.version, self.key = hass, version, key
             self.minor_version = minor_version
-            self.async_migrate_func = async_migrate_func
             self.saved: dict | None = None
             self.preload: dict | None = None
             # Woher die Datei kaeme, wenn sie aelter waere. Nur der Test
@@ -104,15 +113,20 @@ if not hasattr(storage, "Store"):
             self.stored_version = version
             self.stored_minor_version = minor_version
 
+        async def _async_migrate_func(
+            self, old_major_version, old_minor_version, old_data
+        ):
+            return old_data
+
         async def async_load(self):
             data = self.preload
-            if data is None or self.async_migrate_func is None:
+            if data is None:
                 return data
             if (self.stored_version, self.stored_minor_version) == (
                 self.version, self.minor_version,
             ):
                 return data
-            return await self.async_migrate_func(
+            return await self._async_migrate_func(
                 self.stored_version, self.stored_minor_version, data,
             )
 
@@ -294,12 +308,34 @@ frontend = _module("homeassistant.components.frontend")
 http = _module("homeassistant.components.http")
 if not hasattr(frontend, "async_register_built_in_panel"):
 
-    def async_register_built_in_panel(hass, component_name, **kwargs):
+    # Die Argumente stehen ausgeschrieben und nicht als `**kwargs` da,
+    # aus demselben Grund wie bei `Store`: Was ein Stub zusaetzlich
+    # durchgehen laesst, ist die Menge der Fehler, die er verstecken kann.
+    # Ein `**kwargs` laesst alles durch.
+    def async_register_built_in_panel(
+        hass,
+        component_name,
+        sidebar_title=None,
+        sidebar_icon=None,
+        frontend_url_path=None,
+        config=None,
+        require_admin=False,
+        *,
+        update=False,
+        config_panel_domain=None,
+    ):
         panels = hass.data.setdefault("_panels", {})
-        url_path = kwargs.get("frontend_url_path")
-        if url_path in panels:
+        url_path = frontend_url_path
+        if url_path in panels and not update:
             raise ValueError(f"Overwriting panel {url_path}")
-        panels[url_path] = {"component_name": component_name, **kwargs}
+        panels[url_path] = {
+            "component_name": component_name,
+            "sidebar_title": sidebar_title,
+            "sidebar_icon": sidebar_icon,
+            "frontend_url_path": frontend_url_path,
+            "config": config,
+            "require_admin": require_admin,
+        }
 
     def async_remove_panel(hass, url_path):
         if url_path not in hass.data.get("_panels", {}):

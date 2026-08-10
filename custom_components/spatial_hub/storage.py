@@ -114,6 +114,28 @@ async def async_migrate(
     return old_data
 
 
+class LayoutStorageStore(Store):
+    """`Store`, der den Migrationsweg oben kennt.
+
+    Home Assistant nimmt den Weg **nicht** als Argument entgegen. Es gibt
+    kein `async_migrate_func=`; wer migrieren will, erbt und ueberschreibt
+    `_async_migrate_func`. Das stand hier jahrelang anders, und die
+    Testsuite hat es nicht gesehen, weil ihr Stub das Argument
+    entgegennahm -- ein Stub, der mehr annimmt als das Original, prueft
+    den Stub und nicht das Programm.
+    """
+
+    async def _async_migrate_func(
+        self,
+        old_major_version: int,
+        old_minor_version: int,
+        old_data: dict[str, Any],
+    ) -> dict[str, Any]:
+        return await async_migrate(
+            old_major_version, old_minor_version, old_data
+        )
+
+
 class LayoutStore:
     """In-memory layout with debounced write-through to .storage."""
 
@@ -122,12 +144,11 @@ class LayoutStore:
         # bekommt ihn jeder Leser zu sehen, der wissen will, was mit
         # einer alten Datei passiert -- und nicht erst der, der danach
         # sucht.
-        self._store: Store = Store(
+        self._store: Store = LayoutStorageStore(
             hass,
             STORAGE_VERSION,
             STORAGE_KEY,
             minor_version=STORAGE_MINOR_VERSION,
-            async_migrate_func=async_migrate,
         )
         self._data: dict[str, dict[str, dict[str, Any]]] = {
             section: {} for section in _SECTIONS

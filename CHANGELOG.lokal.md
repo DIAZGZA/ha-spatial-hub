@@ -2738,3 +2738,21 @@ auffindbar.
 **Prüfung:** 489 Tests grün, Node-Suite grün. Startseite und README
 beginnen jetzt mit dem Grundriss; die Architektur steht hinter einer
 angekündigten Linie.
+
+## Store-Migration: der Fehler hinter dem Fehler
+
+**Anlass:** Die Integration startete in einer echten Installation gar
+nicht — `TypeError: Store.__init__() got an unexpected keyword argument
+'async_migrate_func'`, in der ersten Zeile von `async_setup_entry`, die
+den Store anfasst. Das Argument gibt es an `Store` nicht und hat es nie
+gegeben; migriert wird durch Erben und Überschreiben von
+`_async_migrate_func`.
+
+Der eigentliche Fehler war, dass 490 Tests das nicht sehen konnten: Der
+Stub in `conftest.py` nahm das Argument entgegen — mit einem Kommentar
+daneben, seine Signatur folge der echten.
+
+**Prüfung:** 490 Tests grün. `LayoutStorageStore` erbt jetzt. Der Stub
+nimmt exakt die Argumente der echten Klasse und keines mehr, der
+Panel-Stub hat sein `**kwargs` verloren, und ein neuer Test hält fest,
+welche Argumente `Store` wirklich hat.
