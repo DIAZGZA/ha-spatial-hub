@@ -185,3 +185,44 @@ async def test_a_node_may_still_mention_source_in_its_metadata():
     result = await provider.async_fetch()
     assert [node.id for node in result.nodes] == ["demo:a"]
     assert not result.warnings
+
+
+def test_a_provider_cannot_answer_to_a_foreign_name(hass):
+    """Two adversarial runs named this first, and both were right.
+
+    Identity came entirely out of the payload the provider had written
+    itself, and the key it was filed under was never consulted. A provider
+    could therefore keep its own key -- staying visible, staying loadable --
+    and still call itself somebody else, at which point the hub handed it
+    the other one's stored arrangement.
+
+    Neither half is a proof of identity; anything in this process can write
+    into `hass.data`. But the two must at least agree, and where they do
+    not, the key wins.
+    """
+    hass.data["spatial_hub_providers"] = {
+        "hydroline": _registration(provider_id="hydroline"),
+        "evil": _registration(provider_id="hydroline"),
+    }
+    providers = async_load_providers(hass)
+
+    assert set(providers) == {"hydroline", "evil"}
+    assert providers["evil"].id == "evil"
+
+
+def test_a_panel_url_that_only_looks_local_is_refused():
+    """`/\\host` is read by a browser exactly like `//host`.
+
+    The leading slash was the whole test, so an address that left this
+    instance passed it. Control characters do the same thing from the
+    other side: the browser strips them before it resolves the address,
+    so they hide the shape of what is really there.
+    """
+    for hostile in ("/\\evil.example", "/\x00//evil.example", "/a\nb"):
+        assert Provider.from_registration(
+            _registration(panel_url=hostile)
+        ).panel_url == ""
+
+    assert Provider.from_registration(
+        _registration(panel_url="/spatial-hub/own-view")
+    ).panel_url == "/spatial-hub/own-view"

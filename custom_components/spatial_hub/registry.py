@@ -57,6 +57,15 @@ def _safe_url(value: Any) -> str:
     url = str(value or "").strip()
     if not url.startswith("/") or url.startswith("//") or len(url) > 256:
         return ""
+    # A browser reads `/\host` the same way it reads `//host`: as another
+    # site. The leading slash is not enough on its own.
+    if "\\" in url:
+        return ""
+    # Control characters are dropped by the browser before it resolves the
+    # address, so `/\x00/evil.com` would survive the checks above and then
+    # stop being a local path.
+    if any(character < " " or character == "\x7f" for character in url):
+        return ""
     return url
 
 
@@ -345,6 +354,13 @@ def async_load_providers(hass: HomeAssistant) -> dict[str, Provider]:
 
     Called on every model build rather than cached, so a provider that
     re-registers with new layers is picked up without a hub restart.
+
+    The key of the shared dict decides who somebody is, not the
+    ``provider_id`` inside their own registration. Both are written by the
+    provider, so neither is a proof of identity -- but if only the payload
+    counted, a provider could keep its own key and still answer to a
+    foreign name, and the hub would hand it the other one's stored
+    arrangement without ever noticing the two disagreed.
     """
     providers: dict[str, Provider] = {}
     for provider_id, raw in async_get_registrations(hass).items():
@@ -353,5 +369,13 @@ def async_load_providers(hass: HomeAssistant) -> dict[str, Provider]:
         except ProviderError as err:
             _LOGGER.warning("Ignoring provider %s: %s", provider_id, err)
             continue
-        providers[provider.id] = provider
+        if provider.id != provider_id:
+            _LOGGER.warning(
+                "Provider registered as %s calls itself %s; using %s",
+                provider_id,
+                provider.id,
+                provider_id,
+            )
+            provider.id = provider_id
+        providers[provider_id] = provider
     return providers

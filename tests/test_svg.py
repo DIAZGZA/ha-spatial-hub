@@ -245,3 +245,40 @@ def test_every_icon_the_demo_house_ships_is_xml():
         ElementTree.fromstring(
             svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
         )
+
+
+def test_the_sieve_holds_against_the_payloads_two_attackers_wrote():
+    """Both adversarial runs listed the sieve as a suspected weakness.
+
+    Neither could check it -- they had the specification, not the code, and
+    the specification only promises that "nur Zeichnendes" survives without
+    naming the list. So they guessed at the classics. These are their
+    payloads verbatim, and nothing executable comes through any of them:
+    the sieve rebuilds what it recognises instead of cutting out what it
+    fears, so an unknown element has no path to the far side at all.
+    """
+    payloads = [
+        '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)">'
+        '<script>alert(2)</script><circle r="10"/></svg>',
+        '<svg><a href="javascript:alert(1)"><circle r="10"/></a></svg>',
+        '<svg><foreignObject width="100" height="100"><body>'
+        "<script>alert(3)</script></body></foreignObject></svg>",
+        '<svg><circle r="10" onclick="alert(4)" onmouseover="alert(5)"/></svg>',
+        '<svg><image href="data:text/html,<script>alert(6)</script>" '
+        'width="10" height="10"/></svg>',
+        '<svg onload="alert(1)"><script>alert(2)</script><use href="#x"/>'
+        '<foreignObject><p>x</p></foreignObject>'
+        '<path d="M0 0h10v10z"/></svg>',
+    ]
+
+    for payload in payloads:
+        cleaned = clean_icon_set({"x": {"svg": payload}}).get("x", {}).get("svg", "")
+        for forbidden in ("script", "onload", "onclick", "onmouseover",
+                          "javascript:", "foreignObject", "<use", "<image", "href"):
+            assert forbidden not in cleaned, f"{forbidden!r} survived: {cleaned!r}"
+
+    # And the drawing itself is still there -- a sieve that keeps nothing
+    # would pass the loop above without being worth anything.
+    assert "<path" in clean_icon_set(
+        {"x": {"svg": payloads[-1]}}
+    )["x"]["svg"]

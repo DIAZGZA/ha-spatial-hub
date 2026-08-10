@@ -73,8 +73,8 @@ Ein Ding, das irgendwo sitzt: ein Adapter, eine Lampe, ein Bett, ein Sensor.
 | `layer_id` | string | — | auf welcher der eigenen Ebenen dieses Gerät liegt; leer heißt die Standardebene |
 | `metadata` | object | — | frei; landet im Popup |
 
-Vom Hub ergänzt: `provider_id` (wer es geliefert hat — ein Provider kann
-seinen eigenen Namen nicht fälschen), `entities` (die Entitäten des
+Vom Hub ergänzt: `provider_id` (wer es geliefert hat — siehe unten,
+was diese Zusage trägt und was nicht), `entities` (die Entitäten des
 Geräts) sowie `scale`, `rotation` und `label_offset` aus der
 Nutzeranordnung. `layer_id` wird ergänzt, wenn der Provider keine nennt.
 
@@ -145,6 +145,12 @@ Eine Beziehung zwischen zwei Nodes: eine Verbindung, ein Fluss, ein Weg.
 `quality` ist die einzige Aussage über Güte. Eine Kante zwischen zwei Nodes,
 von denen einer weggefallen ist, wird verworfen — eine Linie ins Nichts ist
 schlimmer als eine fehlende Linie.
+
+Eine Kante, deren `source` gleich ihrem `target` ist, wird ebenfalls
+verworfen. Sie zeichnet nichts, aber sie hat auch keine Richtung: Wer
+den Vektor normiert, um eine Pfeilspitze zu setzen, teilt durch null, und
+das `NaN` landet in einem Pfad-Attribut und nimmt die ganze Zeichnung mit,
+nicht nur diese eine Linie.
 
 ## § Layer
 
@@ -864,6 +870,30 @@ und behandelt nie eine Integration namentlich als Sonderfall.
 | `spatial_hub/area/assign` | ein Gerät oder eine Entität in einen anderen Bereich legen — **schreibt in Home Assistant**, nur Admin |
 
 Ein **lesender** Renderer braucht davon zwei: `model` und `subscribe`.
+
+### Was `provider_id` beweist und was nicht
+
+Hier stand einmal, ein Provider könne seinen eigenen Namen nicht
+fälschen. Das war zu breit, und zwei unabhängige Angriffsläufe haben
+genau diesen Satz zuerst genannt.
+
+**Was gilt:** Ein *Node* kann nicht lügen. Der Hub stempelt `provider_id`
+beim Zusammenbau auf jedes Element, das ein Provider liefert; was der
+Provider selbst hineinschreibt, wird überschrieben. Ein Provider kann
+also keine Geräte unter fremder Flagge in den Grundriss legen.
+
+**Was nicht gilt:** Die *Anmeldung* selbst. Sie ist ein Eintrag in einem
+Dictionary, das jede Integration im selben Prozess beschreiben kann, und
+weder ihr Schlüssel noch ihre Nutzlast ist ein Beweis. Der Hub verlangt
+nur noch, dass beide dasselbe sagen: Wo sie sich widersprechen, gilt der
+Schlüssel, und der Widerspruch wird gemeldet. Damit ist der stille Fall
+zu — ein Provider, der unter eigenem Namen sichtbar bleibt und trotzdem
+auf einen fremden hört — aber nicht der laute. Wer bösartigen Code als
+Integration installiert, hat schon verloren, und zwar an Home Assistant,
+nicht an diesen Hub.
+
+Ein Vertrag, der mehr verspricht, verspricht etwas, das er nicht halten
+kann.
 
 ## Fehlerverhalten
 

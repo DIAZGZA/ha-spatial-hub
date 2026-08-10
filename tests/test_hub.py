@@ -1137,3 +1137,21 @@ async def test_a_door_may_say_how_it_opens(hass, hub):
 
     with pytest.raises(vol.Invalid):
         schema({"side": 0, "at": 0.5, "width": 0.2, "kind": "beamen"})
+
+
+def test_an_edge_from_a_node_to_itself_is_dropped():
+    """It draws nothing, and it breaks whoever tries to draw it.
+
+    Both adversarial runs found the same silence: the contract says an
+    edge to a *missing* node is discarded, and says nothing about an edge
+    to the node itself. Such a line has no length, so a renderer that
+    normalises the direction to place an arrowhead divides by zero -- and
+    the NaN lands in a path attribute and takes the whole drawing down,
+    not just that one line.
+    """
+    from custom_components.spatial_hub.models import Edge, SpatialError
+
+    with pytest.raises(SpatialError):
+        Edge.from_dict({"source": "pump", "target": "pump"})
+
+    assert Edge.from_dict({"source": "pump", "target": "valve"}).source == "pump"

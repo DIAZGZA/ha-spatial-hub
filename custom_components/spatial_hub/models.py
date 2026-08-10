@@ -273,6 +273,11 @@ class Edge:
         source, target = _str(data.get("source")), _str(data.get("target"))
         if not source or not target:
             raise SpatialError("edge without source/target")
+        # A line from a node to itself has no length, and a renderer that
+        # normalises the direction to place an arrow divides by zero. The
+        # NaN then lands in a path attribute and takes the drawing with it.
+        if source == target:
+            raise SpatialError(f"edge from {source} to itself")
         edge_id = _str(data.get("id"), f"{source}__{target}")
         actions = [
             action
