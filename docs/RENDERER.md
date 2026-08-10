@@ -759,6 +759,14 @@ zweiter Befehl.
 `spatial_hub/layout/reset` wirft *alle* Überschreibungen eines
 Gegenstands weg und braucht nur `section` und `key`.
 
+**Rechne die Kamera heraus, bevor du schreibst.** Was gespeichert
+wird, sind Etagenkoordinaten — nicht das, was gerade unter dem Zeiger
+lag. Zoom und Verschiebung sind Zustand des Renderers (§ Camera) und
+gehen den Hub nichts an; wer den Ablagepunkt ohne Rückrechnung
+speichert, schreibt bei jeder anderen Zoomstufe etwas anderes. Ein
+unabhängiger Editor hat es richtig gemacht und trotzdem gemeldet, dass
+es nirgends steht.
+
 **Klemme beim Ziehen nichts auf `0 … 1`.** Der Hub nimmt `-1 … 2`
 entgegen, und zwar für Bereiche genauso wie für Geräte — der Garten
 liegt außerhalb des Hauses, das ist ja gerade seine Definition. Wer beim
@@ -919,6 +927,14 @@ const icon = document.createElement("ha-icon");
 icon.setAttribute("icon", node.icon);
 ```
 
+**Fehler kommen hier als Ausnahme, nicht als Antwort.** Die Tabelle in
+§ Transport beschreibt `{"success": false, "error": {…}}` auf der
+Leitung. `sendMessagePromise` wirft stattdessen, und die Form des
+geworfenen Objekts hängt an der Frontend-Fassung. Verlass dich auf
+`error.code`, wenn es da ist, und behandle sein Fehlen wie einen
+unbekannten Fehler — nie darauf, dass eine bestimmte Eigenschaft
+existiert.
+
 Nichts davon gehört dem Hub, und deshalb stand es lange nicht hier: Es
 ist Home Assistants Oberfläche, nicht unsere Schnittstelle. Aber der
 Vertrag **verlangt** Stufe 4, und ohne diese acht Zeilen ist Stufe 4 nur
@@ -979,6 +995,12 @@ herausgezogen hat, bewegt nur sie.
 Die Antwort trägt alles, was ein Rückgängig braucht: `before` und
 `after`, dazu `scope` und `target` — welche Registry es am Ende war und
 welcher Eintrag darin.
+
+**Rückgängig ist kein eigener Befehl.** Die Spezifikation verlangt eine
+sichtbare Zeile mit „Rückgängig", und der Weg dahin ist derselbe Befehl
+noch einmal, mit `before` als neuem `area_id`. Genau dafür steht es in
+der Antwort. Einen `undo`-Befehl gibt es nicht und wird es nicht geben:
+Er wäre eine zweite Wahrheit über etwas, das die Registry schon weiß.
 
 **`siblings`** steht nur da, wenn es etwas zu sagen gibt: Seit 2026.8
 gehört ein Gerät zu einem Config-Eintrag, und dieselbe physische Kiste

@@ -566,3 +566,37 @@ async def test_a_signal_carrying_a_payload_does_not_explode(hass):
         "the hub re-fetches anyway, so whatever the signal carried is none "
         "of its business -- but it must not throw"
     )
+
+
+def test_the_wiki_does_not_become_a_second_contract():
+    """Das Wiki liegt in einem anderen Repository -- kein Test sieht es.
+
+    Genau deshalb duerfen die Zusagen nicht dorthin wandern: Ueber
+    zwanzig Tests halten `RENDERER.md` und `SPECIFICATION.md` gegen den
+    Code, und im Wiki waeren sie nach zwei Wochen falsch, ohne dass es
+    jemand merkt. Dieser Test haelt die Grenze.
+    """
+    wiki = ROOT / "wiki"
+    assert wiki.is_dir(), "das Wiki-Verzeichnis ist weg"
+    pages = sorted(path.name for path in wiki.glob("*.md"))
+    assert "Home.md" in pages, "das Wiki hat keine Startseite"
+
+    # Eine Wiki-Seite, die anfaengt, Felder aufzuzaehlen, gehoert in den
+    # Vertrag. Der zuverlaessigste Hinweis darauf ist eine Feldtabelle.
+    for path in wiki.glob("*.md"):
+        text = path.read_text()
+        assert "| Feld |" not in text, (
+            f"{path.name} baut eine Feldtabelle -- das gehoert in den Vertrag"
+        )
+
+    # Und die Regel steht dort, wo der naechste Mitschreibende sie liest.
+    reason = (wiki / "README.md").read_text()
+    assert "Die Testsuite liest sie" in reason
+    assert "kein Test kann es mehr sehen" in reason
+
+
+def test_the_wiki_points_at_the_contracts_instead_of_copying_them():
+    """Die Startseite muss den Weg zum Normativen zeigen."""
+    home = (ROOT / "wiki" / "Home.md").read_text()
+    for target in ("docs/SPECIFICATION.md", "docs/RENDERER.md", "sdk/"):
+        assert target in home, f"{target} wird nirgends verlinkt"

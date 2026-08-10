@@ -104,7 +104,14 @@ def test_every_local_link_resolves(document):
     for target in re.findall(r"\]\(([^)\s]+)\)", document.read_text()):
         if target.startswith(("http://", "https://", "#", "mailto:")):
             continue
-        path = (document.parent / target.split("#")[0]).resolve()
+        bare = target.split("#")[0]
+        # Wiki-Seiten verlinken sich ohne Endung -- `[Installation](Installation)`
+        # ist dort die richtige Schreibweise und meint `Installation.md`.
+        # Ein toter Wiki-Link kostet denselben Leser wie ein toter Dateilink,
+        # also wird er genauso geprueft, nur an der richtigen Stelle.
+        if document.parent.name == "wiki" and not bare.endswith(".md"):
+            bare += ".md"
+        path = (document.parent / bare).resolve()
         assert path.exists(), f"{document.name} links to {target}, which is not there"
 
 

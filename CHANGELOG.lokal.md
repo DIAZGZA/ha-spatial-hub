@@ -2650,3 +2650,64 @@ etwas, das man **schreibt** — es löst die Etage auf, siehe die
 Abschnittstabelle. Im Modell steht es nie.
 
 476 Python-Tests, 389 Node-Tests, alle grün.
+
+---
+
+## 42c6a4c — Ein Wiki, das kein zweiter Vertrag ist
+
+**Anlass:** Das Projekt braucht eine Stelle für alles, was kein Test
+prüfen kann — Einstieg, Fehlersuche, Begründungen, die Geschichte der
+fremden Läufe. Bisher stand davon nichts irgendwo, oder es steckte
+verstreut in README und ROADMAP.
+
+**Die Entscheidung, die dabei wichtiger ist als die Seiten:** Die
+Verträge wandern **nicht** ins Wiki. Ein GitHub-Wiki ist ein eigenes
+Repository, und über zwanzig Tests lesen `RENDERER.md` und
+`SPECIFICATION.md` — dass jeder registrierte Websocket-Befehl darin
+steht, dass jedes Feld erklärt ist, dass Prosa und Code dieselben
+Vokabeln benutzen. Im Wiki könnte kein Test sie mehr sehen, und sie
+wären nach zwei Wochen falsch, ohne dass es jemand merkt.
+
+Die Faustregel steht in `wiki/README.md`: **Was normativ ist, gehört ins
+Repository. Was erzählend ist, gehört ins Wiki.** Fängt eine Wiki-Seite
+an, Feldnamen aufzuzählen, ist sie an der falschen Stelle.
+
+**Sechs Seiten**, 654 Zeilen, in `wiki/` — im Repo versioniert und
+gesichert, von dort ins eigentliche Wiki-Repository zu kopieren:
+
+- `Home` — die eine Seite, die jemand zuerst sieht, mit vier Einstiegen
+  je nach Absicht
+- `Installation` — HACS, von Hand, und vor allem: was danach zu sehen
+  sein soll, ohne dass man etwas einrichtet
+- `Wenn-etwas-nicht-geht` — Fehlersuche, angefangen bei
+  `spatial_hub/diagnostics`, das die meisten Fragen beantwortet, bevor
+  jemand sie stellt
+- `Fragen-und-Antworten` — die Entscheidungen und ihre Gründe: warum
+  keine Integration beim Namen, warum `0…1`, warum der Garten außerhalb
+  liegt, warum das Ereignis keine Daten trägt, warum der Renderer
+  vorerst bleibt
+- `Fremde-Renderer` — das Verfahren, warum es findet, was Tests nicht
+  finden, und die Funde selbst
+- `Mitmachen` — mit der ehrlichen Zeile: Ein „nein, und hier ist warum"
+  ist mehr wert als ein weiterer eigener Provider
+
+**Prüfung:** Zwei neue Tests halten die Grenze — eine Wiki-Seite darf
+keine Feldtabelle bauen, und die Startseite muss auf die Verträge
+zeigen, statt sie zu kopieren. Der bestehende Link-Test versteht jetzt
+Wiki-Links ohne Endung, prüft sie aber genauso: Ein toter Wiki-Link
+kostet denselben Leser.
+
+**Dazu drei Punkte aus Groks Stufe-4-Karte**, dem dritten und saubersten
+Lauf dieser Art — und dem einzigen, der `entity_id` bei `area/assign`
+richtig geraten hat (die anderen beiden: `item_id`, `target`):
+
+- **Die Kamera muss herausgerechnet werden, bevor geschrieben wird.**
+  Gespeichert werden Etagenkoordinaten, nicht was unter dem Zeiger lag.
+  Er hat es richtig gemacht und gemeldet, dass es nirgends steht.
+- **Rückgängig ist kein eigener Befehl** — es ist `area/assign` noch
+  einmal, mit `before` als neuem `area_id`. Dafür steht es in der
+  Antwort.
+- **Fehler kommen in einer Karte als Ausnahme**, nicht als Antwort, und
+  die Form hängt an der Frontend-Fassung.
+
+485 Python-Tests, 389 Node-Tests, alle grün.
