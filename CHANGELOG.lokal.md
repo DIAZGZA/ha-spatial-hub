@@ -2711,3 +2711,30 @@ richtig geraten hat (die anderen beiden: `item_id`, `target`):
   die Form hängt an der Frontend-Fassung.
 
 485 Python-Tests, 389 Node-Tests, alle grün.
+
+## f895c52 — Zwei Angreifer nannten dieselbe Zusage zuerst
+
+**Anlass:** Erste nicht-kooperative Prüfung. Zwei unabhängige
+Angriffsläufe setzten „ein Provider kann seinen eigenen Namen nicht
+fälschen" an die Spitze ihrer Befunde — und hatten recht. Die Identität
+kam vollständig aus der Nutzlast, die der Provider selbst geschrieben
+hatte; der Schlüssel im gemeinsamen Dictionary wurde nie gelesen. Dazu
+`/\host` als panel_url, Kanten von einem Node auf sich selbst, und das
+SVG-Sieb, das beide vermutet, aber nicht prüfen konnten.
+
+**Prüfung:** 489 Tests grün. Vier neue: Namensfälschung, panel_url mit
+Backslash und Steuerzeichen, Selbstkante, plus die sechs SVG-Angriffe
+wörtlich als Test — keiner kommt durch.
+
+## 7bcf5b2 — Zwei Leser strichen wörtlich dieselben drei Sätze
+
+**Anlass:** Erster Test auf den ersten Eindruck statt auf Umsetzbarkeit.
+Zwei Urteile, nahezu deckungsgleich: gleicher Ausstiegspunkt, wortgleich
+dieselben drei Sätze zum Streichen, derselbe fehlende Satz. Eines sagte
+„nein, würde ich nicht installieren". Dazu zwei vermisste Felder aus dem
+Lauf mit echten Integrationen — beide existieren bereits, waren nur nicht
+auffindbar.
+
+**Prüfung:** 489 Tests grün, Node-Suite grün. Startseite und README
+beginnen jetzt mit dem Grundriss; die Architektur steht hinter einer
+angekündigten Linie.
