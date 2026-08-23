@@ -344,6 +344,118 @@ ci-vorlage:
       when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
+# ── Sind alle Einbindungen festgenagelt? ──────────────────────────────
+# Ein `include: - project:` ohne `ref:` zieht immer, was gerade auf dem
+# Standardzweig der Quelle steht. Diese Datei laeuft dann im eigenen
+# Runner, bei jedem Push, in jedem Repo, das sie einbindet -- und
+# zwischen "jemand aendert dort etwas" und "es laeuft in der Produktion"
+# steht kein einziger Schritt, an dem ein Mensch vorbeikommt.
+#
+# Deshalb steht in jedem Einbinden ein Commit und kein Zweigname, und
+# deshalb prueft dieser Job, dass das so bleibt.
+#
+# Nur im Hub, und der prueft die ganze Instanz: Ein Job, der nur sein
+# eigenes Repo ansieht, faellt genau dann aus, wenn jemand ihn aus einem
+# Repo entfernt -- also im einzigen Fall, auf den es ankommt.
+#
+# Anonym gelesen, ohne Token. Das hat eine Luecke, und die gehoert
+# ausgesprochen: **Private Projekte sind so unsichtbar** -- heute
+# `windkanal` und `teamswork`. Der Job kann sie nicht einmal als
+# ungeprueft melden, denn er erfaehrt nicht, dass es sie gibt. Er sagt
+# deshalb, wie viele er angesehen hat; weicht die Zahl von der Zahl der
+# Projekte ab, ist der Rest ungeprueft.
+#
+# Ein Token hier waere ein Zugang mehr, der dauerhaft irgendwo liegen
+# muss, damit eine Pruefung laeuft, die vor allem gegen Versehen
+# schuetzt. Fuer die zwei privaten Repos ist das lokale Skript der
+# ehrlichere Weg -- es laeuft mit dem Token, das ohnehin schon da ist:
+#   python ci-vorlagen-verteilen.py
+vorlagen-festgenagelt:
+  stage: validate
+  image: python:3.13
+  script:
+    - |
+      python - <<'PY'
+      import json, re, sys, urllib.error, urllib.parse, urllib.request
+
+      BASE = "https://gitlab.schanz.ipv64.net/api/v4"
+
+      def hole(pfad):
+          try:
+              with urllib.request.urlopen(BASE + pfad, timeout=30) as antwort:
+                  return json.load(antwort)
+          except Exception as fehler:
+              print(f"Instanz nicht erreichbar ({fehler}) - uebersprungen.")
+              # Kein Netz ist kein Grund fuer Rot. Ein Job, der bei einer
+              # Stoerung rot wird, wird nach dem zweiten Mal ignoriert.
+              sys.exit(0)
+
+      def datei(pid, ref):
+          adresse = (f"{BASE}/projects/{pid}/repository/files/"
+                     f"{urllib.parse.quote('.gitlab-ci.yml', safe='')}"
+                     f"/raw?ref={urllib.parse.quote(ref)}")
+          try:
+              with urllib.request.urlopen(adresse, timeout=30) as antwort:
+                  return antwort.read().decode("utf-8", "replace")
+          except urllib.error.HTTPError:
+              return None
+
+      projekte = hole("/projects?per_page=100&simple=true")
+      lose, geprueft = [], 0
+
+      for p in projekte:
+          zweig = p.get("default_branch")
+          if not zweig:
+              continue
+          text = datei(p["id"], zweig)
+          if not text or "include:" not in text:
+              continue
+          geprueft += 1
+          zeilen = text.splitlines()
+          for nummer, zeile in enumerate(zeilen):
+              if not re.match(r"^\s*-\s*project:\s*['\"]", zeile):
+                  continue
+              einzug = len(zeile) - len(zeile.lstrip())
+              ref = None
+              for folge in zeilen[nummer + 1:]:
+                  if not folge.strip():
+                      break
+                  weite = len(folge) - len(folge.lstrip())
+                  if weite <= einzug or folge.lstrip().startswith("- "):
+                      break
+                  treffer = re.match(r"\s*ref:\s*['\"]?([^'\"\s]+)", folge)
+                  if treffer:
+                      ref = treffer.group(1)
+                      break
+              # Ein Zweigname ist kein Festnageln: er bewegt sich. Nur ein
+              # vollstaendiger Commit steht wirklich still.
+              if not ref or not re.fullmatch(r"[0-9a-f]{40}", ref):
+                  lose.append((p["path_with_namespace"],
+                               zeile.strip(), ref or "(keiner)"))
+
+      print(f"{geprueft} Projekte mit include: geprueft.")
+      if lose:
+          print("\nEinbindungen ohne festen Commit:\n")
+          for pfad, zeile, ref in lose:
+              print(f"  {pfad}")
+              print(f"    {zeile}")
+              print(f"    ref: {ref}")
+          print(
+              "\nEin include: ohne festen Commit zieht immer den"
+              " Standardzweig der\nQuelle -- und der kann sich zwischen"
+              " zwei Pipelines aendern, ohne dass\nin diesem Repo"
+              " irgendetwas committet wurde.\n\n"
+              "Festnageln:\n"
+              "  python ci-vorlagen-verteilen.py --schreiben\n"
+          )
+          sys.exit(1)
+      print("Alle Einbindungen haengen an einem festen Commit.")
+      PY
+  rules:
+    - if: $CI_PROJECT_NAME != "ha-spatial-hub"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
 # ── Seite ─────────────────────────────────────────────────────────────
 # Die Dokumentation ist der groesste Teil dieses Projekts und war bisher
 # nur lesbar, wenn man sich durch GitLab klickt. Pages laeuft, also
