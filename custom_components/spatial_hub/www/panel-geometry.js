@@ -56,13 +56,32 @@ const STACK = {
   // weiss niemand -- sondern so viele, dass das Rechteck als Treppe zu
   // lesen ist und nicht als schraffierte Flaeche.
   treads: 9,
-  // Storeys sit slightly behind each other instead of exactly above.
-  // Dead-aligned, the upper floor's outline lands on the lower one's and
-  // the eye has nothing to separate them by except the gap; offset, each
-  // storey shows its own corner and the stack reads as an exploded view
-  // of one building.
-  stagger: 34,
 };
+
+// Hier stand einmal `stagger: 34` -- jede Etage ein Stueck weiter rechts
+// als die darueber. Die Begruendung war, dass deckungsgleiche Etagen
+// ineinander verschwimmen und das Auge nichts hat, woran es sie trennt.
+//
+// Das stimmte, als die Etagen flache Umrisse dicht beieinander waren.
+// Seither haben sie `rise`, `slab` und Waende mit Dicke, und zwischen
+// ihnen liegen `gap` = 340 Einheiten Luft: Sie sind unverwechselbar
+// getrennte Koerper. Die Aufgabe des Versatzes war erledigt, er selbst
+// aber nicht.
+//
+// Angesehen war er das Gegenteil von dem, was diese Ansicht leisten
+// soll. 34 von 620 Haus­breite sind 5,5 % -- zu wenig fuer eine
+// erkennbare Absicht und zu viel fuer eine Flucht: Man liest keine
+// auseinandergezogene Zeichnung *eines* Gebaeudes, sondern drei
+// Grundrisse, die nicht ganz uebereinanderliegen. Ohne Versatz teilen
+// sich alle Etagen eine Senkrechte, und genau das sagt "ein Haus".
+// Zur Gegenprobe mit 80 gezeichnet: Dann ist der Versatz zwar Absicht,
+// aber es sind drei Zeichnungen auf einer Diagonale.
+//
+// Er kostete ausserdem Bildbreite, und zwar wachsend mit dem Haus: Bei
+// drei Etagen belegte das Haus 71 % der Bildbreite statt 77 %, bei acht
+// nur noch 59 %. Ein Stapel wird also umso kleiner gezeichnet, je mehr
+// Stockwerke er hat -- in einer Ansicht, deren einziger Zweck der
+// Stapel ist.
 
 /** The middle of a projected outline. Where a room's name belongs: at the
  *  corner it collided with the neighbour's name two rooms in a row. */
@@ -737,8 +756,7 @@ const projectOnto = ({ frame, gutter, floors, index }, x, y) => {
   const ny = (y - minY(frame)) / spanY(frame);
   const shrink = STACK.back + (1 - STACK.back) * ny;
   return {
-    x: gutter + STACK.stagger * index +
-      STACK.width / 2 + (nx - 0.5) * STACK.width * shrink,
+    x: gutter + STACK.width / 2 + (nx - 0.5) * STACK.width * shrink,
     y: STACK.top + index * STACK.gap + ny * STACK.depth,
   };
 };
@@ -761,10 +779,15 @@ const stackHeight = (floors, extra = 0) =>
   Math.max(0, (floors || []).length - 1) * STACK.gap +
   STACK.depth + STACK.slab + STACK.pad + Math.max(0, extra);
 
-/** How wide the drawing has to be. Every storey is offset a little
- *  further right than the one above it, so the bottom one decides. */
-const stackWidth = (gutter, count) =>
-  gutter + STACK.pad + STACK.width + Math.max(0, count - 1) * STACK.stagger;
+/** How wide the drawing has to be.
+ *
+ *  Unabhaengig von der Zahl der Etagen: Sie liegen alle auf derselben
+ *  Senkrechten, also ist die breiteste Stelle die Vorderkante -- einmal.
+ *  `count` bleibt in der Signatur, damit ein Renderer, der eine eigene
+ *  Anordnung baut, die Zahl weiterhin bekommt.
+ */
+const stackWidth = (gutter, count = 0) =>
+  gutter + STACK.pad + STACK.width;
 
 // ── Einrasten ─────────────────────────────────────────────
 

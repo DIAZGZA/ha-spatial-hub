@@ -989,17 +989,34 @@ test("storeys are drawn top down, the way a section is read", () => {
   assert.deepEqual(view._stackFloors.map((f) => f.id), ["og", "eg"]);
 });
 
-test("the same point on a higher storey is drawn higher up, and a step over", () => {
+test("the storeys share one vertical axis, because they are one house", () => {
   const view = panel(model(), { floor: null });
   const upper = view._project(0, 0.5, 0.5);
   const lower = view._project(1, 0.5, 0.5);
 
   assert.ok(upper.y < lower.y, "the storeys would sit on top of each other");
-  // Not the same x. Dead-aligned, the upper outline lands exactly on the
-  // lower one and only the gap tells them apart; offset, every storey
-  // shows a corner of its own and the stack reads as one building taken
-  // apart rather than four drawings in a pile.
-  assert.ok(lower.x > upper.x, "the storeys stand exactly above each other");
+  // Hier stand einmal das Gegenteil: jede Etage ein Stueck weiter rechts,
+  // damit deckungsgleiche Umrisse nicht ineinander verschwimmen. Das war
+  // richtig, solange die Etagen flache Umrisse dicht beieinander waren --
+  // inzwischen haben sie Hoehe, Waende mit Dicke und 340 Einheiten Luft
+  // dazwischen. Angesehen las der Versatz nicht als auseinandergezogenes
+  // Gebaeude, sondern als drei Grundrisse, die nicht ganz uebereinander
+  // liegen.
+  assert.equal(lower.x, upper.x, "die Etagen stehen versetzt statt gestapelt");
+});
+
+test("the drawing does not get wider the more storeys the house has", () => {
+  // Der Versatz addierte sich: Bei acht Etagen belegte das Haus noch
+  // 59 % der Bildbreite statt 77 %. Ein Stapel wurde also umso kleiner
+  // gezeichnet, je mehr Stockwerke er hatte -- in einer Ansicht, deren
+  // einziger Zweck der Stapel ist.
+  const storeys = (count) =>
+    Array.from({ length: count }, (unused, index) => ({
+      id: `f${index}`, name: `Etage ${index}`, level: index, icon: "",
+    }));
+  const drei = panel(model({ floors: storeys(3) }), { floor: null });
+  const acht = panel(model({ floors: storeys(8) }), { floor: null });
+  assert.equal(acht._stackWidth, drei._stackWidth);
 });
 
 test("both flanks of a storey lean inwards, not both to the right", () => {

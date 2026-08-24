@@ -184,7 +184,7 @@ wird von B gefüllt.
 
 Und erst danach die Feature-Phasen 16–19.
 
-## E — Die Etage als Zeichnung, nicht als Oberfläche
+## ✅ E — Die Etage als Zeichnung, nicht als Oberfläche
 
 Der Anlass war eine hochgeladene Referenz: ein Grundriss auf schwarzem
 Grund, weiße Haarlinien, Wände mit echter Dicke, Türen als Lücken, die
@@ -316,9 +316,46 @@ nicht.
       Etage — wer in einer wohnt, hat bisher ein Drittel des Bildes an
       eine Spalte verloren, in der ein einziges Wort steht.
 
-- [ ] **Dann erst das Sandwich.** Und dort noch einmal von vorn: die
-      Flucht gilt jetzt pro Etage, `stagger` schiebt sie gegeneinander —
-      ob das zusammen noch als *ein* Gebäude liest, ist ungeprüft.
+- [x] **Dann erst das Sandwich.** Und dort noch einmal von vorn: die
+      Flucht gilt jetzt pro Etage, `stagger` schob sie gegeneinander —
+      ob das zusammen noch als *ein* Gebäude liest, war ungeprüft.
+
+      Nachgesehen: **nein.** `stagger` ist raus.
+
+      Er war einmal richtig. Als die Etagen flache Umrisse dicht
+      beieinander waren, hatte das Auge ohne ihn nichts, woran es sie
+      trennt. Seither haben sie `rise`, `slab`, Wände mit Dicke und 340
+      Einheiten Luft dazwischen — die Aufgabe war erledigt, der Versatz
+      nicht.
+
+      34 von 620 Hausbreite sind **5,5 %**: zu wenig für eine erkennbare
+      Absicht, zu viel für eine Flucht. Man las keine auseinandergezogene
+      Zeichnung *eines* Gebäudes, sondern drei Grundrisse, die nicht ganz
+      übereinanderliegen. Zur Gegenprobe mit 80 gezeichnet — dann ist der
+      Versatz zwar Absicht, aber es sind drei Zeichnungen auf einer
+      Diagonale. Ohne Versatz teilen sich alle Etagen eine Senkrechte,
+      und genau das sagt „ein Haus".
+
+      Dazu ein Preis, der mit dem Haus wuchs: Der Versatz addierte sich in
+      die Bildbreite. Bei drei Etagen belegte das Haus **71 %** der Breite
+      statt 77 %, bei acht nur noch **59 %**. Ein Stapel wurde also umso
+      kleiner gezeichnet, je mehr Stockwerke er hat — in der Ansicht,
+      deren einziger Zweck der Stapel ist. Jetzt sind es 77 %, unabhängig
+      von der Etagenzahl.
+
+      Auch das war **nur durch Hinsehen** zu finden. Der Test dazu hielt
+      den Versatz sogar fest (`lower.x > upper.x`) — er prüfte, dass das
+      Gewollte geschieht, und nicht, ob es das Richtige ist.
+
+**Was diese Phase gelehrt hat.** Von sechs Punkten waren drei mit Tests
+gar nicht zu finden: dass der Name in einem leeren Raum an der Wand
+klebt, dass sechs Schriftgrößen in einem Riss wie ein Fehler aussehen,
+und dass der Versatz das Gebäude auseinandernimmt statt es zu zeigen.
+Bei allen dreien war die Suite grün, und beim Versatz hielt der Test das
+Falsche sogar ausdrücklich fest — er prüfte, dass das Gewollte
+geschieht, nicht ob es das Richtige ist. Dieselbe Lehre wie bei den
+Screenshots in [`tools/README.md`](tools/README.md), nur diesmal
+dreimal hintereinander.
 
 Danach kommt die Frage, die bewusst offen liegt: **wo der Zustand
 hingehört.** Die Referenz kennt kein „Licht an" — sie ist eine
