@@ -573,12 +573,17 @@ export const ANSICHT = {
    */
   _stackRoomLabels(floors, scale) {
     const labels = [];
+    // Einmal fuer alle Etagen: dieselbe Auskunft, die `_roomPolygon`
+    // beim Zeichnen benutzt. Zwei Rechnungen waeren zwei Stellen, an
+    // denen der Name woanders steht, als das Entzerren ihn vermutet.
+    const crowded = this._crowdedAreas;
     floors.forEach((floor, at) => {
       for (const area of this._model.areas || []) {
         if (area.floor_id !== floor.id || !area.position) continue;
         if (!this._inSandwich(area)) continue;
         const point = labelPointOf(
           cornersOf((x, y) => this._project(at, x, y), area),
+          crowded.has(area.id),
         );
         labels.push({
           x: point.x, y: point.y, text: area.name,

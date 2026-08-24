@@ -1126,10 +1126,39 @@ class SpatialHubPanel extends HTMLElement {
         project: (x, y) => this._project(plane, x, y),
         floor: this._stackFloors[plane],
         counterScale: this._counterScale,
+        crowded: this._crowdedAreas.has(area.id),
       },
       area,
       keep,
     );
+  }
+
+  /** Die Raeume, in deren Mitte wirklich etwas liegt.
+   *
+   *  Nur davor weicht der Raumname nach hinten aus; sonst steht er, wo
+   *  er hingehoert. Gezaehlt werden `_visibleNodes` und nicht alle:
+   *  Wer einen Provider ausblendet, bekommt eine leerere Zeichnung, und
+   *  die Namen sollen ihr folgen.
+   *
+   *  Die Bahn ist ein Viertel der Raumtiefe nach jeder Seite. Schmaler
+   *  gefasst rutscht der Name auf die Beschriftung, die unter dem
+   *  Geraet haengt; breiter gefasst gilt jeder Raum als voll, und dann
+   *  ist die Unterscheidung wieder keine.
+   */
+  get _crowdedAreas() {
+    const areas = new Map(
+      ((this._model || {}).areas || []).map((area) => [area.id, area]),
+    );
+    const crowded = new Set();
+    for (const node of this._visibleNodes) {
+      const area = areas.get(node.area_id);
+      if (!area || !area.position || !node.position) continue;
+      const depth = (area.size && area.size.height) || 0.3;
+      if (Math.abs(node.position.y - area.position.y) < depth * 0.25) {
+        crowded.add(area.id);
+      }
+    }
+    return crowded;
   }
 
 

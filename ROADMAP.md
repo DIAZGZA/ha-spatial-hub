@@ -257,6 +257,32 @@ nicht.
       Lösung muss beides können, nicht das eine gegen das andere
       tauschen.
 
+      **Das Kleben ist weg.** Das Ausweichen war eine Pauschale:
+      `labelPointOf` schob *jeden* Namen 55 % zur Hinterkante, gemessen
+      saß jeder bei Tiefe 0,21 seines Raumes. Jetzt entscheidet der Raum
+      — `crowded` sagt, ob in der Mittelbahn wirklich etwas liegt, und
+      nur dann weicht der Name aus. Am Demohaus ist das Gäste-WC der
+      einzige leere Raum, und sein Name steht jetzt bei 0,48 statt 0,21.
+
+      Gezählt werden dabei die **sichtbaren** Geräte. Wer die Ebene eines
+      Providers ausblendet, bekommt eine leerere Zeichnung; ein Name, der
+      darin vor einem unsichtbaren Gerät ausweicht, weicht vor nichts
+      aus. Das war vorher nicht falsch entschieden, es war gar nicht
+      entschieden.
+
+      **Das Ineinanderlaufen steht noch offen**, und es ist echt — mit
+      echten Textmaßen nachgemessen, nicht geschätzt: Sechs Räume
+      nebeneinander, „Hauswirtschaftsraum" 283 px breit in einem Raum von
+      198 px, „Abstellkammer" 201 px in 175 px, drei überlagernde Paare.
+      Ein Raumname ist in `declutter` `fixed` — er weicht nicht aus und
+      wird nicht weggeblendet, und das ist richtig so: Ein Raum ohne
+      Namen ist schlimmer als ein Gerät ohne Namen.
+
+      Damit ist die offene Frage eine gestalterische und keine
+      technische: **kleiner setzen, umbrechen oder doch wegblenden.**
+      Eine Bauzeichnung setzt kleiner; das Wegblenden gäbe es hier schon
+      fertig, sagt aber das Gegenteil von dem, wofür der Riss da ist.
+
 - [x] **Der leere linke Rand.** Der Etagenname stand groß und gesperrt in
       einer eigenen Spalte, die bei einer einzelnen Etage ein Drittel der
       Fläche fraß. Jetzt ein kleines Wort oben links, sobald nur ein

@@ -4485,6 +4485,74 @@ test("the room's name gets out of the way of what is in the room", () => {
   assert.ok(nameY >= back, "and it has not climbed out through the back wall");
 });
 
+/** Wie tief der Raumname in seinem Raum sitzt: 0 = Hinterkante, 1 = vorn. */
+const nameDepth = (view, floorId) => {
+  const svg = view._stackHtml();
+  const nameY = Number(
+    /translate\([\d.-]+,([\d.-]+)\)[^>]*>\s*<text class="room-label"/
+      .exec(svg)[1],
+  );
+  const plane = view._stackFloors.findIndex((floor) => floor.id === floorId);
+  const back = view._project(plane, 0.5, 0.2).y;
+  const front = view._project(plane, 0.5, 0.8).y;
+  return (nameY - back) / (front - back);
+};
+
+const oneRoom = (extra = {}) =>
+  model({
+    areas: [{ id: "r", name: "Wohnzimmer", floor_id: "eg",
+              position: at(0.5, 0.5), size: { width: 0.6, height: 0.6 } }],
+    ...extra,
+  });
+
+test("a room with nothing in it keeps its name in the middle", () => {
+  // Das Ausweichen nach hinten war die Antwort auf ein Geraet in der
+  // Raummitte. Wo keines steht, war es ein Tausch und keine Loesung: Der
+  // Name klebte an der Hinterwand, obwohl der ganze Raum frei ist.
+  const leer = panel(oneRoom(), { floor: null });
+  const voll = panel(
+    oneRoom({ nodes: [node("a:lamp", { area_id: "r", position: at(0.5, 0.5) })] }),
+    { floor: null },
+  );
+  assert.ok(nameDepth(leer, "eg") > 0.4,
+            "der Name klebt an der Hinterwand, obwohl nichts im Raum steht");
+  assert.ok(nameDepth(voll, "eg") < 0.3,
+            "der Name sitzt auf dem Geraet, das in der Mitte steht");
+});
+
+test("a name does not dodge a device that is switched off", () => {
+  // Wer die Ebene eines Providers ausblendet, sieht eine leerere
+  // Zeichnung. Ein Name, der darin vor einem unsichtbaren Geraet
+  // ausweicht, weicht vor nichts aus.
+  const daten = oneRoom({
+    nodes: [node("a:lamp", { area_id: "r", position: at(0.5, 0.5) })],
+  });
+  for (const layer of daten.layers) {
+    if ((layer.provider_id || "") === "a") layer.visible = false;
+  }
+  const view = panel(daten, { floor: null });
+  assert.equal(view._visibleNodes.length, 0, "die Vorbedingung stimmt nicht");
+  assert.ok(nameDepth(view, "eg") > 0.4,
+            "der Name weicht einem Geraet aus, das gar nicht gezeichnet wird");
+});
+
+test("the drawn name and the one decluttering knows about are the same", () => {
+  // Zwei Rechnungen fuer denselben Punkt waeren zwei Stellen, an denen
+  // er auseinanderlaeuft -- und ein Entzerren, das gegen den falschen
+  // Punkt prueft, ist schlimmer als keines.
+  const view = panel(oneRoom(), { floor: null });
+  const svg = view._stackHtml();
+  const drawn = Number(
+    /translate\([\d.-]+,([\d.-]+)\)[^>]*>\s*<text class="room-label"/
+      .exec(svg)[1],
+  );
+  const known = view._stackRoomLabels(view._stackFloors, view._counterScale)
+    .find((label) => label.text === "Wohnzimmer");
+  assert.ok(known, "das Entzerren kennt den Raumnamen gar nicht");
+  assert.ok(Math.abs(known.y - drawn) < 0.5,
+            `gezeichnet bei ${drawn}, bekannt als ${known.y}`);
+});
+
 test("a flat gets its drawing, not a column with one word in it", () => {
   // Die Spalte links ist dazu da, Stockwerke untereinander lesbar zu
   // machen. Bei einem gibt es nichts zu sortieren -- und eine Wohnung ist
