@@ -226,13 +226,29 @@ nicht.
       die Räume die Außenwand nicht erreichen. Auch eine dunklere Füllung
       der Wand ändert daran nichts; beides ausprobiert und angesehen.
 
-- [ ] **Die Räume füllen das Haus nicht.** Die Automatik legt sie auf ein
-      Raster mit Rand: vorn bleiben 2,5 % der Haustiefe über die ganze
+- [x] **Die Räume füllen das Haus nicht.** Die Automatik legte sie auf ein
+      Raster mit Rand: vorn blieben 2,5 % der Haustiefe über die ganze
       Breite leer, dazu Lücken zwischen den Spalten. In einem echten
       Grundriss ist jeder Quadratmeter jemandes Zimmer, und genau dieser
-      Streifen ist es, der zusammen mit der Außenwand als Sockel liest.
-      Das ist **keine Zeichenfrage** — es ist `async_arrange_areas`, also
-      die Anordnung, und damit ein Eingriff auf der Hub-Seite.
+      Streifen ist es, der zusammen mit der Außenwand als Sockel las.
+      Das war **keine Zeichenfrage** — es war `_grid_cell` unter
+      `async_arrange_areas`, also die Anordnung, und damit ein Eingriff
+      auf der Hub-Seite.
+
+      Der Rand ist weg: jede Zelle gab rundum ein Zwanzigstel ab. Und die
+      letzte Reihe ist selten voll — fünf Räume ergeben drei Spalten und
+      zwei Reihen, die sechste Zelle blieb leer. Ein Loch im Grundriss.
+      Sie wird nicht gefüllt, sie fällt weg: die Räume der letzten Reihe
+      teilen die Breite unter sich auf. Am Demohaus bedeckten die Räume
+      vorher **67,5 %** ihrer Etage, jetzt 100 %, ohne Überlappung.
+
+      **Was dabei nebenbei heil wurde: die Maßkette.** Jede Fuge war ein
+      eigener Abschnitt, zu schmal für seine Zahl, also unbeschriftet —
+      von zwanzig Abschnitten trugen zehn ein Maß, und die Teilmaße
+      addierten sich nicht zum Gesamtmaß (5,40 + 5,40 unter einem Haus
+      von 12,00 m). Jetzt sind es elf Abschnitte, alle elf beschriftet,
+      und 6,00 + 6,00 ergibt 12,00. Die Kette hatte nie einen Fehler; sie
+      hat die ganze Zeit korrekt gemeldet, dass dort Fugen sind.
 
 - [ ] **Die Raumnamen.** Sie kleben an der Hinterwand und laufen
       ineinander („DIELE TREPPE ESSZIMMER"). Nach hinten geschoben wurden

@@ -151,6 +151,14 @@ In denselben Etagen-Koordinaten wie `position`, und `position` ist die
 `x - width/2` bis `x + width/2`. Ein Renderer, der die Ecke annimmt,
 zeichnet jeden Raum um eine halbe Raumbreite verschoben.
 
+Die **automatische** Anordnung teilt die Etage restlos unter ihren Räumen
+auf: kein Rand vorn, keine Fuge zwischen den Spalten, und die letzte Reihe
+lässt keine Zelle leer stehen — ihre Räume teilen die Breite unter sich
+auf. In einem Grundriss ist jeder Quadratmeter jemandes Zimmer; getrennt
+werden Räume durch ihre Wand, nicht durch Luft dazwischen. Eine
+Nutzeranordnung DARF Lücken lassen — sie ist eine Aussage über die
+Wohnung, keine über das Raster.
+
 Alles, was ein Bereich sonst an Geometrie trägt — `shape`, `doors` — ist
 **kastenlokal** und rechnet gegen genau dieses Rechteck. Das ist der Grund
 für die Aufteilung: Der Kasten wird verschoben, an den Wänden vergrößert und
@@ -350,11 +358,15 @@ beschrifteten Rechteck unterscheidet.
   Wände, die dieselbe sind, sind **eine** Teilung; sonst steht zwischen
   zwei Hilfslinien im Abstand eines Tausendstels ein Maß von null.
 - Ein Maß, das **breiter ist als sein Abschnitt**, SOLL entfallen — die
-  Begrenzungsstriche bleiben. Das ist der Normalfall und kein Sonderfall:
-  Räume, die noch nicht Wand an Wand liegen, haben Fugen von wenigen
-  Zentimetern, und die sind echt. Sie werden nicht verschwiegen, nur nicht
-  beschriftet. Eine zweite Reihe mit dem **Gesamtmaß** hält die Summe
-  trotzdem lesbar.
+  Begrenzungsstriche bleiben. Räume, die nicht Wand an Wand liegen, haben
+  Fugen von wenigen Zentimetern, und die sind echt: Sie werden nicht
+  verschwiegen, nur nicht beschriftet. Eine zweite Reihe mit dem
+  **Gesamtmaß** hält die Summe trotzdem lesbar.
+
+  Bei der **automatischen** Anordnung tritt das nicht mehr auf — sie legt
+  die Räume Wand an Wand, und die Teilmaße addieren sich zum Gesamtmaß.
+  Solange sie es nicht tat, bestand die halbe Kette aus stummen Strichen,
+  und das war eine richtige Auskunft über eine falsche Anordnung.
 - Der Maßstab ist der **dieser Etage**. Ein Keller, den jemand schmaler
   eingetragen hat, ist schmaler; eine Kette, die das verschweigt, ist eine
   falsche Angabe und nicht nur eine ungenaue.
