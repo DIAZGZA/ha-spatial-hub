@@ -278,10 +278,23 @@ nicht.
       Ein Raumname ist in `declutter` `fixed` — er weicht nicht aus und
       wird nicht weggeblendet, und das bleibt richtig: Ein Raum ohne
       Namen ist schlimmer als ein Gerät ohne Namen. Also wird er
-      **kleiner gesetzt**, so wie in einer Bauzeichnung, bis er in seinen
-      Raum passt. Unter 10 px hört das auf — eine Schrift, die weiter
-      schrumpft, ist keine Beschriftung mehr, sondern ein grauer Strich,
-      der so tut als wäre er eine.
+      **kleiner gesetzt**, so wie in einer Bauzeichnung. Unter 10 px hört
+      das auf — eine Schrift, die weiter schrumpft, ist keine
+      Beschriftung mehr, sondern ein grauer Strich, der so tut als wäre
+      er eine.
+
+      **Eine Größe je Etage, nicht je Raum.** Zuerst rechnete jeder Raum
+      für sich, und das war messbar richtig und angesehen falsch: „Diele"
+      in 16 px direkt neben „Hauswirtschaftsraum" in 10 px liest sich als
+      Rangfolge zwischen Räumen, die gleichrangig sind — sechs
+      Schriftgrößen in einem Riss sehen aus, als sei etwas
+      schiefgegangen. Der Maßstab wird nach dem längsten Namen gewählt,
+      so wie am Zeichenbrett auch. Das kostet Größe dort, wo Platz
+      gewesen wäre; eine Etage ohne langen Namen bleibt unberührt.
+
+      Gefunden wurde das **nur durch Hinsehen**. Beide Fassungen sind
+      nach der Messung gleich gut: null Überlagerungen, kein Name außer­
+      halb seines Raumes.
 
       Gemessen wird gegen die **Kontur auf der Höhe des Namens**, nicht
       gegen das umschließende Rechteck: Ein Raum mit abgeschrägter Ecke
@@ -289,11 +302,9 @@ nicht.
       geprüft wurde, stünde dort trotzdem im Freien.
 
       Nachher am selben Fall: null Überlagerungen, kein Name mehr außer­
-      halb seines Raumes. „Hauswirtschaftsraum" steht bei 10 px,
-      „Abstellkammer" bei 11,8, „Gästezimmer" bei 14,0, die kurzen
-      unverändert bei 16. Am Demohaus ändert sich **nichts** — alle
-      sechzehn Namen bleiben bei 16 px. Der Umbau greift genau dort ein,
-      wo er gebraucht wird.
+      halb seines Raumes, und alle sechs in derselben Größe. Am Demohaus
+      ändert sich **nichts** — alle sechzehn Namen bleiben bei 16 px. Der
+      Umbau greift genau dort ein, wo er gebraucht wird.
 
 - [x] **Der leere linke Rand.** Der Etagenname stand groß und gesperrt in
       einer eigenen Spalte, die bei einer einzelnen Etage ein Drittel der

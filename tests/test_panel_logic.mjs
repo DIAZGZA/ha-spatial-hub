@@ -4586,18 +4586,33 @@ const rowOf = (namen) =>
     nodes: [],
   });
 
+const NARROW = ["Diele", "Hauswirtschaftsraum", "Esszimmer",
+                "Abstellkammer", "Bad", "Gästezimmer"];
+
 test("a name too wide for its room is set smaller, not left to run over", () => {
   // Nachgemessen im gezeichneten SVG, nicht geschaetzt: Sechs Raeume
   // nebeneinander, und "Hauswirtschaftsraum" stand ueber zwei Nachbarn.
-  const view = panel(
-    rowOf(["Diele", "Hauswirtschaftsraum", "Esszimmer", "Abstellkammer",
-           "Bad", "Gästezimmer"]),
-    { floor: null },
-  );
+  const view = panel(rowOf(NARROW), { floor: null });
   assert.ok(drawnSize(view, "Hauswirtschaftsraum") < ROOM_LABEL.size,
             "der lange Name wurde nicht verkleinert");
-  assert.equal(drawnSize(view, "Bad"), ROOM_LABEL.size,
-               "ein Name, der passt, wird trotzdem kleiner gesetzt");
+});
+
+test("one type size per storey, the way a drawing is lettered", () => {
+  // Je Raum gerechnet stand "Diele" in 16 px neben "Hauswirtschaftsraum"
+  // in 10 -- angesehen liest sich das als Rangfolge zwischen Raeumen,
+  // die gleichrangig sind.
+  const view = panel(rowOf(NARROW), { floor: null });
+  const sizes = new Set(NARROW.map((name) => drawnSize(view, name)));
+  assert.equal(sizes.size, 1,
+               `die Etage traegt ${sizes.size} Schriftgroessen: `
+               + `${[...sizes].join(", ")}`);
+});
+
+test("a storey with room to spare keeps the full size", () => {
+  // Sonst kostete die Regel ueberall Groesse und nicht nur dort, wo
+  // sie gebraucht wird -- am Demohaus aendert sich nichts.
+  const view = panel(rowOf(["Bad", "Flur", "Küche"]), { floor: null });
+  assert.equal(drawnSize(view, "Bad"), ROOM_LABEL.size);
 });
 
 test("a shrunk name never goes below the size at which it is still writing", () => {
@@ -4611,21 +4626,24 @@ test("a shrunk name never goes below the size at which it is still writing", () 
                ROOM_LABEL.min);
 });
 
-test("decluttering is told the size the name is actually drawn at", () => {
+test("decluttering is told the size every name is actually drawn at", () => {
   // Ein Kasten, der groesser ist als seine Schrift, laesst Geraetenamen
   // ausweichen, die gepasst haetten -- und ein zu kleiner laesst sie
   // stehen, wo sie sich decken.
-  const view = panel(
-    rowOf(["Diele", "Hauswirtschaftsraum", "Esszimmer", "Abstellkammer",
-           "Bad", "Gästezimmer"]),
-    { floor: null },
-  );
-  const known = view._stackRoomLabels(view._stackFloors, view._counterScale)
-    .find((label) => label.text === "Hauswirtschaftsraum");
-  assert.ok(known, "das Entzerren kennt den Namen gar nicht");
-  assert.ok(Math.abs(known.size - drawnSize(view, "Hauswirtschaftsraum")) < 0.01,
-            `gezeichnet mit ${drawnSize(view, "Hauswirtschaftsraum")}, `
-            + `bekannt als ${known.size}`);
+  //
+  // Ueber *alle* Raeume und nicht nur einen: Als das Zeichnen auf eine
+  // Groesse je Etage umgestellt wurde und das Entzerren noch je Raum
+  // rechnete, fielen die beiden Zahlen fuer den laengsten Namen zufaellig
+  // zusammen -- eine Wache, die nur ihn ansah, blieb gruen.
+  const view = panel(rowOf(NARROW), { floor: null });
+  const known = view._stackRoomLabels(view._stackFloors, view._counterScale);
+  for (const name of NARROW) {
+    const label = known.find((entry) => entry.text === name);
+    assert.ok(label, `das Entzerren kennt ${name} gar nicht`);
+    assert.ok(Math.abs(label.size - drawnSize(view, name)) < 0.01,
+              `${name}: gezeichnet mit ${drawnSize(view, name)}, `
+              + `bekannt als ${label.size}`);
+  }
 });
 
 test("a flat gets its drawing, not a column with one word in it", () => {

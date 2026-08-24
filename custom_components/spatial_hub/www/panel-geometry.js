@@ -976,13 +976,21 @@ const spanAt = (corners, y) => {
   return hi > lo ? hi - lo : 0;
 };
 
-/** Wie gross der Name eines Raumes gesetzt wird.
+/** Welche Groesse ein Raumname **braucht**, damit er hineinpasst.
  *
- *  So gross wie ueberall, solange er passt -- und kleiner, wenn nicht.
- *  Das ist, was eine Bauzeichnung tut: In einem schmalen Raum steht der
- *  Name kleiner, und niemand liest das als Rangfolge. Die Alternative
- *  waere, ihn wegzublenden, und ein Raum ohne Namen ist im Riss
- *  schlimmer als ein kleiner Name -- der Riss ist ja dafuer da.
+ *  Nicht die, in der er gesetzt wird: Das entscheidet die Etage. Diese
+ *  Funktion beantwortet nur die Frage fuer einen Raum, und der Aufrufer
+ *  nimmt die kleinste Antwort seiner Etage fuer alle.
+ *
+ *  Denn eine Bauzeichnung setzt Raumnamen in **einer** Groesse. Je Raum
+ *  gerechnet stand "Diele" in 16 px neben "Hauswirtschaftsraum" in 10 --
+ *  angesehen liest sich das als Rangfolge zwischen den Raeumen, und die
+ *  gibt es nicht. Der Massstab wird nach dem laengsten Namen gewaehlt,
+ *  so wie am Zeichenbrett auch.
+ *
+ *  Die Alternative waere, den zu langen Namen wegzublenden, und ein Raum
+ *  ohne Namen ist im Riss schlimmer als ein kleiner Name -- der Riss ist
+ *  ja dafuer da.
  *
  *  Unter `ROOM_LABEL.min` wird nicht verkleinert. Was dort nicht mehr
  *  hineinpasst, steht ueber die Wand hinaus, und das ist die ehrlichere

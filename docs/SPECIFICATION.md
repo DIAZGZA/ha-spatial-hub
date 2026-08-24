@@ -395,10 +395,15 @@ zeichnet:
   verschieben hieße, ihn über die Wand des Nachbarn zu schieben — also in
   einen Raum, der anders heißt.
 - Ein Raumname, der **breiter ist als sein Raum**, wird deshalb nicht
-  verschoben und nicht weggeblendet, sondern **kleiner gesetzt**, bis er
-  hineinpasst. Das ist, was eine Bauzeichnung tut, und niemand liest es
-  als Rangfolge. Ein Raum ohne Namen wäre schlimmer als ein kleiner Name —
-  der Riss ist ja dafür da.
+  verschoben und nicht weggeblendet, sondern **kleiner gesetzt**. Ein Raum
+  ohne Namen wäre schlimmer als ein kleiner Name — der Riss ist ja dafür
+  da.
+- Die Größe gilt dann für die **ganze Etage**, nicht für den einzelnen
+  Raum: die kleinste, die einer ihrer Räume braucht. Eine Bauzeichnung
+  wird in einer Schriftgröße beschriftet, und der Maßstab folgt dem
+  längsten Namen. Je Raum gerechnet stehen zwei Nachbarn in verschiedenen
+  Größen, und das liest sich als Rangfolge zwischen Räumen, die
+  gleichrangig sind.
 
   Es gibt eine **Untergrenze**; darunter wird nicht weiter verkleinert.
   Eine Schrift, die weiter schrumpft, ist keine Beschriftung mehr. Was

@@ -106,7 +106,8 @@ const labelPointOf = (corners, crowded = true) => {
 };
 
 const roomPolygon = (
-  { project, floor, counterScale, crowded = true }, area, keep = () => true,
+  { project, floor, counterScale, crowded = true, labelSize = null },
+  area, keep = () => true,
 ) => {
   const width = (area.size && area.size.width) || 0.3;
   const height = (area.size && area.size.height) || 0.3;
@@ -203,7 +204,8 @@ const roomPolygon = (
   // Rechnung liefert `_stackRoomLabels` an das Entzerren -- eine
   // Beschriftung, deren Kasten groesser ist als ihre Schrift, laesst
   // Namen ausweichen, die gepasst haetten.
-  const size = roomLabelSize(corners, area.name, counterScale, label);
+  const size = labelSize
+    !== null ? labelSize : roomLabelSize(corners, area.name, counterScale, label);
   const shrunk = size < ROOM_LABEL.size
     ? ` style="font-size:${size.toFixed(2)}px"`
     : "";

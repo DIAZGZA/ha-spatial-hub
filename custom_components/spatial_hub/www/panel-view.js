@@ -580,6 +580,9 @@ export const ANSICHT = {
     // denen der Name woanders steht, als das Entzerren ihn vermutet.
     const crowded = this._crowdedAreas;
     floors.forEach((floor, at) => {
+      // Eine Groesse fuer die ganze Etage -- dieselbe, die `_roomPolygon`
+      // beim Zeichnen setzt.
+      const size = this._roomLabelSizeOn(at);
       for (const area of this._model.areas || []) {
         if (area.floor_id !== floor.id || !area.position) continue;
         if (!this._inSandwich(area)) continue;
@@ -587,8 +590,7 @@ export const ANSICHT = {
         const point = labelPointOf(corners, crowded.has(area.id));
         labels.push({
           x: point.x, y: point.y, text: area.name,
-          size: roomLabelSize(corners, area.name, scale, point),
-          scale, fixed: true,
+          size, scale, fixed: true,
         });
       }
     });
