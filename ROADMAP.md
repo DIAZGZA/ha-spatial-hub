@@ -250,7 +250,7 @@ nicht.
       und 6,00 + 6,00 ergibt 12,00. Die Kette hatte nie einen Fehler; sie
       hat die ganze Zeit korrekt gemeldet, dass dort Fugen sind.
 
-- [ ] **Die Raumnamen.** Sie kleben an der Hinterwand und laufen
+- [x] **Die Raumnamen.** Sie kleben an der Hinterwand und laufen
       ineinander („DIELE TREPPE ESSZIMMER"). Nach hinten geschoben wurden
       sie, damit sie nicht auf dem ersten automatisch platzierten Gerät
       liegen — in einer leeren Zeichnung ist das schlicht falsch. Die
@@ -270,18 +270,30 @@ nicht.
       aus. Das war vorher nicht falsch entschieden, es war gar nicht
       entschieden.
 
-      **Das Ineinanderlaufen steht noch offen**, und es ist echt — mit
-      echten Textmaßen nachgemessen, nicht geschätzt: Sechs Räume
-      nebeneinander, „Hauswirtschaftsraum" 283 px breit in einem Raum von
-      198 px, „Abstellkammer" 201 px in 175 px, drei überlagernde Paare.
-      Ein Raumname ist in `declutter` `fixed` — er weicht nicht aus und
-      wird nicht weggeblendet, und das ist richtig so: Ein Raum ohne
-      Namen ist schlimmer als ein Gerät ohne Namen.
+      **Das Ineinanderlaufen ist auch weg.** Es war echt — mit echten
+      Textmaßen nachgemessen, nicht geschätzt: Sechs Räume nebeneinander,
+      „Hauswirtschaftsraum" 283 px breit in einem Raum von 198 px,
+      „Abstellkammer" 201 px in 175 px, drei überlagernde Paare.
 
-      Damit ist die offene Frage eine gestalterische und keine
-      technische: **kleiner setzen, umbrechen oder doch wegblenden.**
-      Eine Bauzeichnung setzt kleiner; das Wegblenden gäbe es hier schon
-      fertig, sagt aber das Gegenteil von dem, wofür der Riss da ist.
+      Ein Raumname ist in `declutter` `fixed` — er weicht nicht aus und
+      wird nicht weggeblendet, und das bleibt richtig: Ein Raum ohne
+      Namen ist schlimmer als ein Gerät ohne Namen. Also wird er
+      **kleiner gesetzt**, so wie in einer Bauzeichnung, bis er in seinen
+      Raum passt. Unter 10 px hört das auf — eine Schrift, die weiter
+      schrumpft, ist keine Beschriftung mehr, sondern ein grauer Strich,
+      der so tut als wäre er eine.
+
+      Gemessen wird gegen die **Kontur auf der Höhe des Namens**, nicht
+      gegen das umschließende Rechteck: Ein Raum mit abgeschrägter Ecke
+      ist oben schmaler als unten, und ein Name, der gegen das Rechteck
+      geprüft wurde, stünde dort trotzdem im Freien.
+
+      Nachher am selben Fall: null Überlagerungen, kein Name mehr außer­
+      halb seines Raumes. „Hauswirtschaftsraum" steht bei 10 px,
+      „Abstellkammer" bei 11,8, „Gästezimmer" bei 14,0, die kurzen
+      unverändert bei 16. Am Demohaus ändert sich **nichts** — alle
+      sechzehn Namen bleiben bei 16 px. Der Umbau greift genau dort ein,
+      wo er gebraucht wird.
 
 - [x] **Der leere linke Rand.** Der Etagenname stand groß und gesperrt in
       einer eigenen Spalte, die bei einer einzelnen Etage ein Drittel der

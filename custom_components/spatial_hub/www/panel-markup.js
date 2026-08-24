@@ -17,6 +17,8 @@
 import {
   STACK,
   centreOf,
+  roomLabelSize,
+  ROOM_LABEL,
   shapeOf,
   soilHatch,
   wallsOf,
@@ -197,11 +199,20 @@ const roomPolygon = (
     shape = `<polygon class="soil" points="${points}"/>${hatch}`;
   }
 
+  // Wie gross der Name gesetzt wird, entscheidet der Raum. Dieselbe
+  // Rechnung liefert `_stackRoomLabels` an das Entzerren -- eine
+  // Beschriftung, deren Kasten groesser ist als ihre Schrift, laesst
+  // Namen ausweichen, die gepasst haetten.
+  const size = roomLabelSize(corners, area.name, counterScale, label);
+  const shrunk = size < ROOM_LABEL.size
+    ? ` style="font-size:${size.toFixed(2)}px"`
+    : "";
+
   return `${shape}
     <g data-at-x="${label.x}" data-at-y="${label.y}"
        transform="translate(${label.x},${label.y}) scale(${
          counterScale
-       })"><text class="room-label">${escapeHtml(area.name)}</text></g>`;
+       })"><text class="room-label"${shrunk}>${escapeHtml(area.name)}</text></g>`;
 };
 
 /** Die Ecken einer Raumkontur zum Anfassen: ziehen, entfernen, eine

@@ -921,6 +921,15 @@ const dimensionStops = (areas, gap = JOIN_GAP) => {
  *  Frage genau genug: Es geht darum, ob zwei Namen aufeinanderliegen,
  *  und nicht darum, sie auf ein Pixel zu setzen.
  */
+/** Der Raumname: Groesse, Untergrenze und die Luft zur Wand.
+ *
+ *  `size` steht auch in `panel-styles.js` -- das Entzerren braucht sie,
+ *  bevor irgendetwas im Dokument haengt. Der Test darunter haelt beide
+ *  zusammen. `pad` ist die Luft, die links und rechts zur Wand bleibt:
+ *  ein Name, der die Wand beruehrt, liest sich als angeklebt.
+ */
+const ROOM_LABEL = Object.freeze({ size: 16, min: 10, pad: 6 });
+
 const LABEL = Object.freeze({
   // Breite je Zeichen als Anteil der Schriftgroesse. 0.55 ist der grobe
   // Mittelwert einer Grotesk -- "iii" ist schmaler, "WWW" breiter, und
@@ -944,6 +953,51 @@ const LABEL = Object.freeze({
  *  ihn mittig annimmt, liegt eine halbe Namenslaenge daneben -- das
  *  Entzerren wuerde dann gegen einen Platz pruefen, an dem nichts steht.
  */
+/** Wie breit ein Raum auf einer bestimmten Hoehe ist.
+ *
+ *  Nicht die Breite des umschliessenden Rechtecks: Ein Raum mit
+ *  abgeschraegter Ecke ist oben schmaler als unten, und ein Name, der
+ *  gegen das Rechteck geprueft wurde, steht dann trotzdem im Freien.
+ *  Geschnitten wird die Kontur mit der Waagerechten durch den Namen.
+ */
+const spanAt = (corners, y) => {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let index = 0; index < corners.length; index += 1) {
+    const a = corners[index];
+    const b = corners[(index + 1) % corners.length];
+    if ((a.y <= y && b.y >= y) || (b.y <= y && a.y >= y)) {
+      const along = b.y === a.y ? 0 : (y - a.y) / (b.y - a.y);
+      const x = a.x + (b.x - a.x) * along;
+      lo = Math.min(lo, x);
+      hi = Math.max(hi, x);
+    }
+  }
+  return hi > lo ? hi - lo : 0;
+};
+
+/** Wie gross der Name eines Raumes gesetzt wird.
+ *
+ *  So gross wie ueberall, solange er passt -- und kleiner, wenn nicht.
+ *  Das ist, was eine Bauzeichnung tut: In einem schmalen Raum steht der
+ *  Name kleiner, und niemand liest das als Rangfolge. Die Alternative
+ *  waere, ihn wegzublenden, und ein Raum ohne Namen ist im Riss
+ *  schlimmer als ein kleiner Name -- der Riss ist ja dafuer da.
+ *
+ *  Unter `ROOM_LABEL.min` wird nicht verkleinert. Was dort nicht mehr
+ *  hineinpasst, steht ueber die Wand hinaus, und das ist die ehrlichere
+ *  Auskunft: Der Raum ist zu schmal fuer seinen Namen. Eine Schrift, die
+ *  weiter schrumpft, ist irgendwann keine Beschriftung mehr, sondern ein
+ *  grauer Strich, der so tut als waere er eine.
+ */
+const roomLabelSize = (corners, text, scale, at) => {
+  const span = spanAt(corners, at.y) - ROOM_LABEL.pad * 2;
+  const natural =
+    String(text || "").length * ROOM_LABEL.size * scale * LABEL.perChar;
+  if (natural <= 0 || span <= 0 || natural <= span) return ROOM_LABEL.size;
+  return Math.max(ROOM_LABEL.min, ROOM_LABEL.size * (span / natural));
+};
+
 const labelBox = (label, shift = 0) => {
   const size = (label.size || 16) * (label.scale || 1);
   const width = String(label.text || "").length * size * LABEL.perChar;
@@ -1104,6 +1158,9 @@ export {
   panRange,
   touchSpan,
   LABEL,
+  ROOM_LABEL,
+  spanAt,
+  roomLabelSize,
   labelBox,
   declutter,
   DIM,

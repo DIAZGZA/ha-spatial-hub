@@ -74,6 +74,15 @@ const { sparklineHtml, doorsHtml, cornerHandlesHtml } = await import(
   ).href
 );
 
+/** Die Masse des Raumnamens -- damit die Tests nicht ihre eigene 16
+ *  mitbringen und still auseinanderlaufen, wenn sie sich aendert. */
+const { ROOM_LABEL } = await import(
+  pathToFileURL(
+    join(here, "..", "custom_components", "spatial_hub", "www",
+         "panel-geometry.js"),
+  ).href
+);
+
 const at = (x, y) => ({ x, y, z: 0 });
 
 const node = (id, extra = {}) => ({
@@ -4551,6 +4560,72 @@ test("the drawn name and the one decluttering knows about are the same", () => {
   assert.ok(known, "das Entzerren kennt den Raumnamen gar nicht");
   assert.ok(Math.abs(known.y - drawn) < 0.5,
             `gezeichnet bei ${drawn}, bekannt als ${known.y}`);
+});
+
+/** Die Schriftgroesse, mit der ein Raumname gezeichnet wurde.
+ *
+ *  Ohne Escapen: Die Namen hier unten sind Raumnamen und keine Muster.
+ */
+const drawnSize = (view, name) => {
+  const svg = view._stackHtml();
+  const hit = new RegExp(
+    '<text class="room-label"(?: style="font-size:([0-9.]+)px")?>' + name + "<",
+  ).exec(svg);
+  assert.ok(hit, `${name} steht gar nicht in der Zeichnung`);
+  return hit[1] ? Number(hit[1]) : ROOM_LABEL.size;
+};
+
+const rowOf = (namen) =>
+  model({
+    floors: [{ id: "eg", name: "Erdgeschoss", level: 0, icon: "" }],
+    areas: namen.map((n, i) => ({
+      id: `r${i}`, name: n, floor_id: "eg", kind: "indoor",
+      position: at((i + 0.5) / namen.length, 0.5),
+      size: { width: 1 / namen.length, height: 1 },
+    })),
+    nodes: [],
+  });
+
+test("a name too wide for its room is set smaller, not left to run over", () => {
+  // Nachgemessen im gezeichneten SVG, nicht geschaetzt: Sechs Raeume
+  // nebeneinander, und "Hauswirtschaftsraum" stand ueber zwei Nachbarn.
+  const view = panel(
+    rowOf(["Diele", "Hauswirtschaftsraum", "Esszimmer", "Abstellkammer",
+           "Bad", "Gästezimmer"]),
+    { floor: null },
+  );
+  assert.ok(drawnSize(view, "Hauswirtschaftsraum") < ROOM_LABEL.size,
+            "der lange Name wurde nicht verkleinert");
+  assert.equal(drawnSize(view, "Bad"), ROOM_LABEL.size,
+               "ein Name, der passt, wird trotzdem kleiner gesetzt");
+});
+
+test("a shrunk name never goes below the size at which it is still writing", () => {
+  // Eine Schrift, die weiter schrumpft, ist keine Beschriftung mehr,
+  // sondern ein grauer Strich, der so tut als waere er eine.
+  const view = panel(
+    rowOf(["A", "Hauswirtschaftsraumzugangsflur", "B", "C", "D", "E"]),
+    { floor: null },
+  );
+  assert.equal(drawnSize(view, "Hauswirtschaftsraumzugangsflur"),
+               ROOM_LABEL.min);
+});
+
+test("decluttering is told the size the name is actually drawn at", () => {
+  // Ein Kasten, der groesser ist als seine Schrift, laesst Geraetenamen
+  // ausweichen, die gepasst haetten -- und ein zu kleiner laesst sie
+  // stehen, wo sie sich decken.
+  const view = panel(
+    rowOf(["Diele", "Hauswirtschaftsraum", "Esszimmer", "Abstellkammer",
+           "Bad", "Gästezimmer"]),
+    { floor: null },
+  );
+  const known = view._stackRoomLabels(view._stackFloors, view._counterScale)
+    .find((label) => label.text === "Hauswirtschaftsraum");
+  assert.ok(known, "das Entzerren kennt den Namen gar nicht");
+  assert.ok(Math.abs(known.size - drawnSize(view, "Hauswirtschaftsraum")) < 0.01,
+            `gezeichnet mit ${drawnSize(view, "Hauswirtschaftsraum")}, `
+            + `bekannt als ${known.size}`);
 });
 
 test("a flat gets its drawing, not a column with one word in it", () => {

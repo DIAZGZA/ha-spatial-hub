@@ -36,6 +36,8 @@ import {
   openingKind,
   openingRun,
   declutter,
+  roomLabelSize,
+  ROOM_LABEL,
   LABEL,
   DIM,
   dimension,
@@ -64,7 +66,7 @@ import { ALL_FLOORS, formatValue, pretty } from "./panel-const.js";
 // auseinanderlaufen koennen, sind schlimmer als eine an der falschen
 // Stelle. Wer die Schriftgroesse aendert, aendert sie hier und in
 // `panel-styles.js`; der Test darunter haelt beide zusammen.
-const ROOM_LABEL_SIZE = 16;
+const ROOM_LABEL_SIZE = ROOM_LABEL.size;
 const STACK_LABEL_SIZE = 18;
 const STACK_LABEL_DROP = 30;
 const STOREY_LABEL_SIZE = 30;
@@ -581,13 +583,12 @@ export const ANSICHT = {
       for (const area of this._model.areas || []) {
         if (area.floor_id !== floor.id || !area.position) continue;
         if (!this._inSandwich(area)) continue;
-        const point = labelPointOf(
-          cornersOf((x, y) => this._project(at, x, y), area),
-          crowded.has(area.id),
-        );
+        const corners = cornersOf((x, y) => this._project(at, x, y), area);
+        const point = labelPointOf(corners, crowded.has(area.id));
         labels.push({
           x: point.x, y: point.y, text: area.name,
-          size: ROOM_LABEL_SIZE, scale, fixed: true,
+          size: roomLabelSize(corners, area.name, scale, point),
+          scale, fixed: true,
         });
       }
     });

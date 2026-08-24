@@ -378,8 +378,15 @@ beschrifteten Rechteck unterscheidet.
 
 Zwei Namen an derselben Stelle sind schlechter als einer: Man liest keinen
 von beiden. In der Hausansicht passiert das ständig, weil der Name eines
-Geräts unter seinem Punkt hängt und der Name des Raumes davor in dessen
-hinterem Drittel steht.
+Geräts unter seinem Punkt hängt und der Name des Raumes davor stehen kann.
+
+Der Raumname steht in der **Mitte** seines Raumes — außer es liegt dort
+wirklich etwas, dann weicht er nach hinten aus. Gezählt wird, was
+**sichtbar** ist: Wer eine Ebene ausblendet, bekommt eine leerere
+Zeichnung, und ein Name, der darin vor einem unsichtbaren Gerät ausweicht,
+weicht vor nichts aus. Immer auszuweichen war die einfachere Regel und die
+falsche — in einem leeren Raum klebt der Name dann an der Hinterwand,
+obwohl der ganze Raum frei ist.
 
 Ein Renderer SOLL die Beschriftungen deshalb **entzerren**, bevor er sie
 zeichnet:
@@ -387,6 +394,20 @@ zeichnet:
 - Raumnamen, Etagennamen und Maße stehen **fest**. Einen Raumnamen zu
   verschieben hieße, ihn über die Wand des Nachbarn zu schieben — also in
   einen Raum, der anders heißt.
+- Ein Raumname, der **breiter ist als sein Raum**, wird deshalb nicht
+  verschoben und nicht weggeblendet, sondern **kleiner gesetzt**, bis er
+  hineinpasst. Das ist, was eine Bauzeichnung tut, und niemand liest es
+  als Rangfolge. Ein Raum ohne Namen wäre schlimmer als ein kleiner Name —
+  der Riss ist ja dafür da.
+
+  Es gibt eine **Untergrenze**; darunter wird nicht weiter verkleinert.
+  Eine Schrift, die weiter schrumpft, ist keine Beschriftung mehr. Was
+  dann noch übersteht, sagt die Wahrheit: Der Raum ist zu schmal für
+  seinen Namen.
+
+  Gemessen wird gegen die Kontur **auf der Höhe des Namens**, nicht gegen
+  das umschließende Rechteck. Ein Raum mit abgeschrägter Ecke ist oben
+  schmaler als unten.
 - Gerätenamen weichen aus, **abwechselnd nach unten und nach oben**. Nur
   nach unten wäre eine Reihe von fünf Geräten am Ende eine Spalte, die aus
   dem Geschoss herausläuft.
@@ -398,7 +419,10 @@ zeichnet:
   nie in die Quere gekommen wären, und lässt bei fünf zwei übereinander
   stehen.
 
-Die Textbreite darf **geschätzt** werden. Im SVG steht kein Text, den man
+Die Textbreite darf **geschätzt** werden — auch die, nach der verkleinert
+wird. Wichtig ist nur, dass beide dieselbe Schätzung benutzen: Ein
+Entzerren, das mit einer anderen Größe rechnet als die gezeichnete, lässt
+Gerätenamen ausweichen, die gepasst hätten. Im SVG steht kein Text, den man
 messen könnte, bevor er im Dokument hängt, und die Zeichnung entsteht vorher.
 Es geht darum, ob zwei Namen aufeinanderliegen, und nicht darum, sie auf ein
 Pixel zu setzen.
